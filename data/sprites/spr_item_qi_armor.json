@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_qi_armor",
+  "imagePath": "sprites/items/item_qi_armor.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "metal",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#60A5FA",
+    "outlineColor": "#F5D042",
+    "widthPx": 12,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_wood_orb",
+  "faction": "enemy",
+  "element": "wood",
+  "applyElementStatus": {
+    "element": "wood",
+    "durationMs": 3500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_enemy_wood",
+  "speedPxPerSec": 155,
+  "radiusPx": 4.5,
+  "damage": 1,
+  "lifetimeMs": 3200,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 40,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": false,
+  "coreColor": "#F0FFF4",
+  "outlineColor": "#FF3B30"
+}

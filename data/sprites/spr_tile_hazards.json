@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_tile_hazards",
+  "imagePath": "sprites/tiles/tile_hazards.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 24,
+  "anchor": { "x": 12, "y": 12 },
+  "element": "none",
+  "paletteLayer": "background",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#0B0D12",
+    "outlineColor": "#1B4359",
+    "widthPx": 24,
+    "heightPx": 24
+  },
+  "animations": {
+    "abyss": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 4, "loop": true },
+    "spirit_pool": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 4, "loop": true },
+    "spirit_oil": { "row": 1, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "poison_mist": { "row": 1, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "spike_retracted": { "row": 1, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
+    "spike_extended": { "row": 1, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

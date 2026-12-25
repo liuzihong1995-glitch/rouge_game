@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_vfx_react_hanfeng",
+  "imagePath": "sprites/vfx/vfx_react_hanfeng.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 48,
+  "frameHeightPx": 48,
+  "anchor": { "x": 24, "y": 24 },
+  "element": "water",
+  "paletteLayer": "element_vfx",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#7DD3FC",
+    "outlineColor": "#F5D042",
+    "widthPx": 44,
+    "heightPx": 44
+  },
+  "animations": {
+    "vfx_play": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 14, "loop": false }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_enemy_flame_cultivator",
+  "imagePath": "sprites/enemies/enemy_flame_cultivator.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 24,
+  "anchor": { "x": 12, "y": 12 },
+  "element": "fire",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#FB7128",
+    "outlineColor": "#B91C1C",
+    "widthPx": 16,
+    "heightPx": 18
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 6, "loop": true },
+    "move": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true },
+    "telegraph": { "row": 2, "startCol": 0, "frameCount": 2, "fps": 10, "loop": false },
+    "attack": { "row": 2, "startCol": 2, "frameCount": 2, "fps": 12, "loop": false },
+    "hurt": { "row": 3, "startCol": 0, "frameCount": 2, "fps": 12, "loop": false },
+    "death": { "row": 3, "startCol": 2, "frameCount": 2, "fps": 10, "loop": false }
+  }
+}

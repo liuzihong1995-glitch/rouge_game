@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_ui_hud_hearts",
+  "imagePath": "sprites/ui/ui_hud_hearts.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "ui",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#EF4444",
+    "outlineColor": "#F8FAFC",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "heart_full": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "heart_half": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "heart_empty": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
+    "qi_armor": { "row": 0, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

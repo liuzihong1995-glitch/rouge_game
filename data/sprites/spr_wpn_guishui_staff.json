@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_guishui_staff",
+  "imagePath": "sprites/weapons/wpn_guishui_staff.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 30,
+  "frameHeightPx": 12,
+  "anchor": { "x": 6, "y": 6 },
+  "element": "water",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#38BDF8",
+    "outlineColor": "#E8F8FF",
+    "widthPx": 24,
+    "heightPx": 5
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 14, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

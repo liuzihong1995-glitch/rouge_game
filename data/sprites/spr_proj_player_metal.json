@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_metal",
+  "imagePath": "sprites/projectiles/proj_player_metal.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 10,
+  "anchor": { "x": 8, "y": 5 },
+  "element": "metal",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#FFFDF0",
+    "outlineColor": "#F5D042",
+    "widthPx": 12,
+    "heightPx": 7
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

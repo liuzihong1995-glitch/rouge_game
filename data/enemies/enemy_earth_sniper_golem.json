@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_earth_sniper_golem",
+  "name": "玄土灵狙傀儡",
+  "description": "玄岩符石构筑的重甲远程傀儡，自带厚土护盾；原地结阵拉出 1.0 秒赤红预警线后射出高速穿透玄土枪弹，需借石案格挡或抓红线闪烁翻滚躲避。",
+  "element": "earth",
+  "elementalShield": {
+    "element": "earth",
+    "maxShieldHp": 40,
+    "counterBreakMultiplier": 2.0,
+    "regenDelayMs": 0,
+    "staggerOnBreakMs": 1000
+  },
+  "role": "sniper",
+  "isBoss": false,
+  "spriteId": "spr_enemy_earth_sniper_golem",
+  "hitbox": {
+    "widthPx": 18,
+    "heightPx": 20
+  },
+  "stats": {
+    "maxHp": 85,
+    "moveSpeedPxPerSec": 44,
+    "contactDamage": 1,
+    "knockbackResistance": 0.55,
+    "preferredRangePx": 210,
+    "aggroRangePx": 420
+  },
+  "telegraphMs": 1000,
+  "attackPatterns": [
+    {
+      "id": "earth_snipe_lance",
+      "name": "玄土破空灵狙",
+      "patternType": "sniper_laser",
+      "projectileId": "proj_enemy_earth_lance",
+      "telegraphMs": 1000,
+      "telegraphStyle": "laser_line",
+      "bulletCount": 1,
+      "spreadDeg": 0,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 2800,
+      "recoveryWindowMs": 1100,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "lootTable": {
+    "coinMin": 3,
+    "coinMax": 6,
+    "drops": [
+      {
+        "itemId": "item_qi_armor",
+        "chance": 0.08,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_ammo_pouch",
+        "chance": 0.14,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}

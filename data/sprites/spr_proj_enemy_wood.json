@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_enemy_wood",
+  "imagePath": "sprites/projectiles/proj_enemy_wood.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 12,
+  "frameHeightPx": 12,
+  "anchor": { "x": 6, "y": 6 },
+  "element": "wood",
+  "paletteLayer": "enemy_projectile",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#F0FFF4",
+    "outlineColor": "#FF3B30",
+    "widthPx": 10,
+    "heightPx": 10
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

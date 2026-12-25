@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_jade_key",
+  "imagePath": "sprites/items/item_jade_key.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "wood",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#34D399",
+    "outlineColor": "#E8FFF1",
+    "widthPx": 12,
+    "heightPx": 6
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

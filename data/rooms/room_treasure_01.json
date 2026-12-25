@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_treasure_01",
+  "name": "灵宝阁 · 藏宝密室",
+  "roomType": "treasure",
+  "tileSizePx": 24,
+  "widthTiles": 13,
+  "heightTiles": 11,
+  "doors": [
+    { "direction": "north", "tileX": 5, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 5, "tileY": 10, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 12, "tileY": 4, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 4, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "#####..######",
+    "#...........#",
+    "#...........#",
+    "#...........#",
+    ".............",
+    ".............",
+    "#...........#",
+    "#...........#",
+    "#...........#",
+    "#...........#",
+    "#####..######"
+  ],
+  "props": [
+    { "propType": "chest_artifact", "tileX": 4, "tileY": 5, "widthTiles": 1, "heightTiles": 1, "locked": true },
+    { "propType": "chest_treasure", "tileX": 8, "tileY": 5, "widthTiles": 1, "heightTiles": 1, "locked": true },
+    { "propType": "pillar", "tileX": 2, "tileY": 2, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 10, "tileY": 2, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 2, "tileY": 8, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 10, "tileY": 8, "widthTiles": 1, "heightTiles": 1 }
+  ],
+  "waves": [],
+  "difficultyTier": 1,
+  "tags": ["floor1", "treasure", "artifact_and_treasure_chests"]
+}

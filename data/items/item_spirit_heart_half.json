@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_spirit_heart_half",
+  "name": "凝血灵心（半）",
+  "description": "半枚凝血灵心，拾取后立即回复半格气血。",
+  "element": "none",
+  "cultivationCategory": "pill",
+  "itemType": "pickup",
+  "category": "consumable",
+  "rarity": "white",
+  "spriteId": "spr_item_heart_half",
+  "shopPriceCoins": 12,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "half_heart",
+    "amount": 1
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

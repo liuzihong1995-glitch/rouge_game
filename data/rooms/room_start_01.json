@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_start_01",
+  "name": "引灵台 · 入口传送阵",
+  "roomType": "start",
+  "tileSizePx": 24,
+  "widthTiles": 13,
+  "heightTiles": 11,
+  "doors": [
+    { "direction": "north", "tileX": 5, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 5, "tileY": 10, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 12, "tileY": 4, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 4, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "#####..######",
+    "#...........#",
+    "#...........#",
+    "#...........#",
+    ".............",
+    ".............",
+    "#...........#",
+    "#...........#",
+    "#...........#",
+    "#...........#",
+    "#####..######"
+  ],
+  "props": [
+    { "propType": "pillar", "tileX": 3, "tileY": 3, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 9, "tileY": 3, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 3, "tileY": 7, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 9, "tileY": 7, "widthTiles": 1, "heightTiles": 1 }
+  ],
+  "waves": [],
+  "difficultyTier": 1,
+  "tags": ["floor1", "safe_zone", "start_room"]
+}

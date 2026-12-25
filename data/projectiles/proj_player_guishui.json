@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_guishui",
+  "faction": "player",
+  "element": "water",
+  "applyElementStatus": {
+    "element": "water",
+    "durationMs": 4500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_water",
+  "speedPxPerSec": 560,
+  "radiusPx": 5,
+  "damage": 34,
+  "lifetimeMs": 1500,
+  "pierceCount": 3,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 120,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": true,
+  "coreColor": "#E8F8FF",
+  "outlineColor": "#38BDF8"
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_vfx_react_lingze",
+  "imagePath": "sprites/vfx/vfx_react_lingze.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 48,
+  "frameHeightPx": 48,
+  "anchor": { "x": 24, "y": 24 },
+  "element": "wood",
+  "paletteLayer": "element_vfx",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#4ADE80",
+    "outlineColor": "#38BDF8",
+    "widthPx": 44,
+    "heightPx": 44
+  },
+  "animations": {
+    "vfx_play": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 12, "loop": false }
+  }
+}

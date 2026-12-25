@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_shop_01",
+  "name": "秘境坊市",
+  "roomType": "shop",
+  "tileSizePx": 24,
+  "widthTiles": 15,
+  "heightTiles": 11,
+  "doors": [
+    { "direction": "north", "tileX": 6, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 6, "tileY": 10, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 14, "tileY": 4, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 4, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "######..#######",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "...............",
+    "...............",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "######..#######"
+  ],
+  "props": [
+    { "propType": "shop_pedestal", "tileX": 4, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "shop_pedestal", "tileX": 6, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "shop_pedestal", "tileX": 8, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "shop_pedestal", "tileX": 10, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 2, "tileY": 8, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 12, "tileY": 8, "widthTiles": 1, "heightTiles": 1 }
+  ],
+  "waves": [],
+  "difficultyTier": 1,
+  "tags": ["floor1", "shop", "market"]
+}

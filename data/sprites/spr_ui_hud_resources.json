@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_ui_hud_resources",
+  "imagePath": "sprites/ui/ui_hud_resources.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "ui",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#FBBF24",
+    "outlineColor": "#F8FAFC",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "blank_talisman": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "jade_key": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "spirit_stone": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

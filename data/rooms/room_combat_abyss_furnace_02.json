@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_combat_abyss_furnace_02",
+  "name": "裂渊丹阵密室",
+  "roomType": "combat",
+  "tileSizePx": 24,
+  "widthTiles": 19,
+  "heightTiles": 13,
+  "doors": [
+    { "direction": "north", "tileX": 8, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 8, "tileY": 12, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 18, "tileY": 5, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 5, "widthTiles": 2, "canBeSecret": true }
+  ],
+  "grid": [
+    "########..#########",
+    "#.................#",
+    "#..PP.........PP..#",
+    "#..PP...OOO...PP..#",
+    "#.......OOO.......#",
+    "....^.........^....",
+    "....^.........^....",
+    "#.......OOO.......#",
+    "#..PP...OOO...PP..#",
+    "#..PP.........PP..#",
+    "#.................#",
+    "#.................#",
+    "########..#########"
+  ],
+  "props": [
+    { "propType": "stone_table", "tileX": 6, "tileY": 5, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 12, "tileY": 5, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 9, "tileY": 2, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 6, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 9, "tileY": 10, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 6, "flipClearRadiusPx": 48 },
+    { "propType": "alchemy_furnace", "tileX": 9, "tileY": 6, "widthTiles": 1, "heightTiles": 1, "durability": 4 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "enemy_wood_puppet", "tileX": 6, "tileY": 3, "delayMs": 0 },
+        { "enemyId": "enemy_wood_puppet", "tileX": 12, "tileY": 9, "delayMs": 100 },
+        { "enemyId": "enemy_earth_sniper_golem", "tileX": 15, "tileY": 6, "delayMs": 250 }
+      ]
+    },
+    {
+      "waveIndex": 1,
+      "trigger": "on_previous_clear",
+      "spawns": [
+        { "enemyId": "enemy_flame_cultivator", "tileX": 6, "tileY": 9, "delayMs": 0 },
+        { "enemyId": "enemy_flame_cultivator", "tileX": 12, "tileY": 3, "delayMs": 200 }
+      ]
+    },
+    {
+      "waveIndex": 2,
+      "trigger": "on_previous_clear",
+      "spawns": [
+        { "enemyId": "enemy_wood_puppet", "tileX": 3, "tileY": 6, "delayMs": 0 },
+        { "enemyId": "enemy_flame_cultivator", "tileX": 9, "tileY": 5, "delayMs": 150 },
+        { "enemyId": "enemy_earth_sniper_golem", "tileX": 15, "tileY": 10, "delayMs": 300 }
+      ]
+    }
+  ],
+  "difficultyTier": 2,
+  "tags": ["floor1", "abyss", "alchemy_furnace", "three_waves"]
+}

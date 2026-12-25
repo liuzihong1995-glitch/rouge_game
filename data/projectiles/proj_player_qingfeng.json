@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_qingfeng",
+  "faction": "player",
+  "element": "metal",
+  "applyElementStatus": {
+    "element": "metal",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_metal",
+  "speedPxPerSec": 420,
+  "radiusPx": 4.5,
+  "damage": 12,
+  "lifetimeMs": 1400,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 65,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFFDF0",
+  "outlineColor": "#F5D042"
+}

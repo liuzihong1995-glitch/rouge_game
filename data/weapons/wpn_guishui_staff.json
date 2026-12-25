@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_guishui_staff",
+  "name": "癸水玄霜杖",
+  "description": "玄冰灵玉镶嵌的古风法杖，凝练高速穿透玄霜冰棱，附着水印记并具备强劲微顿帧与破盾威能，专克赤炎妖修并与青锋灵剑连携触发「寒锋」。",
+  "element": "water",
+  "artifactForm": "staff",
+  "spriteId": "spr_wpn_guishui_staff",
+  "rarity": "blue",
+  "archetype": "precision",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 6,
+    "y": 6
+  },
+  "muzzleOffset": {
+    "x": 20,
+    "y": 0
+  },
+  "projectileId": "proj_player_guishui",
+  "infiniteAmmo": false,
+  "magazineSize": 4,
+  "maxReserveAmmo": 24,
+  "ammoPerShot": 1,
+  "reloadMs": 1400,
+  "fireIntervalMs": 650,
+  "projectilesPerShot": 1,
+  "spreadDeg": 1.5,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 4.2,
+    "knockbackPxPerSec": 55,
+    "spreadIncreaseDeg": 0.5
+  },
+  "screenShake": {
+    "intensityPx": 2.8,
+    "durationMs": 85
+  },
+  "hitstopMs": 30,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#38BDF8"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_water",
+    "durationMs": 42,
+    "color": "#E8F8FF"
+  },
+  "reloadEffect": "none",
+  "synergyTags": ["frost_staff", "water_arts", "frost_resonance"]
+}
