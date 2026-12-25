@@ -1,0 +1,298 @@
+import type { GamePhase, RunStatsSnapshot, UiCallbacks } from "./contract.js";
+import { formatElapsedTime, toChineseFloorLabel } from "./constants.js";
+import {
+  applySpriteSlice,
+  UI_SPRITE_SHEETS,
+  type HudSpritePreloader,
+} from "./sprites.js";
+
+interface ControlEntry {
+  readonly key: string;
+  readonly desc: string;
+}
+
+const KEYBIND_HINTS: ReadonlyArray<ControlEntry> = [
+  { key: "W A S D", desc: "身法移动" },
+  { key: "鼠标左键", desc: "御器施法" },
+  { key: "1 ~ 3 / 点击", desc: "切换法器" },
+  { key: "R", desc: "调息换弹" },
+  { key: "Space / 右键", desc: "身法翻滚" },
+  { key: "Q", desc: "破阵符清弹" },
+  { key: "E", desc: "掀翻石案 / 交互" },
+  { key: "F", desc: "催动主动法宝" },
+  { key: "Esc", desc: "暂停 / 继续" },
+];
+
+export class ModalController {
+  public readonly backdropEl: HTMLDivElement;
+
+  private readonly cardEl: HTMLDivElement;
+  private readonly subtitleEl: HTMLDivElement;
+  private readonly titleEl: HTMLHeadingElement;
+  private readonly controlsSectionEl: HTMLDivElement;
+  private readonly statsSectionEl: HTMLDivElement;
+  private readonly floorValEl: HTMLDivElement;
+  private readonly roomsValEl: HTMLDivElement;
+  private readonly enemiesValEl: HTMLDivElement;
+  private readonly timeValEl: HTMLDivElement;
+  private readonly flawlessBadgeEl: HTMLDivElement;
+  private readonly flawlessTitleEl: HTMLDivElement;
+  private readonly flawlessDescEl: HTMLDivElement;
+  private readonly resumeBtnEl: HTMLButtonElement;
+  private readonly restartBtnEl: HTMLButtonElement;
+
+  private readonly onResumeClick: () => void;
+  private readonly onRestartClick: () => void;
+  private readonly unwatchOrnaments: () => void;
+
+  private lastPhase: GamePhase | null = null;
+  private lastFloor = -1;
+  private lastRoomsCleared = -1;
+  private lastTotalRooms = -1;
+  private lastEnemiesDefeated = -1;
+  private lastElapsedFormatted = "";
+  private lastFlawless: boolean | null = null;
+
+  public constructor(
+    doc: Document,
+    callbacks: UiCallbacks,
+    preloader: HudSpritePreloader,
+    attachCorners: (panel: HTMLElement) => void,
+  ) {
+    this.backdropEl = doc.createElement("div");
+    this.backdropEl.className = "rg-modal-backdrop";
+    this.backdropEl.dataset.visible = "false";
+    this.backdropEl.setAttribute("role", "dialog");
+    this.backdropEl.setAttribute("aria-modal", "true");
+
+    this.cardEl = doc.createElement("div");
+    this.cardEl.className = "rg-panel rg-modal-card";
+    attachCorners(this.cardEl);
+
+    const headerEl = doc.createElement("div");
+    headerEl.className = "rg-modal-header";
+
+    this.subtitleEl = doc.createElement("div");
+    this.subtitleEl.className = "rg-modal-subtitle";
+
+    this.titleEl = doc.createElement("h2");
+    this.titleEl.className = "rg-modal-title";
+
+    headerEl.append(this.subtitleEl, this.titleEl);
+
+    // Controls reference (visible on paused)
+    this.controlsSectionEl = doc.createElement("div");
+    this.controlsSectionEl.className = "rg-modal-section";
+    this.controlsSectionEl.dataset.visible = "false";
+
+    const controlsGrid = doc.createElement("div");
+    controlsGrid.className = "rg-controls-grid";
+    for (const item of KEYBIND_HINTS) {
+      const row = doc.createElement("div");
+      row.className = "rg-control-row";
+
+      const keyEl = doc.createElement("span");
+      keyEl.className = "rg-control-key";
+      keyEl.textContent = item.key;
+
+      const descEl = doc.createElement("span");
+      descEl.className = "rg-control-desc";
+      descEl.textContent = item.desc;
+
+      row.append(keyEl, descEl);
+      controlsGrid.appendChild(row);
+    }
+    this.controlsSectionEl.appendChild(controlsGrid);
+
+    // Run stats (visible on victory / gameover)
+    this.statsSectionEl = doc.createElement("div");
+    this.statsSectionEl.className = "rg-modal-section";
+    this.statsSectionEl.dataset.visible = "false";
+
+    const statsGrid = doc.createElement("div");
+    statsGrid.className = "rg-stats-grid";
+
+    const floorBox = createStatBox(doc, "秘境层数");
+    this.floorValEl = floorBox.valueEl;
+
+    const roomsBox = createStatBox(doc, "清房进度");
+    this.roomsValEl = roomsBox.valueEl;
+
+    const enemiesBox = createStatBox(doc, "斩妖计数");
+    this.enemiesValEl = enemiesBox.valueEl;
+
+    const timeBox = createStatBox(doc, "历练耗时");
+    this.timeValEl = timeBox.valueEl;
+
+    statsGrid.append(floorBox.boxEl, roomsBox.boxEl, enemiesBox.boxEl, timeBox.boxEl);
+    this.statsSectionEl.appendChild(statsGrid);
+
+    // Flawless Boss Dao Fruit badge (visible on victory)
+    this.flawlessBadgeEl = doc.createElement("div");
+    this.flawlessBadgeEl.className = "rg-flawless-badge";
+    this.flawlessBadgeEl.dataset.visible = "false";
+    this.flawlessBadgeEl.dataset.achieved = "false";
+
+    const sealIcon = doc.createElement("span");
+    sealIcon.className = "rg-spr rg-flawless-icon";
+    applySpriteSlice(sealIcon, UI_SPRITE_SHEETS.ornaments, 4, 0);
+    const sealFallback = doc.createElement("span");
+    sealFallback.className = "rg-spr-fallback";
+    sealFallback.textContent = "道";
+    sealIcon.appendChild(sealFallback);
+
+    const flawlessCopy = doc.createElement("div");
+    flawlessCopy.className = "rg-flawless-copy";
+
+    this.flawlessTitleEl = doc.createElement("div");
+    this.flawlessTitleEl.className = "rg-flawless-title";
+
+    this.flawlessDescEl = doc.createElement("div");
+    this.flawlessDescEl.className = "rg-flawless-desc";
+
+    flawlessCopy.append(this.flawlessTitleEl, this.flawlessDescEl);
+    this.flawlessBadgeEl.append(sealIcon, flawlessCopy);
+
+    // Action buttons
+    const actionsEl = doc.createElement("div");
+    actionsEl.className = "rg-modal-actions";
+
+    this.resumeBtnEl = doc.createElement("button");
+    this.resumeBtnEl.type = "button";
+    this.resumeBtnEl.className = "rg-btn rg-btn-primary";
+    this.resumeBtnEl.textContent = "继续修仙";
+
+    this.restartBtnEl = doc.createElement("button");
+    this.restartBtnEl.type = "button";
+    this.restartBtnEl.className = "rg-btn";
+    this.restartBtnEl.textContent = "重开本局";
+
+    this.onResumeClick = () => callbacks.onResume();
+    this.onRestartClick = () => callbacks.onRestart();
+    this.resumeBtnEl.addEventListener("click", this.onResumeClick);
+    this.restartBtnEl.addEventListener("click", this.onRestartClick);
+
+    actionsEl.append(this.resumeBtnEl, this.restartBtnEl);
+
+    this.cardEl.append(
+      headerEl,
+      this.controlsSectionEl,
+      this.statsSectionEl,
+      this.flawlessBadgeEl,
+      actionsEl,
+    );
+    this.backdropEl.appendChild(this.cardEl);
+
+    this.unwatchOrnaments = preloader.watch(UI_SPRITE_SHEETS.ornaments.relativePath, (ok) => {
+      if (ok) {
+        sealIcon.classList.add("rg-spr-loaded");
+      }
+    });
+  }
+
+  public update(phase: GamePhase, stats: RunStatsSnapshot): void {
+    const phaseChanged = phase !== this.lastPhase;
+    if (phaseChanged) {
+      this.lastPhase = phase;
+      this.cardEl.dataset.phase = phase;
+
+      const isModalOpen = phase !== "playing";
+      this.backdropEl.dataset.visible = isModalOpen ? "true" : "false";
+
+      if (phase === "paused") {
+        this.subtitleEl.textContent = "TAOIST PAUSE · 闭目调息";
+        this.titleEl.textContent = "秘境暂歇";
+        this.controlsSectionEl.dataset.visible = "true";
+        this.statsSectionEl.dataset.visible = "false";
+        this.flawlessBadgeEl.dataset.visible = "false";
+        this.resumeBtnEl.dataset.visible = "true";
+        this.restartBtnEl.className = "rg-btn";
+        this.restartBtnEl.textContent = "重开本局";
+      } else if (phase === "victory") {
+        this.subtitleEl.textContent = "REALM CLEARED · 渡劫破境";
+        this.titleEl.textContent = "秘境通关";
+        this.controlsSectionEl.dataset.visible = "false";
+        this.statsSectionEl.dataset.visible = "true";
+        this.flawlessBadgeEl.dataset.visible = "true";
+        this.resumeBtnEl.dataset.visible = "false";
+        this.restartBtnEl.className = "rg-btn rg-btn-primary";
+        this.restartBtnEl.textContent = "再探秘境";
+      } else if (phase === "gameover") {
+        this.subtitleEl.textContent = "CULTIVATION FALLEN · 灵元溃散";
+        this.titleEl.textContent = "道消身陨";
+        this.controlsSectionEl.dataset.visible = "false";
+        this.statsSectionEl.dataset.visible = "true";
+        this.flawlessBadgeEl.dataset.visible = "false";
+        this.resumeBtnEl.dataset.visible = "false";
+        this.restartBtnEl.className = "rg-btn rg-btn-primary";
+        this.restartBtnEl.textContent = "重塑金身";
+      }
+    }
+
+    if (phase === "playing") {
+      return;
+    }
+
+    if (stats.floor !== this.lastFloor) {
+      this.lastFloor = stats.floor;
+      this.floorValEl.textContent = toChineseFloorLabel(stats.floor);
+    }
+
+    if (
+      stats.roomsCleared !== this.lastRoomsCleared ||
+      stats.totalRooms !== this.lastTotalRooms
+    ) {
+      this.lastRoomsCleared = stats.roomsCleared;
+      this.lastTotalRooms = stats.totalRooms;
+      this.roomsValEl.textContent = `${stats.roomsCleared} / ${stats.totalRooms}`;
+    }
+
+    if (stats.enemiesDefeated !== this.lastEnemiesDefeated) {
+      this.lastEnemiesDefeated = stats.enemiesDefeated;
+      this.enemiesValEl.textContent = `${stats.enemiesDefeated} 尊`;
+    }
+
+    const formattedTime = formatElapsedTime(stats.elapsedSec);
+    if (formattedTime !== this.lastElapsedFormatted) {
+      this.lastElapsedFormatted = formattedTime;
+      this.timeValEl.textContent = formattedTime;
+    }
+
+    if (stats.flawlessBoss !== this.lastFlawless) {
+      this.lastFlawless = stats.flawlessBoss;
+      this.flawlessBadgeEl.dataset.achieved = stats.flawlessBoss ? "true" : "false";
+      if (stats.flawlessBoss) {
+        this.flawlessTitleEl.textContent = "无伤渡劫 · 获「本命道果」";
+        this.flawlessDescEl.textContent = "零伤斩灭镇殿妖尊，道心无瑕，永增最大气血上限。";
+      } else {
+        this.flawlessTitleEl.textContent = "本命道果未得";
+        this.flawlessDescEl.textContent = "镇殿 Boss 战全程不受气血与罡气伤害可获本命道果。";
+      }
+    }
+  }
+
+  public dispose(): void {
+    this.resumeBtnEl.removeEventListener("click", this.onResumeClick);
+    this.restartBtnEl.removeEventListener("click", this.onRestartClick);
+    this.unwatchOrnaments();
+  }
+}
+
+function createStatBox(
+  doc: Document,
+  label: string,
+): { boxEl: HTMLDivElement; valueEl: HTMLDivElement } {
+  const boxEl = doc.createElement("div");
+  boxEl.className = "rg-stat-box";
+
+  const labelEl = doc.createElement("div");
+  labelEl.className = "rg-stat-label";
+  labelEl.textContent = label;
+
+  const valueEl = doc.createElement("div");
+  valueEl.className = "rg-stat-value";
+  valueEl.textContent = "—";
+
+  boxEl.append(labelEl, valueEl);
+  return { boxEl, valueEl };
+}

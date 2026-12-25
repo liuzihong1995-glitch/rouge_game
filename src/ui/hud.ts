@@ -1,0 +1,1279 @@
+import type {
+  ActiveItemSnapshot,
+  BossHudSnapshot,
+  GameUiHandle,
+  HudStateSnapshot,
+  ReactionBadgeSnapshot,
+  UiCallbacks,
+  WeaponSlotSnapshot,
+  WuXingElement,
+} from "./contract.js";
+import {
+  ARTIFACT_FORM_META,
+  clamp01,
+  resolveReactionVisual,
+  toChineseFloorLabel,
+  WUXING_THEMES,
+} from "./constants.js";
+import { MinimapController } from "./minimap.js";
+import { ModalController } from "./modals.js";
+import {
+  applySpriteSlice,
+  HudSpritePreloader,
+  resolveSpriteDescriptor,
+  UI_SPRITE_SHEETS,
+} from "./sprites.js";
+import { acquireHudStyles } from "./styles.js";
+
+type HeartVisualState = "full" | "half" | "empty";
+
+interface HeartNode {
+  readonly el: HTMLSpanElement;
+  readonly fallbackEl: HTMLSpanElement;
+  state: HeartVisualState | null;
+}
+
+interface ReactionNode {
+  readonly rootEl: HTMLDivElement;
+  readonly glyphEl: HTMLSpanElement;
+  readonly nameEl: HTMLSpanElement;
+  readonly pairEl: HTMLSpanElement;
+  readonly timeEl: HTMLSpanElement;
+  readonly barFillEl: HTMLDivElement;
+  id: string;
+  name: string;
+  timeText: string;
+  barPct: number;
+}
+
+interface WeaponSlotNode {
+  readonly buttonEl: HTMLButtonElement;
+  readonly keyEl: HTMLSpanElement;
+  readonly elIconEl: HTMLSpanElement;
+  readonly elFallbackEl: HTMLSpanElement;
+  readonly elLabelEl: HTMLSpanElement;
+  readonly thumbEl: HTMLSpanElement;
+  readonly thumbFallbackEl: HTMLSpanElement;
+  readonly nameEl: HTMLDivElement;
+  readonly magEl: HTMLSpanElement;
+  readonly reserveEl: HTMLSpanElement;
+  readonly reloadFillEl: HTMLDivElement;
+  readonly onClick: () => void;
+  unwatchThumb: (() => void) | null;
+  slotIndex: number;
+  id: string;
+  name: string;
+  element: WuXingElement | null;
+  artifactForm: string;
+  spriteId: string;
+  magText: string;
+  lowMag: boolean;
+  reserveText: string;
+  infiniteAmmo: boolean | null;
+  isReloading: boolean | null;
+  reloadPct: number;
+  isActive: boolean | null;
+}
+
+const MAX_VISIBLE_ARMOR_ICONS = 8;
+
+export class GameHudController implements GameUiHandle {
+  private readonly doc: Document;
+  private readonly callbacks: UiCallbacks;
+  private readonly releaseStyles: () => void;
+  private readonly preloader: HudSpritePreloader;
+  private readonly rootWrapper: HTMLDivElement;
+
+  private readonly cornerEls: HTMLSpanElement[] = [];
+  private readonly heartIconEls = new Set<HTMLElement>();
+  private readonly armorIconEls = new Set<HTMLElement>();
+  private readonly resourceIconEls: HTMLElement[] = [];
+  private readonly wuxingIconEls = new Set<HTMLElement>();
+  private readonly ornamentIconEls: HTMLElement[] = [];
+
+  private heartsLoaded = false;
+  private wuxingLoaded = false;
+  private ornamentsLoaded = false;
+
+  // 1. Top-Left Cultivator Status
+  private readonly rootEmblemWrapEl: HTMLDivElement;
+  private readonly rootEmblemEl: HTMLSpanElement;
+  private readonly rootEmblemFallbackEl: HTMLSpanElement;
+  private readonly charNameEl: HTMLDivElement;
+  private readonly charRootTagEl: HTMLDivElement;
+  private readonly heartsGroupEl: HTMLDivElement;
+  private readonly armorGroupEl: HTMLDivElement;
+  private readonly armorOverflowEl: HTMLSpanElement;
+  private readonly blanksValEl: HTMLSpanElement;
+  private readonly keysValEl: HTMLSpanElement;
+  private readonly coinsValEl: HTMLSpanElement;
+
+  private readonly heartPool: HeartNode[] = [];
+  private readonly armorPool: HTMLSpanElement[] = [];
+
+  private lastCharName = "";
+  private lastSpiritRoot: WuXingElement | null = null;
+  private lastHp = -1;
+  private lastMaxHp = -1;
+  private lastArmor = -1;
+  private lastBlanks = -1;
+  private lastKeys = -1;
+  private lastCoins = -1;
+
+  // 2. Bottom-Left Active Treasure & Reactions
+  private readonly reactionsListEl: HTMLDivElement;
+  private readonly reactionPool: ReactionNode[] = [];
+  private readonly activePanelEl: HTMLElement;
+  private readonly activeIconEl: HTMLSpanElement;
+  private readonly activeIconFallbackEl: HTMLSpanElement;
+  private readonly activeNameEl: HTMLDivElement;
+  private readonly activeStatusEl: HTMLSpanElement;
+  private readonly activeCdFillEl: HTMLDivElement;
+  private unwatchActiveSprite: (() => void) | null = null;
+
+  private lastActivePresent: boolean | null = null;
+  private lastActiveId = "";
+  private lastActiveName = "";
+  private lastActiveSpriteId = "";
+  private lastActiveReady: boolean | null = null;
+  private lastActiveCdPct = -1;
+
+  // 3. Bottom-Right Weapon Bar
+  private readonly weaponsBarEl: HTMLDivElement;
+  private readonly weaponPool: WeaponSlotNode[] = [];
+
+  // 4. Top-Right Minimap & Pause Button
+  private readonly floorLabelEl: HTMLSpanElement;
+  private readonly floorRoomsEl: HTMLSpanElement;
+  private readonly pauseBtnEl: HTMLButtonElement;
+  private readonly onPauseClick: () => void;
+  private readonly minimap: MinimapController;
+
+  private lastTopFloor = -1;
+  private lastTopRoomsCleared = -1;
+  private lastTopTotalRooms = -1;
+
+  // 5. Top-Center Boss Bar & Banner
+  private readonly bossPanelEl: HTMLElement;
+  private readonly bossElIconEl: HTMLSpanElement;
+  private readonly bossElFallbackEl: HTMLSpanElement;
+  private readonly bossNameEl: HTMLDivElement;
+  private readonly bossPhaseTextEl: HTMLSpanElement;
+  private readonly bossPhasePipsEl: HTMLDivElement;
+  private readonly bossHpFillEl: HTMLDivElement;
+  private readonly bossHpTextEl: HTMLDivElement;
+  private readonly bossShieldRowEl: HTMLDivElement;
+  private readonly bossShieldElIconEl: HTMLSpanElement;
+  private readonly bossShieldElFallbackEl: HTMLSpanElement;
+  private readonly bossShieldFillEl: HTMLDivElement;
+  private readonly bossShieldTextEl: HTMLDivElement;
+  private readonly bannerEl: HTMLDivElement;
+
+  private lastBossVisible: boolean | null = null;
+  private lastBossName = "";
+  private lastBossElement: WuXingElement | null = null;
+  private lastBossHp = -1;
+  private lastBossMaxHp = -1;
+  private lastBossShieldVisible: boolean | null = null;
+  private lastBossShieldHp = -1;
+  private lastBossShieldMaxHp = -1;
+  private lastBossShieldElement: WuXingElement | null = null;
+  private lastBossPhaseIndex = -1;
+  private lastBossTotalPhases = -1;
+  private lastBannerText: string | null | undefined = undefined;
+
+  // 6. Modals
+  private readonly modals: ModalController;
+
+  private unmounted = false;
+
+  public constructor(rootEl: HTMLElement, callbacks: UiCallbacks) {
+    this.doc = rootEl.ownerDocument;
+    this.callbacks = callbacks;
+    this.releaseStyles = acquireHudStyles(this.doc);
+    this.preloader = new HudSpritePreloader();
+
+    this.rootWrapper = this.doc.createElement("div");
+    this.rootWrapper.className = "rg-hud-root";
+    this.rootWrapper.dataset.phase = "playing";
+
+    const attachCorners = (panel: HTMLElement): void => {
+      const positions = ["tl", "tr", "bl", "br"] as const;
+      for (const pos of positions) {
+        const corner = this.doc.createElement("span");
+        corner.className = `rg-corner rg-corner-${pos}`;
+        applySpriteSlice(corner, UI_SPRITE_SHEETS.ornaments, 0, 0);
+        if (this.ornamentsLoaded) {
+          corner.classList.add("rg-spr-loaded");
+        }
+        this.cornerEls.push(corner);
+        panel.appendChild(corner);
+      }
+    };
+
+    // ==================== 1. Top-Left Cultivator Status ====================
+    const topLeft = this.doc.createElement("div");
+    topLeft.className = "rg-top-left";
+
+    const cultivatorPanel = this.doc.createElement("section");
+    cultivatorPanel.className = "rg-panel rg-cultivator-panel";
+    cultivatorPanel.setAttribute("aria-label", "修士状态");
+    attachCorners(cultivatorPanel);
+
+    const header = this.doc.createElement("div");
+    header.className = "rg-cultivator-header";
+
+    this.rootEmblemWrapEl = this.doc.createElement("div");
+    this.rootEmblemWrapEl.className = "rg-root-emblem-wrap";
+
+    this.rootEmblemEl = this.doc.createElement("span");
+    this.rootEmblemEl.className = "rg-spr rg-root-emblem";
+    this.rootEmblemFallbackEl = this.doc.createElement("span");
+    this.rootEmblemFallbackEl.className = "rg-spr-fallback";
+    this.rootEmblemEl.appendChild(this.rootEmblemFallbackEl);
+    this.wuxingIconEls.add(this.rootEmblemEl);
+    this.rootEmblemWrapEl.appendChild(this.rootEmblemEl);
+
+    const meta = this.doc.createElement("div");
+    meta.className = "rg-cultivator-meta";
+
+    this.charNameEl = this.doc.createElement("div");
+    this.charNameEl.className = "rg-cultivator-name";
+    this.charNameEl.textContent = "修士";
+
+    this.charRootTagEl = this.doc.createElement("div");
+    this.charRootTagEl.className = "rg-cultivator-root-tag";
+
+    meta.append(this.charNameEl, this.charRootTagEl);
+    header.append(this.rootEmblemWrapEl, meta);
+
+    const vitalsRow = this.doc.createElement("div");
+    vitalsRow.className = "rg-vitals-row";
+
+    this.heartsGroupEl = this.doc.createElement("div");
+    this.heartsGroupEl.className = "rg-hearts-group";
+    this.heartsGroupEl.setAttribute("aria-label", "气血");
+
+    this.armorGroupEl = this.doc.createElement("div");
+    this.armorGroupEl.className = "rg-armor-group";
+    this.armorGroupEl.dataset.empty = "true";
+    this.armorGroupEl.setAttribute("aria-label", "护体罡气");
+
+    this.armorOverflowEl = this.doc.createElement("span");
+    this.armorOverflowEl.className = "rg-armor-overflow";
+    this.armorGroupEl.appendChild(this.armorOverflowEl);
+
+    vitalsRow.append(this.heartsGroupEl, this.armorGroupEl);
+
+    const resourcesRow = this.doc.createElement("div");
+    resourcesRow.className = "rg-resources-row";
+
+    const blanksChip = this.createResourceChip("blanks", 0, "符", "破阵符（Q 清弹）");
+    this.blanksValEl = blanksChip.valEl;
+    const keysChip = this.createResourceChip("keys", 1, "钥", "秘境玉钥");
+    this.keysValEl = keysChip.valEl;
+    const coinsChip = this.createResourceChip("coins", 2, "石", "灵石");
+    this.coinsValEl = coinsChip.valEl;
+
+    resourcesRow.append(blanksChip.chipEl, keysChip.chipEl, coinsChip.chipEl);
+
+    cultivatorPanel.append(header, vitalsRow, resourcesRow);
+    topLeft.appendChild(cultivatorPanel);
+
+    // ==================== 2. Bottom-Left Active Treasure & Reactions ====================
+    const bottomLeft = this.doc.createElement("div");
+    bottomLeft.className = "rg-bottom-left";
+
+    this.reactionsListEl = this.doc.createElement("div");
+    this.reactionsListEl.className = "rg-reactions-list";
+    this.reactionsListEl.dataset.empty = "true";
+    this.reactionsListEl.setAttribute("aria-label", "五行反应");
+
+    this.activePanelEl = this.doc.createElement("section");
+    this.activePanelEl.className = "rg-panel rg-active-item-panel";
+    this.activePanelEl.dataset.empty = "true";
+    this.activePanelEl.dataset.ready = "false";
+    this.activePanelEl.setAttribute("aria-label", "主动法宝");
+    attachCorners(this.activePanelEl);
+
+    const activeIconBox = this.doc.createElement("div");
+    activeIconBox.className = "rg-active-icon-box";
+
+    this.activeIconEl = this.doc.createElement("span");
+    this.activeIconEl.className = "rg-spr rg-active-icon";
+    this.activeIconFallbackEl = this.doc.createElement("span");
+    this.activeIconFallbackEl.className = "rg-spr-fallback";
+    this.activeIconFallbackEl.textContent = "宝";
+    this.activeIconEl.appendChild(this.activeIconFallbackEl);
+
+    const activeSpark = this.doc.createElement("span");
+    activeSpark.className = "rg-spr rg-active-spark";
+    applySpriteSlice(activeSpark, UI_SPRITE_SHEETS.ornaments, 3, 0);
+    const sparkFallback = this.doc.createElement("span");
+    sparkFallback.className = "rg-spr-fallback";
+    sparkFallback.textContent = "✦";
+    activeSpark.appendChild(sparkFallback);
+    this.ornamentIconEls.push(activeSpark);
+
+    const activeHotkey = this.doc.createElement("span");
+    activeHotkey.className = "rg-active-hotkey";
+    activeHotkey.textContent = "F";
+
+    activeIconBox.append(this.activeIconEl, activeSpark, activeHotkey);
+
+    const activeInfo = this.doc.createElement("div");
+    activeInfo.className = "rg-active-info";
+
+    const activeTitleRow = this.doc.createElement("div");
+    activeTitleRow.className = "rg-active-title-row";
+
+    this.activeNameEl = this.doc.createElement("div");
+    this.activeNameEl.className = "rg-active-name";
+
+    this.activeStatusEl = this.doc.createElement("span");
+    this.activeStatusEl.className = "rg-active-status";
+
+    activeTitleRow.append(this.activeNameEl, this.activeStatusEl);
+
+    const activeCdTrack = this.doc.createElement("div");
+    activeCdTrack.className = "rg-active-cd-track";
+
+    this.activeCdFillEl = this.doc.createElement("div");
+    this.activeCdFillEl.className = "rg-active-cd-fill";
+    activeCdTrack.appendChild(this.activeCdFillEl);
+
+    activeInfo.append(activeTitleRow, activeCdTrack);
+    this.activePanelEl.append(activeIconBox, activeInfo);
+
+    bottomLeft.append(this.reactionsListEl, this.activePanelEl);
+
+    // ==================== 3. Bottom-Right Weapon Bar ====================
+    const bottomRight = this.doc.createElement("div");
+    bottomRight.className = "rg-bottom-right";
+
+    this.weaponsBarEl = this.doc.createElement("div");
+    this.weaponsBarEl.className = "rg-weapons-bar";
+    this.weaponsBarEl.setAttribute("role", "toolbar");
+    this.weaponsBarEl.setAttribute("aria-label", "法器切换栏");
+    bottomRight.appendChild(this.weaponsBarEl);
+
+    // ==================== 4. Top-Right Minimap & Pause ====================
+    const topRight = this.doc.createElement("div");
+    topRight.className = "rg-top-right";
+
+    const topRightBar = this.doc.createElement("div");
+    topRightBar.className = "rg-top-right-bar";
+
+    const floorPill = this.doc.createElement("div");
+    floorPill.className = "rg-panel rg-floor-pill";
+
+    this.floorLabelEl = this.doc.createElement("span");
+    this.floorLabelEl.textContent = "第一重秘境";
+
+    this.floorRoomsEl = this.doc.createElement("span");
+    this.floorRoomsEl.className = "rg-floor-rooms";
+    this.floorRoomsEl.textContent = "0/0";
+
+    floorPill.append(this.floorLabelEl, this.floorRoomsEl);
+
+    this.pauseBtnEl = this.doc.createElement("button");
+    this.pauseBtnEl.type = "button";
+    this.pauseBtnEl.className = "rg-pause-btn";
+    this.pauseBtnEl.title = "暂停修仙（Esc）";
+    this.pauseBtnEl.setAttribute("aria-label", "暂停（Esc）");
+
+    const pauseIcon = this.doc.createElement("span");
+    pauseIcon.className = "rg-spr rg-pause-icon";
+    applySpriteSlice(pauseIcon, UI_SPRITE_SHEETS.ornaments, 1, 0);
+    const pauseFallback = this.doc.createElement("span");
+    pauseFallback.className = "rg-spr-fallback";
+    pauseFallback.textContent = "Ⅱ";
+    pauseIcon.appendChild(pauseFallback);
+    this.ornamentIconEls.push(pauseIcon);
+
+    const pauseText = this.doc.createElement("span");
+    pauseText.textContent = "暂停";
+
+    const pauseHotkey = this.doc.createElement("span");
+    pauseHotkey.className = "rg-pause-hotkey";
+    pauseHotkey.textContent = "Esc";
+
+    this.pauseBtnEl.append(pauseIcon, pauseText, pauseHotkey);
+    this.onPauseClick = () => this.callbacks.onTogglePause();
+    this.pauseBtnEl.addEventListener("click", this.onPauseClick);
+
+    topRightBar.append(floorPill, this.pauseBtnEl);
+
+    const minimapPanel = this.doc.createElement("section");
+    minimapPanel.className = "rg-panel rg-minimap-panel";
+    minimapPanel.setAttribute("aria-label", "秘境小地图");
+    attachCorners(minimapPanel);
+
+    const minimapHeader = this.doc.createElement("div");
+    minimapHeader.className = "rg-minimap-header";
+
+    const minimapTitle = this.doc.createElement("span");
+    minimapTitle.textContent = "秘境舆图";
+
+    const minimapRoomLabel = this.doc.createElement("span");
+    minimapRoomLabel.className = "rg-minimap-room-label";
+    minimapRoomLabel.textContent = "引灵台";
+
+    minimapHeader.append(minimapTitle, minimapRoomLabel);
+
+    const minimapViewport = this.doc.createElement("div");
+    minimapViewport.className = "rg-minimap-viewport";
+
+    const minimapStage = this.doc.createElement("div");
+    minimapStage.className = "rg-minimap-stage";
+    minimapViewport.appendChild(minimapStage);
+
+    minimapPanel.append(minimapHeader, minimapViewport);
+    topRight.append(topRightBar, minimapPanel);
+
+    this.minimap = new MinimapController(
+      this.doc,
+      minimapStage,
+      minimapRoomLabel,
+      this.preloader,
+    );
+
+    // ==================== 5. Top-Center Boss Bar & Banner ====================
+    const topCenter = this.doc.createElement("div");
+    topCenter.className = "rg-top-center";
+
+    this.bossPanelEl = this.doc.createElement("section");
+    this.bossPanelEl.className = "rg-panel rg-boss-panel";
+    this.bossPanelEl.dataset.visible = "false";
+    this.bossPanelEl.setAttribute("aria-label", "镇殿妖尊血条");
+    attachCorners(this.bossPanelEl);
+
+    const bossHeader = this.doc.createElement("div");
+    bossHeader.className = "rg-boss-header";
+
+    const bossTitleGroup = this.doc.createElement("div");
+    bossTitleGroup.className = "rg-boss-title-group";
+
+    const bossCrest = this.doc.createElement("span");
+    bossCrest.className = "rg-spr rg-boss-crest";
+    applySpriteSlice(bossCrest, UI_SPRITE_SHEETS.ornaments, 2, 0);
+    const bossCrestFallback = this.doc.createElement("span");
+    bossCrestFallback.className = "rg-spr-fallback";
+    bossCrestFallback.textContent = "尊";
+    bossCrest.appendChild(bossCrestFallback);
+    this.ornamentIconEls.push(bossCrest);
+
+    this.bossElIconEl = this.doc.createElement("span");
+    this.bossElIconEl.className = "rg-spr rg-boss-el-icon";
+    this.bossElFallbackEl = this.doc.createElement("span");
+    this.bossElFallbackEl.className = "rg-spr-fallback";
+    this.bossElIconEl.appendChild(this.bossElFallbackEl);
+    this.wuxingIconEls.add(this.bossElIconEl);
+
+    this.bossNameEl = this.doc.createElement("div");
+    this.bossNameEl.className = "rg-boss-name";
+
+    bossTitleGroup.append(bossCrest, this.bossElIconEl, this.bossNameEl);
+
+    const bossPhaseGroup = this.doc.createElement("div");
+    bossPhaseGroup.className = "rg-boss-phase-group";
+
+    this.bossPhaseTextEl = this.doc.createElement("span");
+    this.bossPhaseTextEl.className = "rg-boss-phase-text";
+
+    this.bossPhasePipsEl = this.doc.createElement("div");
+    this.bossPhasePipsEl.className = "rg-boss-phase-pips";
+
+    bossPhaseGroup.append(this.bossPhaseTextEl, this.bossPhasePipsEl);
+    bossHeader.append(bossTitleGroup, bossPhaseGroup);
+
+    const bossBarWrap = this.doc.createElement("div");
+    bossBarWrap.className = "rg-boss-bar-wrap";
+
+    this.bossHpFillEl = this.doc.createElement("div");
+    this.bossHpFillEl.className = "rg-boss-hp-fill";
+
+    this.bossHpTextEl = this.doc.createElement("div");
+    this.bossHpTextEl.className = "rg-boss-hp-text";
+
+    bossBarWrap.append(this.bossHpFillEl, this.bossHpTextEl);
+
+    this.bossShieldRowEl = this.doc.createElement("div");
+    this.bossShieldRowEl.className = "rg-boss-shield-row";
+    this.bossShieldRowEl.dataset.visible = "false";
+
+    this.bossShieldElIconEl = this.doc.createElement("span");
+    this.bossShieldElIconEl.className = "rg-spr rg-boss-shield-el";
+    this.bossShieldElFallbackEl = this.doc.createElement("span");
+    this.bossShieldElFallbackEl.className = "rg-spr-fallback";
+    this.bossShieldElIconEl.appendChild(this.bossShieldElFallbackEl);
+    this.wuxingIconEls.add(this.bossShieldElIconEl);
+
+    const shieldTrack = this.doc.createElement("div");
+    shieldTrack.className = "rg-boss-shield-track";
+
+    this.bossShieldFillEl = this.doc.createElement("div");
+    this.bossShieldFillEl.className = "rg-boss-shield-fill";
+
+    this.bossShieldTextEl = this.doc.createElement("div");
+    this.bossShieldTextEl.className = "rg-boss-shield-text";
+
+    shieldTrack.append(this.bossShieldFillEl, this.bossShieldTextEl);
+    this.bossShieldRowEl.append(this.bossShieldElIconEl, shieldTrack);
+
+    this.bossPanelEl.append(bossHeader, bossBarWrap, this.bossShieldRowEl);
+
+    this.bannerEl = this.doc.createElement("div");
+    this.bannerEl.className = "rg-banner";
+    this.bannerEl.dataset.visible = "false";
+    this.bannerEl.setAttribute("role", "status");
+    this.bannerEl.setAttribute("aria-live", "polite");
+
+    topCenter.append(this.bossPanelEl, this.bannerEl);
+
+    // ==================== 6. Three-State Modals ====================
+    this.modals = new ModalController(
+      this.doc,
+      callbacks,
+      this.preloader,
+      attachCorners,
+    );
+
+    this.rootWrapper.append(
+      topLeft,
+      topCenter,
+      topRight,
+      bottomLeft,
+      bottomRight,
+      this.modals.backdropEl,
+    );
+    rootEl.appendChild(this.rootWrapper);
+
+    // Preload shared UI sprite sheets once
+    this.watchSharedSheets();
+  }
+
+  public update(snapshot: HudStateSnapshot): void {
+    if (this.unmounted) {
+      return;
+    }
+
+    this.rootWrapper.dataset.phase = snapshot.gamePhase;
+    this.updateCultivatorStatus(snapshot);
+    this.updateActiveItem(snapshot.activeItem);
+    this.updateReactions(snapshot.activeReactions);
+    this.updateWeapons(snapshot.weapons);
+    this.updateTopRightHeader(snapshot);
+    this.minimap.update(snapshot.minimap.rooms, snapshot.minimap.currentRoomId);
+    this.updateBoss(snapshot.boss);
+    this.updateBanner(snapshot.bannerText);
+    this.modals.update(snapshot.gamePhase, snapshot.runStats);
+  }
+
+  public unmount(): void {
+    if (this.unmounted) {
+      return;
+    }
+    this.unmounted = true;
+
+    this.pauseBtnEl.removeEventListener("click", this.onPauseClick);
+    if (this.unwatchActiveSprite) {
+      this.unwatchActiveSprite();
+      this.unwatchActiveSprite = null;
+    }
+
+    for (const slot of this.weaponPool) {
+      slot.buttonEl.removeEventListener("click", slot.onClick);
+      if (slot.unwatchThumb) {
+        slot.unwatchThumb();
+        slot.unwatchThumb = null;
+      }
+    }
+    this.weaponPool.length = 0;
+    this.heartPool.length = 0;
+    this.armorPool.length = 0;
+    this.reactionPool.length = 0;
+    this.heartIconEls.clear();
+    this.armorIconEls.clear();
+    this.wuxingIconEls.clear();
+
+    this.minimap.dispose();
+    this.modals.dispose();
+    this.preloader.dispose();
+
+    this.rootWrapper.remove();
+    this.releaseStyles();
+  }
+
+  private watchSharedSheets(): void {
+    this.preloader.watch(UI_SPRITE_SHEETS.hearts.relativePath, (ok) => {
+      this.heartsLoaded = ok;
+      if (ok) {
+        for (const el of this.heartIconEls) el.classList.add("rg-spr-loaded");
+        for (const el of this.armorIconEls) el.classList.add("rg-spr-loaded");
+      }
+    });
+
+    this.preloader.watch(UI_SPRITE_SHEETS.resources.relativePath, (ok) => {
+      if (ok) {
+        for (const el of this.resourceIconEls) el.classList.add("rg-spr-loaded");
+      }
+    });
+
+    this.preloader.watch(UI_SPRITE_SHEETS.wuxing.relativePath, (ok) => {
+      this.wuxingLoaded = ok;
+      if (ok) {
+        for (const el of this.wuxingIconEls) {
+          if (el.dataset.hasSprite === "true") {
+            el.classList.add("rg-spr-loaded");
+          }
+        }
+      }
+    });
+
+    this.preloader.watch(UI_SPRITE_SHEETS.ornaments.relativePath, (ok) => {
+      this.ornamentsLoaded = ok;
+      if (ok) {
+        for (const el of this.ornamentIconEls) el.classList.add("rg-spr-loaded");
+        for (const el of this.cornerEls) el.classList.add("rg-spr-loaded");
+      }
+    });
+  }
+
+  private createResourceChip(
+    kind: "blanks" | "keys" | "coins",
+    col: number,
+    fallbackText: string,
+    title: string,
+  ): { chipEl: HTMLDivElement; valEl: HTMLSpanElement } {
+    const chipEl = this.doc.createElement("div");
+    chipEl.className = "rg-res-chip";
+    chipEl.dataset.kind = kind;
+    chipEl.title = title;
+
+    const iconEl = this.doc.createElement("span");
+    iconEl.className = "rg-spr rg-res-icon";
+    iconEl.dataset.kind = kind;
+    applySpriteSlice(iconEl, UI_SPRITE_SHEETS.resources, col, 0);
+
+    const fallbackEl = this.doc.createElement("span");
+    fallbackEl.className = "rg-spr-fallback";
+    fallbackEl.textContent = fallbackText;
+    iconEl.appendChild(fallbackEl);
+    this.resourceIconEls.push(iconEl);
+
+    const valEl = this.doc.createElement("span");
+    valEl.className = "rg-res-val";
+    valEl.textContent = "0";
+
+    chipEl.append(iconEl, valEl);
+    return { chipEl, valEl };
+  }
+
+  private applyWuXingIcon(
+    iconEl: HTMLSpanElement,
+    fallbackEl: HTMLSpanElement,
+    element: WuXingElement,
+  ): void {
+    const theme = WUXING_THEMES[element];
+    fallbackEl.textContent = theme.shortLabel;
+    if (theme.spriteCol !== null) {
+      iconEl.dataset.hasSprite = "true";
+      applySpriteSlice(iconEl, UI_SPRITE_SHEETS.wuxing, theme.spriteCol, 0);
+      if (this.wuxingLoaded) {
+        iconEl.classList.add("rg-spr-loaded");
+      } else {
+        iconEl.classList.remove("rg-spr-loaded");
+      }
+    } else {
+      iconEl.dataset.hasSprite = "false";
+      iconEl.style.backgroundImage = "";
+      iconEl.classList.remove("rg-spr-loaded");
+    }
+  }
+
+  private updateCultivatorStatus(snapshot: HudStateSnapshot): void {
+    if (snapshot.characterName !== this.lastCharName) {
+      this.lastCharName = snapshot.characterName;
+      this.charNameEl.textContent = snapshot.characterName;
+    }
+
+    if (snapshot.spiritRoot !== this.lastSpiritRoot) {
+      this.lastSpiritRoot = snapshot.spiritRoot;
+      const theme = WUXING_THEMES[snapshot.spiritRoot];
+      this.rootEmblemWrapEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+      this.charRootTagEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+      this.charRootTagEl.textContent = `${theme.label}根`;
+      this.applyWuXingIcon(
+        this.rootEmblemEl,
+        this.rootEmblemFallbackEl,
+        snapshot.spiritRoot,
+      );
+    }
+
+    const safeMaxHp = Math.max(0, Math.floor(snapshot.maxHp));
+    const safeHp = Math.max(0, Math.min(safeMaxHp, Math.floor(snapshot.hp)));
+
+    if (safeHp !== this.lastHp || safeMaxHp !== this.lastMaxHp) {
+      this.lastHp = safeHp;
+      this.lastMaxHp = safeMaxHp;
+      const totalHearts = Math.ceil(safeMaxHp / 2);
+
+      // Grow or shrink heart pool only when maxHp changes container count
+      while (this.heartPool.length < totalHearts) {
+        const el = this.doc.createElement("span");
+        el.className = this.heartsLoaded
+          ? "rg-spr rg-heart-icon rg-spr-loaded"
+          : "rg-spr rg-heart-icon";
+        const fallbackEl = this.doc.createElement("span");
+        fallbackEl.className = "rg-spr-fallback";
+        fallbackEl.textContent = "♥";
+        el.appendChild(fallbackEl);
+        this.heartIconEls.add(el);
+        this.heartsGroupEl.appendChild(el);
+        this.heartPool.push({ el, fallbackEl, state: null });
+      }
+      while (this.heartPool.length > totalHearts) {
+        const popped = this.heartPool.pop()!;
+        this.heartIconEls.delete(popped.el);
+        popped.el.remove();
+      }
+
+      for (let i = 0; i < totalHearts; i++) {
+        const node = this.heartPool[i]!;
+        const rem = safeHp - i * 2;
+        const nextState: HeartVisualState =
+          rem >= 2 ? "full" : rem === 1 ? "half" : "empty";
+        if (node.state !== nextState) {
+          node.state = nextState;
+          node.el.dataset.state = nextState;
+          const col = nextState === "full" ? 0 : nextState === "half" ? 1 : 2;
+          applySpriteSlice(node.el, UI_SPRITE_SHEETS.hearts, col, 0);
+          node.fallbackEl.textContent =
+            nextState === "full" ? "♥" : nextState === "half" ? "◐" : "♡";
+        }
+      }
+    }
+
+    const safeArmor = Math.max(0, Math.floor(snapshot.armor));
+    if (safeArmor !== this.lastArmor) {
+      this.lastArmor = safeArmor;
+      this.armorGroupEl.dataset.empty = safeArmor === 0 ? "true" : "false";
+      const visibleCount = Math.min(safeArmor, MAX_VISIBLE_ARMOR_ICONS);
+
+      while (this.armorPool.length < visibleCount) {
+        const el = this.doc.createElement("span");
+        el.className = this.heartsLoaded
+          ? "rg-spr rg-armor-icon rg-spr-loaded"
+          : "rg-spr rg-armor-icon";
+        applySpriteSlice(el, UI_SPRITE_SHEETS.hearts, 3, 0);
+        const fallback = this.doc.createElement("span");
+        fallback.className = "rg-spr-fallback";
+        fallback.textContent = "罡";
+        el.appendChild(fallback);
+        this.armorIconEls.add(el);
+        this.armorGroupEl.insertBefore(el, this.armorOverflowEl);
+        this.armorPool.push(el);
+      }
+      while (this.armorPool.length > visibleCount) {
+        const popped = this.armorPool.pop()!;
+        this.armorIconEls.delete(popped);
+        popped.remove();
+      }
+
+      this.armorOverflowEl.textContent =
+        safeArmor > MAX_VISIBLE_ARMOR_ICONS
+          ? `+${safeArmor - MAX_VISIBLE_ARMOR_ICONS}`
+          : "";
+    }
+
+    const safeBlanks = Math.max(0, Math.floor(snapshot.blanks));
+    if (safeBlanks !== this.lastBlanks) {
+      this.lastBlanks = safeBlanks;
+      this.blanksValEl.textContent = String(safeBlanks);
+    }
+
+    const safeKeys = Math.max(0, Math.floor(snapshot.keys));
+    if (safeKeys !== this.lastKeys) {
+      this.lastKeys = safeKeys;
+      this.keysValEl.textContent = String(safeKeys);
+    }
+
+    const safeCoins = Math.max(0, Math.floor(snapshot.coins));
+    if (safeCoins !== this.lastCoins) {
+      this.lastCoins = safeCoins;
+      this.coinsValEl.textContent = String(safeCoins);
+    }
+  }
+
+  private updateActiveItem(activeItem: ActiveItemSnapshot | null): void {
+    const present = activeItem !== null;
+    if (present !== this.lastActivePresent) {
+      this.lastActivePresent = present;
+      this.activePanelEl.dataset.empty = present ? "false" : "true";
+    }
+    if (!activeItem) {
+      return;
+    }
+
+    if (activeItem.name !== this.lastActiveName || activeItem.id !== this.lastActiveId) {
+      this.lastActiveId = activeItem.id;
+      this.lastActiveName = activeItem.name;
+      this.activeNameEl.textContent = activeItem.name;
+      this.activeIconFallbackEl.textContent =
+        activeItem.name.length > 0 ? activeItem.name.slice(0, 1) : "宝";
+    }
+
+    if (activeItem.spriteId !== this.lastActiveSpriteId) {
+      this.lastActiveSpriteId = activeItem.spriteId;
+      if (this.unwatchActiveSprite) {
+        this.unwatchActiveSprite();
+        this.unwatchActiveSprite = null;
+      }
+      this.activeIconEl.classList.remove("rg-spr-loaded");
+      const desc = resolveSpriteDescriptor(activeItem.spriteId, "item");
+      if (desc) {
+        applySpriteSlice(this.activeIconEl, desc, 0, 0);
+        this.unwatchActiveSprite = this.preloader.watch(desc.relativePath, (ok) => {
+          if (ok && this.lastActiveSpriteId === activeItem.spriteId) {
+            this.activeIconEl.classList.add("rg-spr-loaded");
+          }
+        });
+      } else {
+        this.activeIconEl.style.backgroundImage = "";
+      }
+    }
+
+    const cdPct = Math.round(clamp01(activeItem.cooldownProgress01) * 100);
+    if (activeItem.ready !== this.lastActiveReady || cdPct !== this.lastActiveCdPct) {
+      this.lastActiveReady = activeItem.ready;
+      this.lastActiveCdPct = cdPct;
+      this.activePanelEl.dataset.ready = activeItem.ready ? "true" : "false";
+      this.activeCdFillEl.style.width = `${activeItem.ready ? 100 : cdPct}%`;
+      this.activeStatusEl.textContent = activeItem.ready ? "已就绪" : `${cdPct}%`;
+    }
+  }
+
+  private updateReactions(
+    reactions: ReadonlyArray<ReactionBadgeSnapshot>,
+  ): void {
+    const isEmpty = reactions.length === 0;
+    const prevEmpty = this.reactionsListEl.dataset.empty === "true";
+    if (isEmpty !== prevEmpty) {
+      this.reactionsListEl.dataset.empty = isEmpty ? "true" : "false";
+    }
+
+    while (this.reactionPool.length < reactions.length) {
+      const rootEl = this.doc.createElement("div");
+      rootEl.className = "rg-reaction-badge";
+
+      const topEl = this.doc.createElement("div");
+      topEl.className = "rg-reaction-top";
+
+      const leftEl = this.doc.createElement("div");
+      leftEl.className = "rg-reaction-left";
+
+      const glyphEl = this.doc.createElement("span");
+      glyphEl.className = "rg-reaction-glyph";
+
+      const nameEl = this.doc.createElement("span");
+      nameEl.className = "rg-reaction-name";
+
+      const pairEl = this.doc.createElement("span");
+      pairEl.className = "rg-reaction-pair";
+
+      leftEl.append(glyphEl, nameEl, pairEl);
+
+      const timeEl = this.doc.createElement("span");
+      timeEl.className = "rg-reaction-time";
+
+      topEl.append(leftEl, timeEl);
+
+      const barTrack = this.doc.createElement("div");
+      barTrack.className = "rg-reaction-bar-track";
+
+      const barFillEl = this.doc.createElement("div");
+      barFillEl.className = "rg-reaction-bar-fill";
+      barTrack.appendChild(barFillEl);
+
+      rootEl.append(topEl, barTrack);
+      this.reactionsListEl.appendChild(rootEl);
+
+      this.reactionPool.push({
+        rootEl,
+        glyphEl,
+        nameEl,
+        pairEl,
+        timeEl,
+        barFillEl,
+        id: "",
+        name: "",
+        timeText: "",
+        barPct: -1,
+      });
+    }
+
+    while (this.reactionPool.length > reactions.length) {
+      const popped = this.reactionPool.pop()!;
+      popped.rootEl.remove();
+    }
+
+    for (let i = 0; i < reactions.length; i++) {
+      const item = reactions[i]!;
+      const node = this.reactionPool[i]!;
+
+      if (item.id !== node.id || item.name !== node.name) {
+        node.id = item.id;
+        node.name = item.name;
+        const visual = resolveReactionVisual(item.id, item.name);
+        node.rootEl.style.setProperty("--rg-react-color", visual.color);
+        node.rootEl.style.setProperty("--rg-react-dark", visual.darkColor);
+        node.glyphEl.textContent = visual.glyph;
+        node.nameEl.textContent = item.name;
+        node.pairEl.textContent = visual.pairLabel;
+      }
+
+      const safeRem = Math.max(0, item.remainingMs);
+      const safeDur = Math.max(1, item.durationMs);
+      const ratioPct = Math.round(clamp01(safeRem / safeDur) * 100);
+      const timeText = `${(safeRem / 1000).toFixed(1)}s`;
+
+      if (timeText !== node.timeText) {
+        node.timeText = timeText;
+        node.timeEl.textContent = timeText;
+      }
+      if (ratioPct !== node.barPct) {
+        node.barPct = ratioPct;
+        node.barFillEl.style.width = `${ratioPct}%`;
+      }
+    }
+  }
+
+  private updateWeapons(weapons: ReadonlyArray<WeaponSlotSnapshot>): void {
+    while (this.weaponPool.length < weapons.length) {
+      const slotIndex = this.weaponPool.length;
+      const node = this.createWeaponSlotNode(slotIndex);
+      this.weaponsBarEl.appendChild(node.buttonEl);
+      this.weaponPool.push(node);
+    }
+
+    while (this.weaponPool.length > weapons.length) {
+      const popped = this.weaponPool.pop()!;
+      popped.buttonEl.removeEventListener("click", popped.onClick);
+      if (popped.unwatchThumb) {
+        popped.unwatchThumb();
+        popped.unwatchThumb = null;
+      }
+      this.wuxingIconEls.delete(popped.elIconEl);
+      popped.buttonEl.remove();
+    }
+
+    for (let i = 0; i < weapons.length; i++) {
+      const w = weapons[i]!;
+      const node = this.weaponPool[i]!;
+
+      if (w.isActive !== node.isActive) {
+        node.isActive = w.isActive;
+        node.buttonEl.dataset.active = w.isActive ? "true" : "false";
+        node.buttonEl.setAttribute("aria-pressed", w.isActive ? "true" : "false");
+      }
+
+      if (w.element !== node.element) {
+        node.element = w.element;
+        const theme = WUXING_THEMES[w.element];
+        node.buttonEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+        node.buttonEl.style.setProperty("--rg-el-core", theme.coreColor);
+        node.buttonEl.style.setProperty("--rg-el-dark", theme.darkColor);
+        node.elLabelEl.textContent = theme.shortLabel;
+        this.applyWuXingIcon(node.elIconEl, node.elFallbackEl, w.element);
+      }
+
+      if (w.name !== node.name || w.id !== node.id) {
+        node.id = w.id;
+        node.name = w.name;
+        node.nameEl.textContent = w.name;
+        node.buttonEl.title = `[${i + 1}] ${w.name}`;
+      }
+
+      if (w.artifactForm !== node.artifactForm) {
+        node.artifactForm = w.artifactForm;
+        const formMeta = ARTIFACT_FORM_META[w.artifactForm];
+        node.thumbFallbackEl.textContent = formMeta.label;
+      }
+
+      if (w.spriteId !== node.spriteId) {
+        node.spriteId = w.spriteId;
+        if (node.unwatchThumb) {
+          node.unwatchThumb();
+          node.unwatchThumb = null;
+        }
+        node.thumbEl.classList.remove("rg-spr-loaded");
+        const desc = resolveSpriteDescriptor(w.spriteId, "weapon");
+        if (desc) {
+          // Preserve crisp 2x integer pixel scale inside the 36px weapon art box
+          const scale = 2;
+          node.thumbEl.style.width = `${desc.frameWidthPx * scale}px`;
+          node.thumbEl.style.height = `${desc.frameHeightPx * scale}px`;
+          applySpriteSlice(node.thumbEl, desc, 0, 0);
+          node.unwatchThumb = this.preloader.watch(desc.relativePath, (ok) => {
+            if (ok && node.spriteId === w.spriteId) {
+              node.thumbEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.thumbEl.style.backgroundImage = "";
+        }
+      }
+
+      const magText = `${w.magAmmo}/${w.magSize}`;
+      const lowMag = w.magSize > 0 && w.magAmmo <= Math.ceil(w.magSize * 0.25);
+      if (magText !== node.magText) {
+        node.magText = magText;
+        node.magEl.textContent = magText;
+      }
+      if (lowMag !== node.lowMag) {
+        node.lowMag = lowMag;
+        node.magEl.dataset.low = lowMag ? "true" : "false";
+      }
+
+      const reserveText = w.infiniteAmmo ? "∞" : String(Math.max(0, w.reserveAmmo));
+      if (reserveText !== node.reserveText || w.infiniteAmmo !== node.infiniteAmmo) {
+        node.reserveText = reserveText;
+        node.infiniteAmmo = w.infiniteAmmo;
+        node.reserveEl.textContent = reserveText;
+        node.reserveEl.dataset.infinite = w.infiniteAmmo ? "true" : "false";
+      }
+
+      const reloadPct = w.isReloading
+        ? Math.round(clamp01(w.reloadProgress01) * 100)
+        : 0;
+      if (w.isReloading !== node.isReloading) {
+        node.isReloading = w.isReloading;
+        node.buttonEl.dataset.reloading = w.isReloading ? "true" : "false";
+      }
+      if (reloadPct !== node.reloadPct) {
+        node.reloadPct = reloadPct;
+        node.reloadFillEl.style.width = `${reloadPct}%`;
+      }
+    }
+  }
+
+  private createWeaponSlotNode(slotIndex: number): WeaponSlotNode {
+    const buttonEl = this.doc.createElement("button");
+    buttonEl.type = "button";
+    buttonEl.className = "rg-weapon-slot";
+    buttonEl.dataset.active = "false";
+    buttonEl.dataset.reloading = "false";
+
+    const topEl = this.doc.createElement("div");
+    topEl.className = "rg-weapon-top";
+
+    const keyEl = this.doc.createElement("span");
+    keyEl.className = "rg-weapon-key";
+    keyEl.textContent = String(slotIndex + 1);
+
+    const elChip = this.doc.createElement("span");
+    elChip.className = "rg-weapon-el-chip";
+
+    const elIconEl = this.doc.createElement("span");
+    elIconEl.className = "rg-spr rg-weapon-el-icon";
+    const elFallbackEl = this.doc.createElement("span");
+    elFallbackEl.className = "rg-spr-fallback";
+    elIconEl.appendChild(elFallbackEl);
+    this.wuxingIconEls.add(elIconEl);
+
+    const elLabelEl = this.doc.createElement("span");
+    elLabelEl.className = "rg-weapon-el-label";
+
+    elChip.append(elIconEl, elLabelEl);
+    topEl.append(keyEl, elChip);
+
+    const artBox = this.doc.createElement("div");
+    artBox.className = "rg-weapon-art-box";
+
+    const thumbEl = this.doc.createElement("span");
+    thumbEl.className = "rg-spr rg-weapon-thumb";
+    const thumbFallbackEl = this.doc.createElement("span");
+    thumbFallbackEl.className = "rg-spr-fallback";
+    thumbEl.appendChild(thumbFallbackEl);
+    artBox.appendChild(thumbEl);
+
+    const nameEl = this.doc.createElement("div");
+    nameEl.className = "rg-weapon-name";
+
+    const ammoRow = this.doc.createElement("div");
+    ammoRow.className = "rg-weapon-ammo-row";
+
+    const magEl = this.doc.createElement("span");
+    magEl.className = "rg-weapon-mag";
+
+    const reserveEl = this.doc.createElement("span");
+    reserveEl.className = "rg-weapon-reserve";
+
+    ammoRow.append(magEl, reserveEl);
+
+    const reloadTrack = this.doc.createElement("div");
+    reloadTrack.className = "rg-weapon-reload-track";
+
+    const reloadFillEl = this.doc.createElement("div");
+    reloadFillEl.className = "rg-weapon-reload-fill";
+    reloadTrack.appendChild(reloadFillEl);
+
+    buttonEl.append(topEl, artBox, nameEl, ammoRow, reloadTrack);
+
+    const onClick = (): void => {
+      this.callbacks.onSelectWeapon(slotIndex);
+    };
+    buttonEl.addEventListener("click", onClick);
+
+    return {
+      buttonEl,
+      keyEl,
+      elIconEl,
+      elFallbackEl,
+      elLabelEl,
+      thumbEl,
+      thumbFallbackEl,
+      nameEl,
+      magEl,
+      reserveEl,
+      reloadFillEl,
+      onClick,
+      unwatchThumb: null,
+      slotIndex,
+      id: "",
+      name: "",
+      element: null,
+      artifactForm: "",
+      spriteId: "",
+      magText: "",
+      lowMag: false,
+      reserveText: "",
+      infiniteAmmo: null,
+      isReloading: null,
+      reloadPct: -1,
+      isActive: null,
+    };
+  }
+
+  private updateTopRightHeader(snapshot: HudStateSnapshot): void {
+    const { floor, roomsCleared, totalRooms } = snapshot.runStats;
+    if (floor !== this.lastTopFloor) {
+      this.lastTopFloor = floor;
+      this.floorLabelEl.textContent = toChineseFloorLabel(floor);
+    }
+    if (
+      roomsCleared !== this.lastTopRoomsCleared ||
+      totalRooms !== this.lastTopTotalRooms
+    ) {
+      this.lastTopRoomsCleared = roomsCleared;
+      this.lastTopTotalRooms = totalRooms;
+      this.floorRoomsEl.textContent = `${roomsCleared}/${totalRooms}`;
+    }
+  }
+
+  private updateBoss(boss: BossHudSnapshot | null): void {
+    const visible = boss !== null;
+    if (visible !== this.lastBossVisible) {
+      this.lastBossVisible = visible;
+      this.bossPanelEl.dataset.visible = visible ? "true" : "false";
+    }
+    if (!boss) {
+      return;
+    }
+
+    if (boss.name !== this.lastBossName) {
+      this.lastBossName = boss.name;
+      this.bossNameEl.textContent = boss.name;
+    }
+
+    if (boss.element !== this.lastBossElement) {
+      this.lastBossElement = boss.element;
+      this.applyWuXingIcon(
+        this.bossElIconEl,
+        this.bossElFallbackEl,
+        boss.element,
+      );
+    }
+
+    const safeMaxHp = Math.max(1, boss.maxHp);
+    const safeHp = Math.max(0, Math.min(safeMaxHp, boss.hp));
+    if (safeHp !== this.lastBossHp || safeMaxHp !== this.lastBossMaxHp) {
+      this.lastBossHp = safeHp;
+      this.lastBossMaxHp = safeMaxHp;
+      const pct = clamp01(safeHp / safeMaxHp) * 100;
+      this.bossHpFillEl.style.width = `${pct.toFixed(2)}%`;
+      this.bossHpTextEl.textContent = `${Math.ceil(safeHp)} / ${Math.ceil(safeMaxHp)}`;
+    }
+
+    const totalPhases = Math.max(1, Math.floor(boss.totalPhases));
+    const phaseIndex = Math.max(0, Math.min(totalPhases - 1, Math.floor(boss.phaseIndex)));
+    if (
+      phaseIndex !== this.lastBossPhaseIndex ||
+      totalPhases !== this.lastBossTotalPhases
+    ) {
+      this.lastBossPhaseIndex = phaseIndex;
+      this.lastBossTotalPhases = totalPhases;
+      this.bossPhaseTextEl.textContent = `第 ${phaseIndex + 1}/${totalPhases} 阶段`;
+
+      this.bossPhasePipsEl.replaceChildren();
+      for (let i = 0; i < totalPhases; i++) {
+        const pip = this.doc.createElement("span");
+        pip.className = "rg-boss-pip";
+        pip.dataset.active = i <= phaseIndex ? "true" : "false";
+        this.bossPhasePipsEl.appendChild(pip);
+      }
+    }
+
+    const hasShield = boss.shieldMaxHp > 0 && boss.shieldHp > 0;
+    if (hasShield !== this.lastBossShieldVisible) {
+      this.lastBossShieldVisible = hasShield;
+      this.bossShieldRowEl.dataset.visible = hasShield ? "true" : "false";
+    }
+
+    if (hasShield) {
+      const shieldEl: WuXingElement = boss.shieldElement ?? "none";
+      if (shieldEl !== this.lastBossShieldElement) {
+        this.lastBossShieldElement = shieldEl;
+        const theme = WUXING_THEMES[shieldEl];
+        this.bossShieldRowEl.style.setProperty("--rg-shield-outline", theme.outlineColor);
+        this.bossShieldRowEl.style.setProperty("--rg-shield-dark", theme.darkColor);
+        this.applyWuXingIcon(
+          this.bossShieldElIconEl,
+          this.bossShieldElFallbackEl,
+          shieldEl,
+        );
+      }
+
+      const safeShieldMax = Math.max(1, boss.shieldMaxHp);
+      const safeShieldHp = Math.max(0, Math.min(safeShieldMax, boss.shieldHp));
+      if (
+        safeShieldHp !== this.lastBossShieldHp ||
+        safeShieldMax !== this.lastBossShieldMaxHp
+      ) {
+        this.lastBossShieldHp = safeShieldHp;
+        this.lastBossShieldMaxHp = safeShieldMax;
+        const pct = clamp01(safeShieldHp / safeShieldMax) * 100;
+        this.bossShieldFillEl.style.width = `${pct.toFixed(2)}%`;
+        const theme = WUXING_THEMES[shieldEl];
+        this.bossShieldTextEl.textContent = `${theme.shortLabel}灵障 ${Math.ceil(safeShieldHp)}/${Math.ceil(safeShieldMax)}`;
+      }
+    }
+  }
+
+  private updateBanner(bannerText: string | null): void {
+    const normalized =
+      bannerText !== null && bannerText.trim().length > 0 ? bannerText.trim() : null;
+    if (normalized === this.lastBannerText) {
+      return;
+    }
+    this.lastBannerText = normalized;
+    if (normalized === null) {
+      this.bannerEl.dataset.visible = "false";
+      this.bannerEl.textContent = "";
+    } else {
+      this.bannerEl.textContent = normalized;
+      this.bannerEl.dataset.visible = "true";
+    }
+  }
+}

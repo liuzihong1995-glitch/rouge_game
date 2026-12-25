@@ -1,9 +1,9 @@
 import type {
   GameUiHandle,
-  HudStateSnapshot,
   MountGameUiFn,
   UiCallbacks,
 } from "./contract.js";
+import { GameHudController } from "./hud.js";
 
 export type {
   ActiveItemSnapshot,
@@ -24,22 +24,14 @@ export type {
 } from "./contract.js";
 
 /**
- * Minimal side-effect-free placeholder UI entry for parallel P1/P2 integration.
+ * Mounts the pure ancient Chinese WuXing Xianxia pixel HUD & modal overlays into `rootEl`.
  *
- * - Engine-Dev (小陈) imports `mountGameUi` from `src/ui/index.ts` in `src/main.ts`
- *   and pushes a read-only `HudStateSnapshot` every render frame.
- * - Content-Art-Dev (小刘) replaces this placeholder implementation in `UI-01`
- *   within `src/ui/index.ts` and sibling modules under `src/ui/*` without altering
- *   the frozen contract in `src/ui/contract.ts`.
+ * - Strictly consumes read-only `HudStateSnapshot` via `handle.update(snapshot)`.
+ * - Performs field-level dirty checking at 60Hz without rebuilding DOM trees.
+ * - Keeps root overlay `pointer-events: none` during combat so mouse aiming/firing is never blocked.
+ * - Completely cleans up DOM nodes, event listeners, preloaders, and injected `<style>` tags on `handle.unmount()`.
  */
 export const mountGameUi: MountGameUiFn = (
-  _rootEl: HTMLElement,
-  _callbacks: UiCallbacks,
-): GameUiHandle => ({
-  update(_snapshot: HudStateSnapshot): void {
-    // No-op placeholder until UI-01 replaces src/ui/index.ts.
-  },
-  unmount(): void {
-    // No-op placeholder until UI-01 replaces src/ui/index.ts.
-  },
-});
+  rootEl: HTMLElement,
+  callbacks: UiCallbacks,
+): GameUiHandle => new GameHudController(rootEl, callbacks);
