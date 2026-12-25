@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "char_veteran_marine",
+  "name": "老兵 / 陆战队",
+  "spriteId": "spr_char_veteran_marine",
+  "hitbox": { "widthPx": 14, "heightPx": 14, "offsetX": 0, "offsetY": 2 },
+  "weaponMountOffset": { "x": 4, "y": 2 },
+  "stats": {
+    "maxHalfHearts": 6,
+    "startingArmor": 1,
+    "armorOnly": false,
+    "moveSpeedPxPerSec": 128,
+    "startingBlanks": 2,
+    "minBlanksPerFloor": 2,
+    "startingKeys": 1,
+    "startingCoins": 0,
+    "activeItemSlots": 1
+  },
+  "dodgeRoll": {
+    "invulnerableMs": 320,
+    "recoveryMs": 180,
+    "cooldownMs": 120,
+    "speedMultiplier": 1.8,
+    "recoverySpeedMultiplier": 0.45
+  },
+  "loadout": {
+    "primaryWeaponId": "wpn_service_pistol",
+    "secondaryWeaponId": null,
+    "activeItemIds": ["item_ammo_drop"],
+    "passiveItemIds": []
+  }
+}

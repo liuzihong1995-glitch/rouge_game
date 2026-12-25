@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "2.0.0",
+  "id": "item_bad_version",
+  "name": "非法版本道具",
+  "itemType": "passive",
+  "category": "invalid_cat",
+  "rarity": "blue",
+  "spriteId": "spr_item_test",
+  "statModifiers": [{ "stat": "moveSpeed", "op": "divide", "value": 2 }],
+  "synergyTags": ["InvalidTag"]
+}

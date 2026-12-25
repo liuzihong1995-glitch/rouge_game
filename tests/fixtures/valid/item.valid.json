@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "item_ammo_drop",
+  "name": "空投补给箱",
+  "itemType": "active",
+  "category": "consumable",
+  "rarity": "green",
+  "spriteId": "spr_item_ammo_drop",
+  "activeConfig": {
+    "cooldownType": "single_use",
+    "cooldownValue": 0,
+    "effectType": "refill_current_weapon_ammo"
+  },
+  "statModifiers": [],
+  "synergyTags": ["ammo"]
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "wpn_bad_weapon",
+  "name": "非法武器",
+  "spriteId": "spr_wpn_service_pistol",
+  "rarity": "mythic",
+  "archetype": "rapid",
+  "fireMode": "auto",
+  "gripAnchor": { "x": 4, "y": 7 },
+  "muzzleOffset": { "x": 11, "y": -2 },
+  "projectileId": "proj_player_pistol",
+  "infiniteAmmo": true,
+  "magazineSize": 0,
+  "maxReserveAmmo": 0,
+  "reloadMs": 850,
+  "fireIntervalMs": 10,
+  "projectilesPerShot": 1,
+  "spreadDeg": 3.5,
+  "recoil": { "kickPx": 2.5 },
+  "screenShake": { "intensityPx": 1.5, "durationMs": 60 },
+  "unknownField": true
+}

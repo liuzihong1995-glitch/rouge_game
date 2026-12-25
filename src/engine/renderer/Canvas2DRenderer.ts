@@ -1,0 +1,417 @@
+import { PALETTE, TILE_SIZE } from "../constants.js";
+import type { FallbackShape, SpriteManifestConfig } from "../types/schemas.js";
+import type {
+  CameraTransform,
+  CircleDrawCommand,
+  IRenderer,
+  LineDrawCommand,
+  ProjectileDrawCommand,
+  RectDrawCommand,
+  RingDrawCommand,
+  SpriteDrawCommand,
+  TextDrawCommand,
+  WeaponDrawCommand,
+} from "./IRenderer.js";
+import { SpriteRegistry } from "./SpriteRegistry.js";
+
+/**
+ * Pixel-crisp HTML5 Canvas 2D implementation of IRenderer.
+ * - Forces `imageSmoothingEnabled = false` every frame
+ * - Rounds coordinates to integer pixels to avoid subpixel shimmer
+ * - Renders PNG sprites when loaded and seamlessly falls back to three-layer
+ *   24x24 high-contrast geometric silhouettes when PNG assets are absent.
+ */
+export class Canvas2DRenderer implements IRenderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly sprites: SpriteRegistry;
+  private camera: CameraTransform = { x: 0, y: 0, shakeX: 0, shakeY: 0, zoom: 1 };
+  private inWorldSpace = false;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    options?: { assetBasePath?: string; enableImageLoading?: boolean },
+  ) {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Failed to acquire 2D rendering context");
+    }
+    this.canvas = canvas;
+    this.ctx = ctx;
+    this.ctx.imageSmoothingEnabled = false;
+    this.sprites = new SpriteRegistry(options);
+  }
+
+  public registerSpriteManifest(manifest: SpriteManifestConfig): void {
+    this.sprites.register(manifest);
+  }
+
+  public getViewportSize(): { width: number; height: number } {
+    return { width: this.canvas.width, height: this.canvas.height };
+  }
+
+  public screenToWorld(canvasX: number, canvasY: number): { x: number; y: number } {
+    const zoom = this.camera.zoom || 1;
+    return {
+      x: canvasX / zoom + this.camera.x - this.camera.shakeX,
+      y: canvasY / zoom + this.camera.y - this.camera.shakeY,
+    };
+  }
+
+  public beginFrame(clearColor: string, camera: CameraTransform): void {
+    this.camera = { ...camera };
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = clearColor;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    ctx.save();
+    const zoom = camera.zoom || 1;
+    const tx = Math.round((-camera.x + camera.shakeX) * zoom);
+    const ty = Math.round((-camera.y + camera.shakeY) * zoom);
+    ctx.translate(tx, ty);
+    if (zoom !== 1) {
+      ctx.scale(zoom, zoom);
+    }
+    this.inWorldSpace = true;
+  }
+
+  public drawRect(cmd: RectDrawCommand): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    const x = Math.round(cmd.x);
+    const y = Math.round(cmd.y);
+    const w = Math.round(cmd.width);
+    const h = Math.round(cmd.height);
+    if (cmd.fillColor) {
+      ctx.fillStyle = cmd.fillColor;
+      ctx.fillRect(x, y, w, h);
+    }
+    if (cmd.strokeColor) {
+      ctx.strokeStyle = cmd.strokeColor;
+      ctx.lineWidth = cmd.lineWidth ?? 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1));
+    }
+    ctx.restore();
+  }
+
+  public drawCircle(cmd: CircleDrawCommand): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.beginPath();
+    ctx.arc(Math.round(cmd.x), Math.round(cmd.y), cmd.radius, 0, Math.PI * 2);
+    if (cmd.fillColor) {
+      ctx.fillStyle = cmd.fillColor;
+      ctx.fill();
+    }
+    if (cmd.strokeColor) {
+      ctx.strokeStyle = cmd.strokeColor;
+      ctx.lineWidth = cmd.lineWidth ?? 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  public drawRing(cmd: RingDrawCommand): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.beginPath();
+    ctx.arc(Math.round(cmd.x), Math.round(cmd.y), cmd.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = cmd.strokeColor;
+    ctx.lineWidth = cmd.lineWidth;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  public drawLine(cmd: LineDrawCommand): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.strokeStyle = cmd.color;
+    ctx.lineWidth = cmd.lineWidth ?? 1;
+    if (cmd.dashed) {
+      ctx.setLineDash([4, 3]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(Math.round(cmd.x1) + 0.5, Math.round(cmd.y1) + 0.5);
+    ctx.lineTo(Math.round(cmd.x2) + 0.5, Math.round(cmd.y2) + 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  public drawSprite(cmd: SpriteDrawCommand): void {
+    const entry = this.sprites.get(cmd.spriteId);
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.translate(Math.round(cmd.x), Math.round(cmd.y));
+    if (cmd.rotationRad) {
+      ctx.rotate(cmd.rotationRad);
+    }
+
+    if (entry && entry.status === "loaded" && entry.image) {
+      const m = entry.manifest;
+      const animName = cmd.animation ?? Object.keys(m.animations)[0];
+      const anim = animName ? m.animations[animName] : undefined;
+      const frameIndex = anim
+        ? (cmd.frameIndex ?? 0) % Math.max(1, anim.frameCount)
+        : 0;
+      const sx = ((anim?.startCol ?? 0) + frameIndex) * m.frameWidthPx;
+      const sy = (anim?.row ?? 0) * m.frameHeightPx;
+      const flipX = Boolean(cmd.flipX) !== Boolean(anim?.flipX);
+      const flipY = Boolean(cmd.flipY);
+
+      ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      ctx.drawImage(
+        entry.image,
+        sx,
+        sy,
+        m.frameWidthPx,
+        m.frameHeightPx,
+        Math.round(-m.anchor.x),
+        Math.round(-m.anchor.y),
+        m.frameWidthPx,
+        m.frameHeightPx,
+      );
+
+      if (cmd.flashWhite) {
+        ctx.globalCompositeOperation = "source-atop";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(
+          Math.round(-m.anchor.x),
+          Math.round(-m.anchor.y),
+          m.frameWidthPx,
+          m.frameHeightPx,
+        );
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (!entry) {
+      this.sprites.warnMissingOnce(cmd.spriteId, `unregistered:${cmd.spriteId}`);
+    }
+
+    const fallback = entry?.manifest.fallback;
+    const shape: FallbackShape =
+      cmd.fallbackOverride?.shape ?? fallback?.shape ?? "rect";
+    const widthPx =
+      cmd.fallbackOverride?.widthPx ??
+      fallback?.widthPx ??
+      entry?.manifest.frameWidthPx ??
+      TILE_SIZE;
+    const heightPx =
+      cmd.fallbackOverride?.heightPx ??
+      fallback?.heightPx ??
+      entry?.manifest.frameHeightPx ??
+      TILE_SIZE;
+    const fillColor = cmd.flashWhite
+      ? "#FFFFFF"
+      : (cmd.fallbackOverride?.fillColor ?? fallback?.fillColor ?? PALETTE.actor.enemy);
+    const outlineColor = cmd.flashWhite
+      ? "#FFFFFF"
+      : (cmd.outlineOverride ??
+        cmd.fallbackOverride?.outlineColor ??
+        fallback?.outlineColor ??
+        "#0F172A");
+
+    this.drawFallbackShape(shape, widthPx, heightPx, fillColor, outlineColor);
+
+    // Draw directional indicator pip for actor readability
+    if (cmd.facingAngleRad !== undefined && !cmd.flashWhite) {
+      const dist = Math.min(widthPx, heightPx) * 0.28;
+      const px = Math.round(Math.cos(cmd.facingAngleRad) * dist);
+      const py = Math.round(Math.sin(cmd.facingAngleRad) * dist);
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(px - 2, py - 2, 4, 4);
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+
+    ctx.restore();
+  }
+
+  public drawWeapon(cmd: WeaponDrawCommand): void {
+    const { weapon } = cmd;
+    const entry = this.sprites.get(weapon.spriteId);
+    const ctx = this.ctx;
+
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.translate(Math.round(cmd.mountX), Math.round(cmd.mountY));
+    ctx.rotate(cmd.rotationRad);
+    if (cmd.flipY) {
+      ctx.scale(1, -1);
+    }
+    const kickOffset = -Math.round(cmd.recoilKickPx);
+
+    if (entry && entry.status === "loaded" && entry.image) {
+      const m = entry.manifest;
+      ctx.drawImage(
+        entry.image,
+        0,
+        0,
+        m.frameWidthPx,
+        m.frameHeightPx,
+        Math.round(-weapon.gripAnchor.x) + kickOffset,
+        Math.round(-weapon.gripAnchor.y),
+        m.frameWidthPx,
+        m.frameHeightPx,
+      );
+      ctx.restore();
+      return;
+    }
+
+    if (!entry) {
+      this.sprites.warnMissingOnce(weapon.spriteId, `unregistered:${weapon.spriteId}`);
+    }
+
+    // Fallback separated weapon silhouette: grip + receiver + barrel + muzzle tip marker
+    const fallback = entry?.manifest.fallback;
+    const barrelLen = Math.max(8, Math.round(weapon.muzzleOffset.x));
+    const barrelY = Math.round(weapon.muzzleOffset.y);
+    const barrelThickness =
+      weapon.archetype === "spread"
+        ? 5
+        : weapon.archetype === "precision"
+          ? 3
+          : 4;
+    const bodyColor = cmd.flashWhite
+      ? "#FFFFFF"
+      : (fallback?.fillColor ?? PALETTE.actor.weaponBody);
+    const outlineColor = fallback?.outlineColor ?? "#0F172A";
+
+    // Handle / grip
+    ctx.fillStyle = PALETTE.actor.weaponAccent;
+    ctx.fillRect(kickOffset - 2, 0, 4, 5);
+
+    // Barrel + receiver aligned toward muzzleOffset
+    const rectY = Math.round(barrelY - barrelThickness / 2);
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(kickOffset - 3, rectY, barrelLen + 3, barrelThickness);
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(
+      kickOffset - 3 + 0.5,
+      rectY + 0.5,
+      barrelLen + 2,
+      Math.max(1, barrelThickness - 1),
+    );
+
+    // Muzzle tip highlight marker
+    ctx.fillStyle = PALETTE.actor.weaponMuzzle;
+    ctx.fillRect(kickOffset + barrelLen - 1, barrelY - 1, 2, 2);
+
+    ctx.restore();
+  }
+
+  public drawProjectile(cmd: ProjectileDrawCommand): void {
+    const ctx = this.ctx;
+    const cx = Math.round(cmd.x);
+    const cy = Math.round(cmd.y);
+    const r = Math.max(2, cmd.radiusPx);
+
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+
+    // Outer high-contrast outline circle (readable over dark background)
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
+    ctx.fillStyle = cmd.outlineColor;
+    ctx.fill();
+
+    // Bright glowing inner core
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1.5, r * 0.58), 0, Math.PI * 2);
+    ctx.fillStyle = cmd.coreColor;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  public beginScreenSpace(): void {
+    if (this.inWorldSpace) {
+      this.ctx.restore();
+      this.inWorldSpace = false;
+    }
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  public drawScreenRect(cmd: RectDrawCommand): void {
+    this.drawRect(cmd);
+  }
+
+  public drawScreenText(cmd: TextDrawCommand): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.fillStyle = cmd.color;
+    ctx.font = cmd.font ?? "bold 11px ui-monospace, Menlo, Consolas, monospace";
+    ctx.textAlign = cmd.align ?? "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(cmd.text, Math.round(cmd.x), Math.round(cmd.y));
+    ctx.restore();
+  }
+
+  public endFrame(): void {
+    if (this.inWorldSpace) {
+      this.ctx.restore();
+      this.inWorldSpace = false;
+    }
+  }
+
+  private drawFallbackShape(
+    shape: FallbackShape,
+    w: number,
+    h: number,
+    fillColor: string,
+    outlineColor: string,
+  ): void {
+    const ctx = this.ctx;
+    const hw = Math.round(w / 2);
+    const hh = Math.round(h / 2);
+
+    ctx.fillStyle = fillColor;
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = 1;
+
+    if (shape === "circle") {
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(2, Math.min(hw, hh)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
+
+    if (shape === "diamond") {
+      ctx.beginPath();
+      ctx.moveTo(0, -hh);
+      ctx.lineTo(hw, 0);
+      ctx.lineTo(0, hh);
+      ctx.lineTo(-hw, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
+
+    if (shape === "capsule") {
+      const r = Math.max(2, Math.min(hw, hh) * 0.45);
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, w, h, r);
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
+
+    // "rect" and "bar"
+    ctx.fillRect(-hw, -hh, Math.round(w), Math.round(h));
+    ctx.strokeRect(-hw + 0.5, -hh + 0.5, Math.max(1, Math.round(w) - 1), Math.max(1, Math.round(h) - 1));
+  }
+}

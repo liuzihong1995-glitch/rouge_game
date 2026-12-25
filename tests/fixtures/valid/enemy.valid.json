@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "enemy_bullet_kin",
+  "name": "弹壳杂兵",
+  "role": "grunt",
+  "isBoss": false,
+  "spriteId": "spr_enemy_bullet_kin",
+  "hitbox": { "widthPx": 16, "heightPx": 18 },
+  "stats": {
+    "maxHp": 28,
+    "moveSpeedPxPerSec": 46,
+    "contactDamage": 1,
+    "knockbackResistance": 0.15
+  },
+  "telegraphMs": 280,
+  "attackPatterns": [
+    {
+      "id": "single_shot",
+      "patternType": "aimed_single",
+      "projectileId": "proj_player_pistol",
+      "cooldownMs": 1200,
+      "recoveryWindowMs": 450
+    }
+  ],
+  "lootTable": {
+    "coinMin": 1,
+    "coinMax": 3,
+    "drops": [{ "itemId": "item_ammo_drop", "chance": 0.1, "minCount": 1, "maxCount": 1 }]
+  }
+}

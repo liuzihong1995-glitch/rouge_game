@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "proj_player_pistol",
+  "faction": "player",
+  "spriteId": null,
+  "speedPxPerSec": 360,
+  "radiusPx": 3,
+  "damage": 6,
+  "lifetimeMs": 1400,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "coreColor": "#E8FFFF",
+  "outlineColor": "#29D3FF"
+}

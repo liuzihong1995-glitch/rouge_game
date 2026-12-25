@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "mob_invalid_enemy",
+  "name": "非法怪",
+  "role": "grunt",
+  "isBoss": false,
+  "spriteId": "spr_enemy_bullet_kin",
+  "hitbox": { "widthPx": 16, "heightPx": 18 },
+  "stats": {
+    "maxHp": 0,
+    "moveSpeedPxPerSec": 46,
+    "contactDamage": 1,
+    "knockbackResistance": 1.5
+  },
+  "telegraphMs": 280,
+  "attackPatterns": [],
+  "lootTable": { "coinMin": 1, "coinMax": 3, "drops": [] }
+}

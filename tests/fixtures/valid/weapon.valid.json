@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "wpn_service_pistol",
+  "name": "制式手枪",
+  "spriteId": "spr_wpn_service_pistol",
+  "rarity": "white",
+  "archetype": "rapid",
+  "fireMode": "auto",
+  "gripAnchor": { "x": 4, "y": 7 },
+  "muzzleOffset": { "x": 11, "y": -2 },
+  "projectileId": "proj_player_pistol",
+  "infiniteAmmo": true,
+  "magazineSize": 10,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 850,
+  "fireIntervalMs": 170,
+  "projectilesPerShot": 1,
+  "spreadDeg": 3.5,
+  "recoil": { "kickPx": 2.5, "knockbackPxPerSec": 15, "spreadIncreaseDeg": 0.5 },
+  "screenShake": { "intensityPx": 1.5, "durationMs": 60 },
+  "synergyTags": ["pistol"]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "proj_bad_color",
+  "faction": "enemy",
+  "speedPxPerSec": -10,
+  "radiusPx": 3,
+  "damage": 1,
+  "lifetimeMs": 1000,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "coreColor": "red",
+  "outlineColor": "#FF3B30"
+}

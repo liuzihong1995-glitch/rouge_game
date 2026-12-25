@@ -1,0 +1,631 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import Ajv2020, { type ErrorObject, type ValidateFunction } from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+
+export type SchemaName =
+  | "character"
+  | "weapon"
+  | "projectile"
+  | "enemy"
+  | "item"
+  | "room-template"
+  | "sprite-manifest";
+
+export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
+  characters: "character",
+  weapons: "weapon",
+  projectiles: "projectile",
+  enemies: "enemy",
+  items: "item",
+  rooms: "room-template",
+  sprites: "sprite-manifest",
+};
+
+export interface ValidationIssue {
+  filePath: string;
+  schemaName?: string;
+  code: string;
+  message: string;
+}
+
+export interface EntityValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+export interface DirectoryValidationResult {
+  ok: boolean;
+  skippedEmpty: boolean;
+  message: string;
+  schemasLoaded: string[];
+  filesChecked: number;
+  countsBySchema: Record<string, number>;
+  errors: ValidationIssue[];
+  warnings: ValidationIssue[];
+}
+
+export interface SchemaValidatorRegistry {
+  schemasDir: string;
+  schemaNames: string[];
+  validate(schemaName: string, data: unknown): EntityValidationResult;
+}
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+export const DEFAULT_REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
+export const DEFAULT_SCHEMAS_DIR = path.join(DEFAULT_REPO_ROOT, "docs", "schemas");
+export const DEFAULT_DATA_DIR = path.join(DEFAULT_REPO_ROOT, "data");
+
+function formatAjvError(err: ErrorObject): string {
+  const location = err.instancePath && err.instancePath.length > 0 ? err.instancePath : "/";
+  const details = err.params ? ` (${JSON.stringify(err.params)})` : "";
+  return `${location}: ${err.message ?? "validation failed"}${details}`;
+}
+
+/**
+ * Dynamically loads and compiles every `*.schema.json` file in `schemasDir`
+ * using JSON Schema Draft 2020-12. No schema field definitions are hardcoded.
+ */
+export function createSchemaValidator(
+  schemasDir: string = DEFAULT_SCHEMAS_DIR,
+): SchemaValidatorRegistry {
+  if (!fs.existsSync(schemasDir)) {
+    throw new Error(`Schemas directory not found: ${schemasDir}`);
+  }
+
+  const ajv = new Ajv2020({
+    allErrors: true,
+    strict: false,
+    allowUnionTypes: true,
+  });
+  addFormats(ajv);
+
+  const entries = fs
+    .readdirSync(schemasDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".schema.json"))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const validators = new Map<string, ValidateFunction>();
+  const schemaNames: string[] = [];
+
+  for (const entry of entries) {
+    const schemaName = entry.name.replace(/\.schema\.json$/, "");
+    const fullPath = path.join(schemasDir, entry.name);
+    const raw = fs.readFileSync(fullPath, "utf-8");
+    const schemaObj = JSON.parse(raw) as Record<string, unknown>;
+    const validateFn = ajv.compile(schemaObj);
+    validators.set(schemaName, validateFn);
+    schemaNames.push(schemaName);
+  }
+
+  return {
+    schemasDir,
+    schemaNames,
+    validate(schemaName: string, data: unknown): EntityValidationResult {
+      const fn = validators.get(schemaName);
+      if (!fn) {
+        return {
+          valid: false,
+          errors: [`Unknown schema "${schemaName}". Available: ${schemaNames.join(", ")}`],
+        };
+      }
+      const ok = Boolean(fn(data));
+      if (ok) {
+        return { valid: true, errors: [] };
+      }
+      return {
+        valid: false,
+        errors: (fn.errors ?? []).map(formatAjvError),
+      };
+    },
+  };
+}
+
+export function validateEntityAgainstSchema(
+  schemaName: string,
+  data: unknown,
+  schemasDir: string = DEFAULT_SCHEMAS_DIR,
+): EntityValidationResult {
+  const registry = createSchemaValidator(schemasDir);
+  return registry.validate(schemaName, data);
+}
+
+function collectJsonFiles(rootDir: string): string[] {
+  const results: string[] = [];
+  if (!fs.existsSync(rootDir)) {
+    return results;
+  }
+
+  const stack = [rootDir];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current) {
+      continue;
+    }
+    const entries = fs.readdirSync(current, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith(".json")) {
+        results.push(fullPath);
+      }
+    }
+  }
+
+  results.sort((a, b) => a.localeCompare(b));
+  return results;
+}
+
+function resolveSchemaForDataFile(
+  relPath: string,
+  availableSchemas: readonly string[],
+): string | null {
+  const segments = relPath.split(path.sep);
+  if (segments.length < 2) {
+    return null;
+  }
+  const topDir = segments[0];
+  if (!topDir) {
+    return null;
+  }
+
+  const explicit = DIRECTORY_TO_SCHEMA[topDir];
+  if (explicit && availableSchemas.includes(explicit)) {
+    return explicit;
+  }
+
+  if (availableSchemas.includes(topDir)) {
+    return topDir;
+  }
+  const singular = topDir.endsWith("s") ? topDir.slice(0, -1) : topDir;
+  if (availableSchemas.includes(singular)) {
+    return singular;
+  }
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function validateRoomGeometry(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return issues;
+  }
+
+  const widthTiles = typeof data.widthTiles === "number" ? data.widthTiles : null;
+  const heightTiles = typeof data.heightTiles === "number" ? data.heightTiles : null;
+  const grid = Array.isArray(data.grid) ? data.grid : null;
+
+  if (widthTiles === null || heightTiles === null || grid === null) {
+    return issues;
+  }
+
+  if (grid.length !== heightTiles) {
+    issues.push({
+      filePath,
+      schemaName: "room-template",
+      code: "ROOM_GRID_HEIGHT_MISMATCH",
+      message: `grid.length (${grid.length}) must equal heightTiles (${heightTiles})`,
+    });
+  }
+
+  for (let rowIdx = 0; rowIdx < grid.length; rowIdx++) {
+    const row = grid[rowIdx];
+    if (typeof row === "string" && row.length !== widthTiles) {
+      issues.push({
+        filePath,
+        schemaName: "room-template",
+        code: "ROOM_GRID_WIDTH_MISMATCH",
+        message: `grid[${rowIdx}].length (${row.length}) must equal widthTiles (${widthTiles})`,
+      });
+    }
+  }
+
+  const checkCoord = (label: string, tileX: unknown, tileY: unknown) => {
+    if (typeof tileX !== "number" || typeof tileY !== "number") {
+      return;
+    }
+    if (tileX < 0 || tileX >= widthTiles || tileY < 0 || tileY >= heightTiles) {
+      issues.push({
+        filePath,
+        schemaName: "room-template",
+        code: "ROOM_COORD_OUT_OF_BOUNDS",
+        message: `${label} (${tileX}, ${tileY}) out of bounds [0..${widthTiles - 1}] x [0..${heightTiles - 1}]`,
+      });
+    }
+  };
+
+  if (Array.isArray(data.doors)) {
+    data.doors.forEach((door, i) => {
+      if (isRecord(door)) {
+        checkCoord(`doors[${i}]`, door.tileX, door.tileY);
+      }
+    });
+  }
+
+  if (Array.isArray(data.props)) {
+    data.props.forEach((prop, i) => {
+      if (isRecord(prop)) {
+        checkCoord(`props[${i}]`, prop.tileX, prop.tileY);
+        const pw = typeof prop.widthTiles === "number" ? prop.widthTiles : 1;
+        const ph = typeof prop.heightTiles === "number" ? prop.heightTiles : 1;
+        if (typeof prop.tileX === "number" && typeof prop.tileY === "number") {
+          if (prop.tileX + pw > widthTiles || prop.tileY + ph > heightTiles) {
+            issues.push({
+              filePath,
+              schemaName: "room-template",
+              code: "ROOM_PROP_EXTENTS_OUT_OF_BOUNDS",
+              message: `props[${i}] span (${prop.tileX}..${prop.tileX + pw - 1}, ${prop.tileY}..${prop.tileY + ph - 1}) exceeds room bounds`,
+            });
+          }
+        }
+      }
+    });
+  }
+
+  if (Array.isArray(data.waves)) {
+    data.waves.forEach((wave, wi) => {
+      if (isRecord(wave) && Array.isArray(wave.spawns)) {
+        wave.spawns.forEach((spawn, si) => {
+          if (isRecord(spawn)) {
+            checkCoord(`waves[${wi}].spawns[${si}]`, spawn.tileX, spawn.tileY);
+          }
+        });
+      }
+    });
+  }
+
+  return issues;
+}
+
+export function validateEnemyLootRanges(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !isRecord(data.lootTable)) {
+    return issues;
+  }
+
+  const loot = data.lootTable;
+  if (typeof loot.coinMin === "number" && typeof loot.coinMax === "number") {
+    if (loot.coinMax < loot.coinMin) {
+      issues.push({
+        filePath,
+        schemaName: "enemy",
+        code: "ENEMY_LOOT_COIN_RANGE",
+        message: `lootTable.coinMax (${loot.coinMax}) must be >= coinMin (${loot.coinMin})`,
+      });
+    }
+  }
+
+  if (Array.isArray(loot.drops)) {
+    loot.drops.forEach((drop, idx) => {
+      if (!isRecord(drop)) {
+        return;
+      }
+      const minCount = typeof drop.minCount === "number" ? drop.minCount : 1;
+      const maxCount = typeof drop.maxCount === "number" ? drop.maxCount : 1;
+      if (maxCount < minCount) {
+        issues.push({
+          filePath,
+          schemaName: "enemy",
+          code: "ENEMY_LOOT_DROP_RANGE",
+          message: `lootTable.drops[${idx}].maxCount (${maxCount}) must be >= minCount (${minCount})`,
+        });
+      }
+    });
+  }
+
+  return issues;
+}
+
+export function validateWeaponAmmoConsistency(
+  filePath: string,
+  data: unknown,
+): ValidationIssue[] {
+  const warnings: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return warnings;
+  }
+
+  const infiniteAmmo = data.infiniteAmmo;
+  const magazineSize = data.magazineSize;
+  const maxReserveAmmo = data.maxReserveAmmo;
+
+  if (
+    infiniteAmmo === false &&
+    typeof magazineSize === "number" &&
+    typeof maxReserveAmmo === "number" &&
+    maxReserveAmmo < magazineSize
+  ) {
+    warnings.push({
+      filePath,
+      schemaName: "weapon",
+      code: "WEAPON_RESERVE_LESS_THAN_MAGAZINE",
+      message: `maxReserveAmmo (${maxReserveAmmo}) is less than magazineSize (${magazineSize})`,
+    });
+  }
+
+  if (infiniteAmmo === true && typeof maxReserveAmmo === "number" && maxReserveAmmo !== 0) {
+    warnings.push({
+      filePath,
+      schemaName: "weapon",
+      code: "WEAPON_INFINITE_NONZERO_RESERVE",
+      message: `infiniteAmmo is true, recommended maxReserveAmmo is 0 (got ${maxReserveAmmo})`,
+    });
+  }
+
+  return warnings;
+}
+
+interface ParsedRecord {
+  filePath: string;
+  relPath: string;
+  schemaName: string;
+  data: Record<string, unknown>;
+}
+
+export function validateDataDirectory(options?: {
+  dataDir?: string;
+  schemasDir?: string;
+  checkCrossReferences?: boolean;
+}): DirectoryValidationResult {
+  const dataDir = options?.dataDir ?? DEFAULT_DATA_DIR;
+  const schemasDir = options?.schemasDir ?? DEFAULT_SCHEMAS_DIR;
+  const checkCrossReferences = options?.checkCrossReferences ?? true;
+
+  const registry = createSchemaValidator(schemasDir);
+  const countsBySchema: Record<string, number> = {};
+  for (const name of registry.schemaNames) {
+    countsBySchema[name] = 0;
+  }
+
+  if (!fs.existsSync(dataDir)) {
+    return {
+      ok: true,
+      skippedEmpty: true,
+      message: `Data directory "${dataDir}" does not exist yet; skipping validation (0 files checked).`,
+      schemasLoaded: registry.schemaNames,
+      filesChecked: 0,
+      countsBySchema,
+      errors: [],
+      warnings: [],
+    };
+  }
+
+  const jsonFiles = collectJsonFiles(dataDir);
+  if (jsonFiles.length === 0) {
+    return {
+      ok: true,
+      skippedEmpty: true,
+      message: `Data directory "${dataDir}" contains no JSON files yet; skipping validation (0 files checked).`,
+      schemasLoaded: registry.schemaNames,
+      filesChecked: 0,
+      countsBySchema,
+      errors: [],
+      warnings: [],
+    };
+  }
+
+  const errors: ValidationIssue[] = [];
+  const warnings: ValidationIssue[] = [];
+  const validRecords: ParsedRecord[] = [];
+
+  for (const fullPath of jsonFiles) {
+    const relPath = path.relative(dataDir, fullPath);
+    const schemaName = resolveSchemaForDataFile(relPath, registry.schemaNames);
+
+    if (!schemaName) {
+      errors.push({
+        filePath: relPath,
+        code: "UNKNOWN_DATA_CATEGORY",
+        message: `Cannot map "${relPath}" to any schema in ${schemasDir}`,
+      });
+      continue;
+    }
+
+    let parsed: unknown;
+    try {
+      const content = fs.readFileSync(fullPath, "utf-8");
+      parsed = JSON.parse(content);
+    } catch (err) {
+      errors.push({
+        filePath: relPath,
+        schemaName,
+        code: "INVALID_JSON",
+        message: err instanceof Error ? err.message : String(err),
+      });
+      continue;
+    }
+
+    countsBySchema[schemaName] = (countsBySchema[schemaName] ?? 0) + 1;
+
+    const result = registry.validate(schemaName, parsed);
+    if (!result.valid) {
+      for (const errMsg of result.errors) {
+        errors.push({
+          filePath: relPath,
+          schemaName,
+          code: "SCHEMA_VALIDATION_ERROR",
+          message: errMsg,
+        });
+      }
+      continue;
+    }
+
+    if (isRecord(parsed)) {
+      const fileStem = path.basename(fullPath, ".json");
+      if (typeof parsed.id === "string" && parsed.id !== fileStem) {
+        errors.push({
+          filePath: relPath,
+          schemaName,
+          code: "ID_FILENAME_MISMATCH",
+          message: `Entity id "${parsed.id}" does not match filename "${fileStem}.json"`,
+        });
+      }
+
+      if (schemaName === "room-template") {
+        errors.push(...validateRoomGeometry(relPath, parsed));
+      }
+      if (schemaName === "enemy") {
+        errors.push(...validateEnemyLootRanges(relPath, parsed));
+      }
+      if (schemaName === "weapon") {
+        warnings.push(...validateWeaponAmmoConsistency(relPath, parsed));
+      }
+
+      validRecords.push({
+        filePath: fullPath,
+        relPath,
+        schemaName,
+        data: parsed,
+      });
+    }
+  }
+
+  // Duplicate ID check across all parsed files
+  const idOwner = new Map<string, string>();
+  const idsBySchema = new Map<string, Set<string>>();
+  for (const name of registry.schemaNames) {
+    idsBySchema.set(name, new Set());
+  }
+
+  for (const rec of validRecords) {
+    const id = rec.data.id;
+    if (typeof id !== "string") {
+      continue;
+    }
+    const existing = idOwner.get(id);
+    if (existing) {
+      errors.push({
+        filePath: rec.relPath,
+        schemaName: rec.schemaName,
+        code: "DUPLICATE_ID",
+        message: `Duplicate entity id "${id}" (already defined in ${existing})`,
+      });
+    } else {
+      idOwner.set(id, rec.relPath);
+      idsBySchema.get(rec.schemaName)?.add(id);
+    }
+  }
+
+  // Level-2 foreign-key cross-reference checks
+  if (checkCrossReferences) {
+    const requireRef = (
+      rec: ParsedRecord,
+      targetSchema: string,
+      fieldLabel: string,
+      refId: unknown,
+    ) => {
+      if (typeof refId !== "string" || refId.length === 0) {
+        return;
+      }
+      const set = idsBySchema.get(targetSchema);
+      if (!set || !set.has(refId)) {
+        errors.push({
+          filePath: rec.relPath,
+          schemaName: rec.schemaName,
+          code: "BROKEN_REFERENCE",
+          message: `${fieldLabel} references missing ${targetSchema} id "${refId}"`,
+        });
+      }
+    };
+
+    for (const rec of validRecords) {
+      const d = rec.data;
+
+      if (typeof d.spriteId === "string") {
+        requireRef(rec, "sprite-manifest", "spriteId", d.spriteId);
+      }
+
+      if (rec.schemaName === "character" && isRecord(d.loadout)) {
+        requireRef(rec, "weapon", "loadout.primaryWeaponId", d.loadout.primaryWeaponId);
+        if (typeof d.loadout.secondaryWeaponId === "string") {
+          requireRef(rec, "weapon", "loadout.secondaryWeaponId", d.loadout.secondaryWeaponId);
+        }
+        if (Array.isArray(d.loadout.activeItemIds)) {
+          d.loadout.activeItemIds.forEach((id, i) =>
+            requireRef(rec, "item", `loadout.activeItemIds[${i}]`, id),
+          );
+        }
+        if (Array.isArray(d.loadout.passiveItemIds)) {
+          d.loadout.passiveItemIds.forEach((id, i) =>
+            requireRef(rec, "item", `loadout.passiveItemIds[${i}]`, id),
+          );
+        }
+      }
+
+      if (rec.schemaName === "weapon") {
+        requireRef(rec, "projectile", "projectileId", d.projectileId);
+        if (isRecord(d.muzzleFlash) && typeof d.muzzleFlash.spriteId === "string") {
+          requireRef(rec, "sprite-manifest", "muzzleFlash.spriteId", d.muzzleFlash.spriteId);
+        }
+      }
+
+      if (rec.schemaName === "enemy") {
+        if (Array.isArray(d.attackPatterns)) {
+          d.attackPatterns.forEach((pat, i) => {
+            if (!isRecord(pat)) return;
+            if (typeof pat.projectileId === "string") {
+              requireRef(rec, "projectile", `attackPatterns[${i}].projectileId`, pat.projectileId);
+            }
+            if (typeof pat.summonEnemyId === "string") {
+              requireRef(rec, "enemy", `attackPatterns[${i}].summonEnemyId`, pat.summonEnemyId);
+            }
+          });
+        }
+        if (isRecord(d.deathProjectile)) {
+          requireRef(rec, "projectile", "deathProjectile.projectileId", d.deathProjectile.projectileId);
+        }
+        if (isRecord(d.lootTable)) {
+          if (Array.isArray(d.lootTable.drops)) {
+            d.lootTable.drops.forEach((drop, i) => {
+              if (isRecord(drop)) {
+                requireRef(rec, "item", `lootTable.drops[${i}].itemId`, drop.itemId);
+              }
+            });
+          }
+          if (typeof d.lootTable.flawlessBossDropItemId === "string") {
+            requireRef(
+              rec,
+              "item",
+              "lootTable.flawlessBossDropItemId",
+              d.lootTable.flawlessBossDropItemId,
+            );
+          }
+        }
+      }
+
+      if (rec.schemaName === "room-template" && Array.isArray(d.waves)) {
+        d.waves.forEach((wave, wi) => {
+          if (isRecord(wave) && Array.isArray(wave.spawns)) {
+            wave.spawns.forEach((spawn, si) => {
+              if (isRecord(spawn)) {
+                requireRef(rec, "enemy", `waves[${wi}].spawns[${si}].enemyId`, spawn.enemyId);
+              }
+            });
+          }
+        });
+      }
+    }
+  }
+
+  const ok = errors.length === 0;
+  const message = ok
+    ? `Validated ${jsonFiles.length} file(s) across ${registry.schemaNames.length} schema(s) with 0 errors and ${warnings.length} warning(s).`
+    : `Validation failed with ${errors.length} error(s) and ${warnings.length} warning(s) across ${jsonFiles.length} file(s).`;
+
+  return {
+    ok,
+    skippedEmpty: false,
+    message,
+    schemasLoaded: registry.schemaNames,
+    filesChecked: jsonFiles.length,
+    countsBySchema,
+    errors,
+    warnings,
+  };
+}
