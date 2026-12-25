@@ -49,18 +49,21 @@
   - 确定性单层秘境生成器、Boss 招式/无伤道果判定、经济交互与 HUD 快照单测全绿（12 文件 64/64 用例）。
   - 完整垂直切片已通过全链路构建与实机预览验收，打标 `milestone/p1-p2-floor1` 作为 P3 全量扩充基线。
 
-### P3：1.0.0 全量修仙内容扩充与发布打磨
+### P3：1.0.0 全量修仙内容扩充、局外洞府与移动端转型（进行中 · P3-A 契约冻结中）
 
-- **阶段目标**：在单层秘境 MVP 底座上扩展多灵根修士、多重主题秘境、法宝羁绊、心魔煞气经济、洞府局外成长（Meta）与古风音画打磨，达到 1.0.0 发布品质。
+- **阶段目标**：在单层秘境 MVP 底座（`milestone/p1-p2-floor1`）上完成**移动端横屏触控与 H5/PWA 转型**，并扩充至 4 位五行灵根修士、全 7 类妖傀生态位、全量 6 大地形元素交互、法宝羁绊与心魔煞气、宗门洞府局外成长（Meta）及 Web Audio 古风像素音画，达到 1.0.0 移动端+桌面双端可玩品质。
+- **阶段分期**：
+  - **P3-A（当前启动）**：向后兼容契约与 Schema v1.2 冻结（`P3-CONTRACT`）→ 并行推进引擎扩充与移动端底座（`ENG-05` / `ENG-06`）以及全量角色/妖傀/羁绊/洞府资产与移动端双摇杆 HUD（`ART-05` / `UI-02`）。
+  - **P3-B（后续收口）**：多重五行主题秘境（2~3 层及以上与对应镇殿 Boss）、全量数值平衡、真机横屏性能压测与 Capacitor 原生封装评估。
 - **核心交付物**：
-  1. 补齐全部 4 位五行灵根修士（金灵根剑修、火灵根符修/丹修、木水灵根御灵散修、土灵根体修/阵傀师）及专属初始法器/主动技/被动道法。
-  2. 扩充纯古风法器库（覆盖全部 7 类法器形态与凡/灵/玄/地/仙五品）、法宝/丹药/符箓池、至少 5 组法器法宝羁绊、扩展全部双元素反应与心魔煞气机制。
-  3. 扩充妖傀生态位至全部 7 类（含爆傀/冲傀、控场阵妖、护盾召唤灵巫、噬宝妖箱），扩充至 3~5 重五行主题秘境与对应镇殿 Boss。
-  4. 秘境地形交互全量落地（爆裂丹炉、灵油引燃、灵潭寒锋传导、毒瘴、深渊击退坠落、阵刺/滚石机关）。
-  5. 宗门洞府局外解锁、古风音效/BGM、本地存档、按键提示与性能/数值调优（按需启用 PixiJS 渲染后端）。
+  1. 补齐全部 4 位五行灵根修士（`char_metal_sword`、`char_fire_talisman`、`char_wood_water_wanderer`、`char_earth_golemancer`）及专属初始法器/主动技/被动道法。
+  2. 补齐全部 7 类常规妖傀生态位（新增 `enemy_charger_bomber`、`enemy_formation_controller`、`enemy_spirit_summoner`、`enemy_chest_mimic`）与全量 6 类地形元素交互（爆裂丹炉、灵油+火、灵潭+水/金、毒瘴、深渊推落秒杀、阵刺）。
+  3. 落地法宝羁绊（`data/synergies.json`）、心魔煞气（`curseLevel`）与宗门洞府局外成长（`data/meta-unlocks.json` + `localStorage` 键 `rouge_game_meta_v1`）。
+  4. 落地纯 Web Audio API 古风五声音阶 SFX/BGM（含移动端首次触控解锁与静音持久化）。
+  5. **移动端 H5 + PWA 横屏适配**：`viewport-fit=cover` + `touch-action: none` + 安全区避让 + DPR `<= 2` 限频 + 虚拟双摇杆（`pointerId` 隔离防串指）+ 智能辅助锁敌 + 右侧拇指弧形技能键（含动态高亮互动键）+ 竖屏旋转横屏遮罩。
 - **验收标准**：
-  - 全量 `data/` 配置 100% 通过 8 份 Schema 校验与跨表引用完整性检查。
-  - 多局完整通关验证核心战斗、五行反应、存档、音效与分辨率适配均无 P0/P1 缺陷。
+  - 全量 `data/` 配置 100% 通过 10 份 Schema（8 份 v1.1.0 + 2 份 v1.2.0）校验与跨表引用完整性检查。
+  - `npm run typecheck`、`npm run test`、`npm run build`、`npm run validate:data` 全绿；桌面键鼠与移动端横屏真机触控联调无 P0/P1 缺陷。
 
 ---
 
@@ -146,3 +149,33 @@
 | :--- | :---: | :---: | :--- | :--- | :--- | :--- |
 | `UI-01` | P1→P2 | ✅ 已完成（`8b6aa49`） | **古风修仙像素 HUD 与完整单局界面实现**：<br>1. 替换 `src/ui/index.ts` 占位实现并在 `src/ui/*` 构建完整 UI 模块（保持导出 `mountGameUi` 并复导 `contract.ts` 类型），严格消费 `HudStateSnapshot` 并绑定 `UiCallbacks`。<br>2. 实现战斗常驻 HUD：左上角气血心/护体罡气/先天灵根徽记与破阵符/符钥/灵石计数；左下角法器槽位（五行标识、弹匣/备弹/`∞`、调息进度条、点击切宝）与主动技冷却槽；中上方短时古风横幅与双元素反应徽标倒计时；底部/顶部镇殿 Boss 血条 + 五行护盾条 + 阶段指示；右上角秘境小地图（区分 7 类房间状态、走廊门连线与隐藏未发现 `secret` 房）及暂停按钮。<br>3. 实现模态界面：暂停菜单（继续/重开）、通关胜利结算页（展示 `runStats` 与「零伤本命道果」勋章/一键重开）、陨落结算页（展示本局战绩/一键重开）。 | `src/ui/index.ts`、`src/ui/*`（**不含 `src/ui/contract.ts`**） | `docs/ui-contract.md`、`src/ui/contract.ts`、`docs/art-spec.md` | 1. 零改动 `src/ui/contract.ts`，严格通过 `npm run typecheck` 与 `npm run build`。<br>2. 遵循 `docs/art-spec.md` 像素风古风宣纸/五行配色，复用 `assets/sprites/ui/` 图标且 `image-rendering: pixelated`。<br>3. `update()` 实现字段级 Diff 避免每帧整树重建；`playing` 态叠层 `pointer-events: none` 不阻挡瞄准/射击，`unmount()` 彻底清理 DOM 与监听器。 |
 | `ART-04` | P2 | ✅ 已完成（`8b6aa49`） | **单层秘境房间模板库与 P2 探索视觉打磨**：<br>1. 补齐并打磨单层秘境 UI 探索与装饰像素资产（`assets/sprites/ui/ui_minimap_icons.png`、`ui_ornaments.png` 及对应 `data/sprites/*.json`，全库 47 张 RGBA PNG 与 82 份 JSON 配置），确保所有精灵图尺寸与 `sprite-manifest` 精确对齐。<br>2. 更新 `docs/art-spec.md` 同步 UI 精灵规范与色板指引（P3 阶段可继续扩充更多房间模板变体）。 | `data/rooms/`、`data/sprites/`、`assets/sprites/`、`docs/art-spec.md` | `docs/art-spec.md`、`room-template.schema.json`、`sprite-manifest.schema.json` | 1. 100% 通过 `npm run validate:data`（全部 8 份 Schema 与跨表引用校验、无悬空 `enemyId`/`spriteId`）。<br>2. 新增或调整的 PNG 全部为 RGBA 32-bit 透明像素图，严格对齐 `24×24`（Boss `48×48` / UI `16×16`）网格。 |
+
+---
+
+## 四、P3-A 原子任务明细与验收标准（内容扩充、洞府局外与移动端横屏转型）
+
+> **并行契约基准**：详见 [`docs/p3-contract.md`](p3-contract.md)、[`docs/ui-contract.md`](ui-contract.md)（v1.2）与 [`docs/schemas/README.md`](schemas/README.md)（v1.2.0）。小陈与小刘继续严格遵守目录所有权隔离，**严禁擅自改动已冻结的 `src/ui/contract.ts`**。
+
+### 4.1 契约基线冻结（小猪 / Lead）
+
+| 任务 ID | 阶段 | 状态 | 任务目标 | 目录边界 | 验收标准 |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `P3-CONTRACT` | P3-A 准备 | ✅ 已完成 | 向后兼容扩展 `src/ui/contract.ts`（v1.2：新增 `'hub'`、`HubCharacterOption`、`MetaUnlockOption`、`HubStateSnapshot`、`SynergyBadgeSnapshot`、`TouchActionKind`、`TouchVector`、`InteractableHintSnapshot` 及可选快照字段/回调）与 `docs/ui-contract.md`；新增 `synergy.schema.json` 与 `meta-unlock.schema.json`（v1.2.0）并更新 `docs/schemas/README.md`；冻结 `docs/p3-contract.md`（含移动端 H5+PWA 横屏响应式与触控分工）并更新本里程碑文档。 | `src/ui/contract.ts`、`src/ui/index.ts`、`src/ui/modals.ts`（仅 `'hub'` 最小兼容）、`docs/`、`tests/schemaValidation.test.ts`（同步 10 Schema 计数） | 既有 64 单测、82 份数据校验、`typecheck` 与 `build` 100% 退出码 0；零改动业务玩法与美术资产。 |
+
+### 4.2 引擎、系统与移动端底座（小陈 / Engine-Dev）
+
+> **目录边界（仅可修改）**：`index.html`、`manifest.webmanifest`（及 `public/`）、`package.json`、`vite.config.ts`、`scripts/`、`src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/`。**严禁修改 `src/ui/*`（含 `src/ui/contract.ts`）、`assets/`、`data/`、`docs/art-spec.md`。**
+
+| 任务 ID | 阶段 | 任务目标 | 目录边界（仅可修改） | 遵循契约 | 验收标准 |
+| :--- | :---: | :--- | :--- | :--- | :--- |
+| `ENG-05` | P3-A | **校验器升级、4 角色/7 生态位妖傀、全量地形元素交互与羁绊/煞气引擎**：<br>1. 升级 `scripts/data-validator.ts`：`SchemaName` 与 `SINGLETON_FILE_TO_SCHEMA` 显式映射 `"synergies.json": "synergy"` 与 `"meta-unlocks.json": "meta-unlock"`，补齐羁绊与局外解锁的 ID 唯一性与外键交叉引用校验；同步扩展 `src/engine/dataLoader.ts` / `nodeDataLoader.ts` 加载两份新单例（缺失时提供安全空回退）。<br>2. 支持 4 位五行灵根修士（含双灵根 `secondarySpiritRoot` 与土灵根纯罡气 `armorOnly`）及 4 类新常规妖傀 AI（`enemy_charger_bomber` 冲锋+亡语爆弹、`enemy_formation_controller` 地面预警阵法、`enemy_spirit_summoner` 护盾召唤、`enemy_chest_mimic` 宝箱伪装暴起）。<br>3. 全量落地 6 类地形元素交互：爆裂丹炉引爆与链式点燃、灵油+火连片燃烧/水浇灭、灵潭+水/金寒锋传导、毒瘴累积/火爆燃/破阵符吹散、深渊推落秒杀常规怪（Boss 免疫）、阵刺伤害与翻滚凌空无伤。<br>4. 实现法宝羁绊重算与效果聚合（推送 `activeSynergies`）及心魔煞气 `curseLevel` 机制。 | `scripts/`、`src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/` | `docs/p3-contract.md`、`docs/schemas/synergy.schema.json`、`docs/schemas/meta-unlock.schema.json`、`src/ui/contract.ts` | 1. 新增单测覆盖：10 Schema 校验（含 `synergy`/`meta-unlock` 正反夹具）、4 新妖傀行为、6 类地形元素交互（含深渊推落秒杀与灵油+火/灵潭+金传导）、羁绊激活与煞气统计。<br>2. `typecheck` / `test` / `build` / `validate:data` 全部退出码 0。 |
+| `ENG-06` | P3-A | **洞府局外存档、Web Audio 古风音画与移动端 H5+PWA 双端触控底座**：<br>1. 实现宗门洞府阶段（`gamePhase: 'hub'`）状态流转、道源结算与 `localStorage` 持久化（冻结键 `rouge_game_meta_v1`，损坏/无 DOM 环境安全降级），完整对接 `hub` 快照与 `onSelectCharacter` / `onStartRun` / `onPurchaseMetaUnlock` / `onReturnToHub`。<br>2. 实现纯 Web Audio API 五声音阶古风 SFX/BGM 合成引擎（覆盖 `docs/p3-contract.md` 全部音效事件与三态 BGM），接入 `audioMuted` / `onToggleMute` 持久化，实现移动端首次用户手势自动 `AudioContext.resume()` 解锁。<br>3. 落地**移动端 H5 + PWA 底座**：升级 `index.html`（`viewport-fit=cover`、`user-scalable=no`、`touch-action: none`、`overscroll-behavior: none`）与 `manifest.webmanifest`；支持 `vite --host 0.0.0.0` 真机联调与相对 `BASE_URL`（兼容 Capacitor）。<br>4. 升级 `src/engine/input.ts` 与 `src/main.ts`：融合键鼠与移动端触控回调（`onTouchMove`、`onTouchAim`、`onTouchAction`、`onToggleAutoAim`），实现右摇杆零向量开火时的**智能自动锁敌**、`nearbyInteractable` 实时邻近探测与横屏响应式 Canvas 缩放（DPR `<= 2` 限频）。 | `index.html`、`manifest.webmanifest`、`package.json`、`vite.config.ts`、`src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/` | `docs/p3-contract.md`、`docs/ui-contract.md`、`src/ui/contract.ts` | 1. 单测覆盖 `rouge_game_meta_v1` 读写/损坏容错/道源解锁、`NullAudioManager` 静音状态、双端触控输入融合（含零向量自动锁敌）与 `nearbyInteractable` 探测。<br>2. 手机横屏/桌面模拟触控下 60fps 稳定，首次触控正常解锁音频，`typecheck` / `test` / `build` / `validate:data` 全绿。 |
+
+### 4.3 美术内容配置与洞府/移动端双摇杆 UI（小刘 / Content-Art-Dev）
+
+> **目录边界（仅可修改）**：`src/ui/*`（**严禁修改 `src/ui/contract.ts`**）、`data/`、`assets/`、`docs/art-spec.md`。**严禁修改 `scripts/`、`src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/`。**
+
+| 任务 ID | 阶段 | 任务目标 | 目录边界（仅可修改） | 遵循契约 | 验收标准 |
+| :--- | :---: | :--- | :--- | :--- | :--- |
+| `ART-05` | P3-A | **全量 4 角色、4 新妖傀、扩展法器/法宝、羁绊与洞府解锁资产包**：<br>1. 补齐 3 位新修士（`char_fire_talisman`、`char_wood_water_wanderer`、`char_earth_golemancer`）及专属初始法器/主动/被动/弹幕与 RGBA PNG 精灵。<br>2. 补齐 4 类新常规妖傀（`enemy_charger_bomber`、`enemy_formation_controller`、`enemy_spirit_summoner`、`enemy_chest_mimic`）及对应弹幕/预警特效与 RGBA PNG 精灵。<br>3. 产出符合 v1.2.0 Schema 的 `data/synergies.json`（至少 5 组跨五行/法器法宝羁绊）与 `data/meta-unlocks.json`（覆盖角色、法器、法宝与洞府祝福解锁项），并补充对应扩展试炼房模板与 `docs/art-spec.md`。 | `data/`、`assets/`、`docs/art-spec.md` | `docs/p3-contract.md`、`docs/schemas/*.schema.json`、`docs/art-spec.md` | 1. 全部新增与既有 JSON 100% 符合对应 Schema（v1.1.0 / v1.2.0）且无悬空外键引用。<br>2. 全部新增 PNG 为 RGBA 32-bit 透明像素图，严格对齐 `24×24`（UI `16×16`）网格与古风五行高可读色板。 |
+| `UI-02` | P3-A | **宗门洞府 UI、羁绊/静音扩展与移动端虚拟双摇杆横屏 HUD**：<br>1. 实现宗门洞府主界面（`gamePhase === 'hub'`）：展示 4 位修士选角卡（灵根、属性、初始法器/技能与锁态）、道源余额与局外解锁阁（`onSelectCharacter` / `onPurchaseMetaUnlock` / `onStartRun`），在暂停/结算页增加「返回洞府」（`onReturnToHub`）。<br>2. 扩展战斗 HUD：展示已激活法宝羁绊徽标（`activeSynergies`）、心魔煞气指示（`curseLevel`）、静音切换键（`audioMuted` / `onToggleMute`）与辅助锁敌切换键（`autoAimEnabled` / `onToggleAutoAim`）。<br>3. 完整实现**移动端横屏触控交互层**（`isTouchLayout === true` 时激活）：<br>   - 左下/左半屏浮现式虚拟移动摇杆（`onTouchMove`）+ 右下虚拟瞄准发射摇杆（`onTouchAim`，支持按住中心零向量触发自动锁敌），严格按 **`pointerId` + `setPointerCapture` 隔离防串指**，并在 `pointercancel`/`lostpointercapture` 时可靠复位；<br>   - 右侧拇指弧形技能键（翻滚 `dodge`、破阵符 `blank`、主动法宝 `active_item`、调息 `reload`、切宝 `cycle_weapon`、以及读取 `nearbyInteractable` 动态高亮与展示价格文案的互动键 `interact`）；<br>   - 竖屏检测旋转横屏提示遮罩与 `env(safe-area-inset-*)` 安全区紧致 HUD 布局（自动避让双摇杆不重叠、不遮中央视野）。 | `src/ui/index.ts`、`src/ui/*`（**不含 `src/ui/contract.ts`**） | `docs/ui-contract.md`、`docs/p3-contract.md`、`src/ui/contract.ts`、`docs/art-spec.md` | 1. 零改动 `src/ui/contract.ts`，严格通过 `npm run typecheck` 与 `npm run build`。<br>2. 保持 60Hz 字段级 Diff 更新、`playing` 态非交互区 `pointer-events: none`、`unmount()` 零泄漏清理。<br>3. 在常见手机横屏视口（如 `667×375`、`844×390`、`915×412`）与桌面视口下无元素重叠、多点触控不串指、竖屏正确弹出旋转横屏提示。 |

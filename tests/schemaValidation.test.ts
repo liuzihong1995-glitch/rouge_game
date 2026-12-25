@@ -36,14 +36,16 @@ function readJson(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, "utf-8"));
 }
 
-describe("JSON Schema Draft 2020-12 data validator (v1.1.0 — 8 schemas)", () => {
+describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 — 10 schemas)", () => {
   const registry = createSchemaValidator();
 
-  it("dynamically loads all 8 frozen v1.1 schemas from docs/schemas", () => {
+  it("dynamically loads all 8 frozen v1.1 schemas plus 2 P3 v1.2 schemas from docs/schemas", () => {
     for (const schema of ALL_SCHEMAS) {
       expect(registry.schemaNames).toContain(schema);
     }
-    expect(registry.schemaNames.length).toBe(8);
+    expect(registry.schemaNames).toContain("synergy");
+    expect(registry.schemaNames).toContain("meta-unlock");
+    expect(registry.schemaNames.length).toBe(10);
   });
 
   for (const schema of ALL_SCHEMAS) {
