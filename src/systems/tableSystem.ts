@@ -6,6 +6,7 @@ export type TableState = "INTACT_FLAT" | "FLIPPED_COVER" | "DESTROYED";
 
 export interface FlippableTable {
   readonly id: string;
+  readonly propType?: "stone_table" | "talisman_screen";
   x: number;
   y: number;
   widthPx: number;
@@ -122,6 +123,7 @@ export class TableSystem {
 
       this.tables.push({
         id: `table_${idx++}`,
+        propType: prop.propType,
         x,
         y,
         widthPx,
@@ -204,12 +206,23 @@ export class TableSystem {
 
   /**
    * Resolves projectile collision against all FLIPPED_COVER tables.
-   * INTACT_FLAT tables allow bullets to fly over; DESTROYED tables have no collision.
+   * - Player projectiles ALWAYS pass through flipped cover (Gungeon shoot-over-cover feel).
+   * - Enemy normal projectiles are blocked and reduce table durability until DESTROYED.
+   * - Enemy `ignoresCover` piercing projectiles pass through while still reducing durability (docs/architecture.md §3.4).
+   * - INTACT_FLAT tables allow all bullets to fly over; DESTROYED tables have no collision.
    */
   public resolveProjectileHit(
     projectile: ProjectileEntity,
     projectilePool: ProjectilePool,
   ): TableBulletHitResult {
+    if (projectile.faction === "player") {
+      return {
+        hitTable: null,
+        blockedProjectile: false,
+        destroyedTable: false,
+      };
+    }
+
     for (const table of this.tables) {
       if (table.state !== "FLIPPED_COVER") {
         continue;

@@ -7,6 +7,13 @@ export interface WeaponSlotState {
   fireCooldownMs: number;
   recoilKickPx: number;
   dynamicSpreadDeg: number;
+  castAnimRemainingMs: number;
+}
+
+export interface WeaponStatModifiers {
+  reloadTimeMultiplier?: number;
+  spreadMultiplier?: number;
+  fireRateMultiplier?: number;
 }
 
 export interface FiredShotResult {
@@ -55,6 +62,7 @@ export class WeaponSystem {
       fireCooldownMs: 0,
       recoilKickPx: 0,
       dynamicSpreadDeg: 0,
+      castAnimRemainingMs: 0,
     }));
   }
 
@@ -79,6 +87,72 @@ export class WeaponSystem {
       return 0;
     }
     return Math.min(1, Math.max(0, 1 - this.reloadRemainingMs / this.reloadTotalMs));
+  }
+
+  public hasWeapon(weaponId: string): boolean {
+    return this.slots.some((s) => s.config.id === weaponId);
+  }
+
+  public addWeapon(config: WeaponConfig, autoSelect = false): boolean {
+    if (this.hasWeapon(config.id)) {
+      // Refill reserve if already owned
+      const existing = this.slots.find((s) => s.config.id === config.id);
+      if (existing && !existing.config.infiniteAmmo) {
+        existing.reserveAmmo = existing.config.maxReserveAmmo;
+      }
+      return false;
+    }
+    this.slots.push({
+      config,
+      magazineAmmo: config.magazineSize,
+      reserveAmmo: config.infiniteAmmo ? 0 : config.maxReserveAmmo,
+      fireCooldownMs: 0,
+      recoilKickPx: 0,
+      dynamicSpreadDeg: 0,
+      castAnimRemainingMs: 0,
+    });
+    if (autoSelect) {
+      this.switchToSlot(this.slots.length - 1);
+    }
+    return true;
+  }
+
+  /**
+   * Restores a percentage (e.g. 50 -> 50%) of maxReserveAmmo to the current finite-ammo weapon
+   * (or the first finite-ammo weapon with missing reserve if holding an infinite weapon).
+   * Returns total ammo restored.
+   */
+  public refillAmmoPercent(percent: number, allWeapons = false): number {
+    const ratio = Math.max(0, percent) / 100;
+    let totalAdded = 0;
+
+    if (allWeapons) {
+      for (const slot of this.slots) {
+        if (slot.config.infiniteAmmo || slot.config.maxReserveAmmo <= 0) continue;
+        const add = Math.max(1, Math.ceil(slot.config.maxReserveAmmo * ratio));
+        const before = slot.reserveAmmo;
+        slot.reserveAmmo = Math.min(slot.config.maxReserveAmmo, slot.reserveAmmo + add);
+        totalAdded += slot.reserveAmmo - before;
+      }
+      return totalAdded;
+    }
+
+    const active = this.activeSlot;
+    const target =
+      !active.config.infiniteAmmo && active.reserveAmmo < active.config.maxReserveAmmo
+        ? active
+        : this.slots.find(
+            (s) => !s.config.infiniteAmmo && s.reserveAmmo < s.config.maxReserveAmmo,
+          );
+
+    if (!target || target.config.maxReserveAmmo <= 0) {
+      return 0;
+    }
+
+    const add = Math.max(1, Math.ceil(target.config.maxReserveAmmo * ratio));
+    const before = target.reserveAmmo;
+    target.reserveAmmo = Math.min(target.config.maxReserveAmmo, target.reserveAmmo + add);
+    return target.reserveAmmo - before;
   }
 
   public switchToSlot(index: number): boolean {
@@ -124,23 +198,25 @@ export class WeaponSystem {
     return true;
   }
 
-  public tryStartReload(): boolean {
+  public tryStartReload(modifiers?: WeaponStatModifiers): boolean {
     if (!this.canStartReload()) {
       return false;
     }
     const slot = this.activeSlot;
-    if (slot.config.reloadMs <= 0) {
+    const reloadMult = Math.max(0.15, modifiers?.reloadTimeMultiplier ?? 1);
+    const effectiveReloadMs = Math.round(slot.config.reloadMs * reloadMult);
+    if (effectiveReloadMs <= 0) {
       this.finishReload();
       return true;
     }
     this.reloading = true;
-    this.reloadTotalMs = slot.config.reloadMs;
-    this.reloadRemainingMs = slot.config.reloadMs;
+    this.reloadTotalMs = effectiveReloadMs;
+    this.reloadRemainingMs = effectiveReloadMs;
     return true;
   }
 
   public step(dtMs: number): ReloadStepResult {
-    // Decay fire cooldowns, visual recoil kick, and spread on all weapons
+    // Decay fire cooldowns, visual recoil kick, cast anim, and spread on all weapons
     for (const slot of this.slots) {
       if (slot.fireCooldownMs > 0) {
         slot.fireCooldownMs = Math.max(0, slot.fireCooldownMs - dtMs);
@@ -150,6 +226,9 @@ export class WeaponSystem {
       }
       if (slot.dynamicSpreadDeg > 0) {
         slot.dynamicSpreadDeg = Math.max(0, slot.dynamicSpreadDeg - dtMs * 0.015);
+      }
+      if (slot.castAnimRemainingMs > 0) {
+        slot.castAnimRemainingMs = Math.max(0, slot.castAnimRemainingMs - dtMs);
       }
     }
 
@@ -168,7 +247,12 @@ export class WeaponSystem {
 
   public tryFire(
     aimAngleRad: number,
-    options: { fireHeld: boolean; firePressed: boolean; allowedToShoot: boolean },
+    options: {
+      fireHeld: boolean;
+      firePressed: boolean;
+      allowedToShoot: boolean;
+      modifiers?: WeaponStatModifiers;
+    },
   ): FiredShotResult {
     const slot = this.activeSlot;
     const cfg = slot.config;
@@ -200,8 +284,7 @@ export class WeaponSystem {
 
     const ammoCost = cfg.ammoPerShot ?? 1;
     if (slot.magazineAmmo < ammoCost) {
-      // Auto-reload if reserve ammo is available (or infiniteAmmo)
-      if (this.tryStartReload()) {
+      if (this.tryStartReload(options.modifiers)) {
         return { ...noShot, startedAutoReload: true };
       }
       return { ...noShot, emptyClick: true };
@@ -212,12 +295,16 @@ export class WeaponSystem {
       return noShot;
     }
 
+    const fireRateMult = Math.max(0.25, options.modifiers?.fireRateMultiplier ?? 1);
+    const spreadMult = Math.max(0.1, options.modifiers?.spreadMultiplier ?? 1);
+
     // Deduct magazine ammo and trigger cooldown/recoil
     slot.magazineAmmo -= ammoCost;
-    slot.fireCooldownMs = cfg.fireIntervalMs;
+    slot.fireCooldownMs = cfg.fireIntervalMs / fireRateMult;
     slot.recoilKickPx = cfg.recoil.kickPx;
+    slot.castAnimRemainingMs = 140;
 
-    const totalSpreadDeg = cfg.spreadDeg + slot.dynamicSpreadDeg;
+    const totalSpreadDeg = (cfg.spreadDeg + slot.dynamicSpreadDeg) * spreadMult;
     const spreadRad = (totalSpreadDeg * Math.PI) / 180;
     const count = cfg.projectilesPerShot;
     const anglesRad: number[] = [];
@@ -226,7 +313,6 @@ export class WeaponSystem {
       const jitter = (this.rng() - 0.5) * spreadRad;
       anglesRad.push(aimAngleRad + jitter);
     } else {
-      // Evenly distributed fan + subtle per-pellet jitter
       for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0 : i / (count - 1) - 0.5;
         const baseOffset = t * spreadRad;
@@ -258,6 +344,7 @@ export class WeaponSystem {
       slot.fireCooldownMs = 0;
       slot.recoilKickPx = 0;
       slot.dynamicSpreadDeg = 0;
+      slot.castAnimRemainingMs = 0;
     }
   }
 

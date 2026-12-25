@@ -1,6 +1,11 @@
 import { PALETTE, TILE_SIZE } from "../engine/constants.js";
 import type { IRenderer } from "../engine/renderer/IRenderer.js";
-import type { Rect, RoomTemplateConfig, Vec2 } from "../engine/types/schemas.js";
+import type {
+  Direction4,
+  Rect,
+  RoomTemplateConfig,
+  Vec2,
+} from "../engine/types/schemas.js";
 import type { SecretWallHost } from "../systems/blankSystem.js";
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
@@ -12,23 +17,101 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
   );
 }
 
+export interface RoomDoorRuntime {
+  readonly direction: Direction4;
+  readonly tileX: number;
+  readonly tileY: number;
+  readonly widthTiles: number;
+  readonly targetRoomId: string;
+  readonly isSecret: boolean;
+  secretRevealed: boolean;
+  secretOpened: boolean;
+  locked: boolean;
+}
+
 /**
  * Tile-based room instance backed by RoomTemplateConfig (24px grid).
- * Provides axis-separated wall sliding collision, pit detection, and secret wall opening.
+ * - Axis-separated wall sliding collision
+ * - Connected door sealing, combat lock/unlock, and doorway transitions
+ * - Secret wall crack detection (`canDetectSecretWall`) & Blank opening
+ * - Real PNG sprite tile rendering (`spr_tile_dungeon_floor`, `spr_tile_dungeon_wall`, `spr_tile_hazards`)
  */
 export class RoomWorld implements SecretWallHost {
   public readonly template: RoomTemplateConfig;
   public readonly tileSize: number;
   public readonly widthPx: number;
   public readonly heightPx: number;
+  public readonly doors: RoomDoorRuntime[];
   private readonly tiles: string[][];
+  private readonly doorTileLookup = new Map<string, RoomDoorRuntime>();
 
-  constructor(template: RoomTemplateConfig) {
+  constructor(template: RoomTemplateConfig, activeDoors?: readonly RoomDoorRuntime[]) {
     this.template = template;
     this.tileSize = template.tileSizePx || TILE_SIZE;
     this.widthPx = template.widthTiles * this.tileSize;
     this.heightPx = template.heightTiles * this.tileSize;
     this.tiles = template.grid.map((row) => row.split(""));
+    this.doors = activeDoors ? activeDoors.map((d) => ({ ...d })) : [];
+
+    if (activeDoors !== undefined) {
+      this.applyDoorConfiguration();
+    }
+  }
+
+  private getDoorTileCoords(door: {
+    direction: Direction4;
+    tileX: number;
+    tileY: number;
+    widthTiles?: number;
+  }): Array<{ tx: number; ty: number }> {
+    const span = Math.max(1, door.widthTiles ?? 2);
+    const coords: Array<{ tx: number; ty: number }> = [];
+    for (let i = 0; i < span; i++) {
+      if (door.direction === "north" || door.direction === "south") {
+        coords.push({ tx: door.tileX + i, ty: door.tileY });
+      } else {
+        coords.push({ tx: door.tileX, ty: door.tileY + i });
+      }
+    }
+    return coords;
+  }
+
+  private applyDoorConfiguration(): void {
+    const activeByDir = new Map<Direction4, RoomDoorRuntime>();
+    for (const door of this.doors) {
+      activeByDir.set(door.direction, door);
+    }
+
+    // Seal unused template doors to solid '#' wall
+    for (const tmplDoor of this.template.doors) {
+      const active = activeByDir.get(tmplDoor.direction);
+      const coords = this.getDoorTileCoords(tmplDoor);
+      for (const { tx, ty } of coords) {
+        if (ty < 0 || ty >= this.template.heightTiles || tx < 0 || tx >= this.template.widthTiles) {
+          continue;
+        }
+        if (!active) {
+          this.tiles[ty]![tx] = "#";
+        } else {
+          this.doorTileLookup.set(`${tx},${ty}`, active);
+          if (active.isSecret && !active.secretOpened) {
+            this.tiles[ty]![tx] = "C";
+          } else {
+            this.tiles[ty]![tx] = ".";
+          }
+        }
+      }
+    }
+  }
+
+  public getDoorByDirection(direction: Direction4): RoomDoorRuntime | undefined {
+    return this.doors.find((d) => d.direction === direction);
+  }
+
+  public setCombatLocked(locked: boolean): void {
+    for (const door of this.doors) {
+      door.locked = locked;
+    }
   }
 
   public getTile(tx: number, ty: number): string {
@@ -48,12 +131,63 @@ export class RoomWorld implements SecretWallHost {
     return ch === "#" || ch === " " || ch === "C";
   }
 
+  public isTileSolidAt(tx: number, ty: number): boolean {
+    const ch = this.getTile(tx, ty);
+    if (this.isSolidTile(ch)) {
+      return true;
+    }
+    const door = this.doorTileLookup.get(`${tx},${ty}`);
+    if (door) {
+      if (door.locked) return true;
+      if (door.isSecret && !door.secretOpened) return true;
+    }
+    return false;
+  }
+
   public isPitTile(ch: string): boolean {
     return ch === "P";
   }
 
+  public isSpikeTile(ch: string): boolean {
+    return ch === "^";
+  }
+
+  public isSpiritPoolTile(ch: string): boolean {
+    return ch === "W";
+  }
+
+  public isSpiritOilTile(ch: string): boolean {
+    return ch === "O";
+  }
+
+  public isPoisonMistTile(ch: string): boolean {
+    return ch === "T";
+  }
+
   public isSolidAtWorld(x: number, y: number): boolean {
-    return this.isSolidTile(this.getTileAtWorld(x, y));
+    const tx = Math.floor(x / this.tileSize);
+    const ty = Math.floor(y / this.tileSize);
+    return this.isTileSolidAt(tx, ty);
+  }
+
+  /**
+   * Called when a `canDetectSecretWall` projectile strikes a wall.
+   * Reveals any adjacent cracked secret door (`C`) so players can spot hidden rooms.
+   */
+  public revealSecretWallNear(wx: number, wy: number): boolean {
+    const cx = Math.floor(wx / this.tileSize);
+    const cy = Math.floor(wy / this.tileSize);
+    let revealedAny = false;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const door = this.doorTileLookup.get(`${cx + dx},${cy + dy}`);
+        if (door && door.isSecret && !door.secretOpened && !door.secretRevealed) {
+          door.secretRevealed = true;
+          revealedAny = true;
+        }
+      }
+    }
+    return revealedAny;
   }
 
   public openSecretWalls(): number {
@@ -67,19 +201,116 @@ export class RoomWorld implements SecretWallHost {
         }
       }
     }
+    for (const door of this.doors) {
+      if (door.isSecret && !door.secretOpened) {
+        door.secretOpened = true;
+        door.secretRevealed = true;
+        for (const { tx, ty } of this.getDoorTileCoords(door)) {
+          if (this.tiles[ty]?.[tx] === "C") {
+            this.tiles[ty]![tx] = ".";
+            opened += 1;
+          }
+        }
+      }
+    }
     return opened;
   }
 
   /**
-   * Returns true if the actor's foot center is over a pit ('P') tile.
+   * Returns the unlocked connected door the player is stepping into, or null.
    */
+  public findTriggeredDoor(
+    playerX: number,
+    playerY: number,
+    halfW: number,
+    halfH: number,
+  ): RoomDoorRuntime | null {
+    const playerRect: Rect = {
+      x: playerX - halfW,
+      y: playerY - halfH,
+      width: halfW * 2,
+      height: halfH * 2,
+    };
+
+    for (const door of this.doors) {
+      if (door.locked || (door.isSecret && !door.secretOpened)) {
+        continue;
+      }
+      const isHoriz = door.direction === "north" || door.direction === "south";
+      const rx = door.tileX * this.tileSize;
+      const ry = door.tileY * this.tileSize;
+      const rw = (isHoriz ? door.widthTiles : 1) * this.tileSize;
+      const rh = (isHoriz ? 1 : door.widthTiles) * this.tileSize;
+
+      // Shrink trigger strip slightly toward outer edge so player actually walks into the doorway
+      const triggerRect: Rect =
+        door.direction === "north"
+          ? { x: rx + 2, y: ry, width: rw - 4, height: Math.round(this.tileSize * 0.6) }
+          : door.direction === "south"
+            ? {
+                x: rx + 2,
+                y: ry + Math.round(this.tileSize * 0.4),
+                width: rw - 4,
+                height: Math.round(this.tileSize * 0.6),
+              }
+            : door.direction === "west"
+              ? { x: rx, y: ry + 2, width: Math.round(this.tileSize * 0.6), height: rh - 4 }
+              : {
+                  x: rx + Math.round(this.tileSize * 0.4),
+                  y: ry + 2,
+                  width: Math.round(this.tileSize * 0.6),
+                  height: rh - 4,
+                };
+
+      if (rectsOverlap(playerRect, triggerRect)) {
+        return door;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Computes a safe spawn position inside the room when entering from `enterDoorDir`.
+   */
+  public getEntrySpawnPos(enterDoorDir?: Direction4): Vec2 {
+    if (!enterDoorDir) {
+      return {
+        x: Math.floor(this.template.widthTiles / 2) * this.tileSize + this.tileSize / 2,
+        y: Math.floor(this.template.heightTiles / 2) * this.tileSize + this.tileSize / 2,
+      };
+    }
+
+    const door =
+      this.getDoorByDirection(enterDoorDir) ??
+      this.template.doors.find((d) => d.direction === enterDoorDir);
+
+    if (!door) {
+      return this.getEntrySpawnPos();
+    }
+
+    const span = door.widthTiles ?? 2;
+    const s = this.tileSize;
+    if (enterDoorDir === "north") {
+      return { x: (door.tileX + span / 2) * s, y: (door.tileY + 1.65) * s };
+    }
+    if (enterDoorDir === "south") {
+      return { x: (door.tileX + span / 2) * s, y: (door.tileY - 0.65) * s };
+    }
+    if (enterDoorDir === "west") {
+      return { x: (door.tileX + 1.65) * s, y: (door.tileY + span / 2) * s };
+    }
+    return { x: (door.tileX - 0.65) * s, y: (door.tileY + span / 2) * s };
+  }
+
   public isOverPit(x: number, y: number): boolean {
     return this.isPitTile(this.getTileAtWorld(x, y));
   }
 
-  /**
-   * Returns true if the entire actor hitbox rests on solid safe floor (no pits or walls).
-   */
+  public isOverSpikes(x: number, y: number): boolean {
+    return this.isSpikeTile(this.getTileAtWorld(x, y));
+  }
+
   public isCompletelySafeFloor(
     x: number,
     y: number,
@@ -93,8 +324,10 @@ export class RoomWorld implements SecretWallHost {
       { x: x + halfW, y: y + halfH },
     ];
     for (const c of corners) {
-      const ch = this.getTileAtWorld(c.x, c.y);
-      if (this.isSolidTile(ch) || this.isPitTile(ch)) {
+      const tx = Math.floor(c.x / this.tileSize);
+      const ty = Math.floor(c.y / this.tileSize);
+      const ch = this.getTile(tx, ty);
+      if (this.isTileSolidAt(tx, ty) || this.isPitTile(ch) || this.isSpikeTile(ch)) {
         return false;
       }
     }
@@ -128,7 +361,7 @@ export class RoomWorld implements SecretWallHost {
   }
 
   /**
-   * Checks whether a circular projectile overlaps a solid wall tile.
+   * Checks whether a circular projectile overlaps a solid wall or locked/closed door tile.
    */
   public circleHitsWall(cx: number, cy: number, radius: number): boolean {
     const minTx = Math.floor((cx - radius) / this.tileSize);
@@ -138,7 +371,7 @@ export class RoomWorld implements SecretWallHost {
 
     for (let ty = minTy; ty <= maxTy; ty++) {
       for (let tx = minTx; tx <= maxTx; tx++) {
-        if (!this.isSolidTile(this.getTile(tx, ty))) {
+        if (!this.isTileSolidAt(tx, ty)) {
           continue;
         }
         const rx = tx * this.tileSize;
@@ -155,87 +388,204 @@ export class RoomWorld implements SecretWallHost {
     return false;
   }
 
-  public render(renderer: IRenderer): void {
+  public render(renderer: IRenderer, tick = 0, spikesExtended = false): void {
     const s = this.tileSize;
+    const half = s / 2;
+    const hazardFrame = Math.floor(tick / 15) % 2;
 
     for (let ty = 0; ty < this.template.heightTiles; ty++) {
       for (let tx = 0; tx < this.template.widthTiles; tx++) {
         const ch = this.getTile(tx, ty);
-        const wx = tx * s;
-        const wy = ty * s;
+        const cx = tx * s + half;
+        const cy = ty * s + half;
+
+        if (ch === " ") {
+          continue;
+        }
 
         if (ch === "#" || ch === "C") {
-          renderer.drawRect({
-            x: wx,
-            y: wy,
-            width: s,
-            height: s,
-            fillColor: PALETTE.background.wall,
-            strokeColor: PALETTE.background.wallBorder,
+          const door = this.doorTileLookup.get(`${tx},${ty}`);
+          const showCrack =
+            ch === "C" && (!door || door.secretRevealed || this.template.roomType === "secret");
+          const belowWalkable =
+            ty + 1 < this.template.heightTiles && !this.isSolidTile(this.getTile(tx, ty + 1));
+          const wallAnim = showCrack
+            ? "secret_crack"
+            : belowWalkable
+              ? "wall_front"
+              : ty === 0 || ty === this.template.heightTiles - 1
+                ? "wall_top"
+                : "wall_trim";
+
+          renderer.drawSprite({
+            spriteId: "spr_tile_dungeon_wall",
+            animation: wallAnim,
+            frameIndex: 0,
+            x: cx,
+            y: cy,
+            fallbackOverride: {
+              shape: "rect",
+              fillColor: PALETTE.background.wall,
+              outlineColor: showCrack ? "#7DD3FC" : PALETTE.background.wallBorder,
+              widthPx: s,
+              heightPx: s,
+            },
           });
-          // Subtle top bevel for pixel depth
-          renderer.drawRect({
-            x: wx + 1,
-            y: wy + 1,
-            width: s - 2,
-            height: 5,
-            fillColor: PALETTE.background.wallTop,
-          });
-          if (ch === "C") {
+          if (showCrack) {
             renderer.drawLine({
-              x1: wx + 5,
-              y1: wy + 6,
-              x2: wx + s - 6,
-              y2: wy + s - 5,
-              color: PALETTE.background.secretCrack,
+              x1: tx * s + 5,
+              y1: ty * s + 6,
+              x2: tx * s + s - 6,
+              y2: ty * s + s - 5,
+              color: "#7DD3FC",
               lineWidth: 1,
+              alpha: 0.85,
             });
           }
-        } else if (ch === "P") {
-          // Deep abyss pit with rim lip on top edge
-          renderer.drawRect({
-            x: wx,
-            y: wy,
-            width: s,
-            height: s,
-            fillColor: PALETTE.background.pit,
-          });
-          if (!this.isPitTile(this.getTile(tx, ty - 1))) {
-            renderer.drawRect({
-              x: wx,
-              y: wy,
-              width: s,
-              height: 4,
-              fillColor: PALETTE.background.pitRim,
-            });
-          }
-          renderer.drawRect({
-            x: wx,
-            y: wy,
-            width: s,
-            height: s,
-            strokeColor: "#171B26",
-          });
-        } else if (ch !== " ") {
-          // Low-saturation dark floor with subtle checkerboard rhythm
-          const checker = (tx + ty) % 2 === 0;
-          renderer.drawRect({
-            x: wx,
-            y: wy,
-            width: s,
-            height: s,
-            fillColor: checker ? PALETTE.background.floor : PALETTE.background.floorAlt,
-          });
-          if (ch === "^") {
-            renderer.drawRect({
-              x: wx + 5,
-              y: wy + 5,
-              width: s - 10,
-              height: s - 10,
-              fillColor: PALETTE.background.spikes,
-            });
-          }
+          continue;
         }
+
+        if (ch === "P") {
+          renderer.drawSprite({
+            spriteId: "spr_tile_hazards",
+            animation: "abyss",
+            frameIndex: hazardFrame,
+            x: cx,
+            y: cy,
+            fallbackOverride: {
+              shape: "rect",
+              fillColor: PALETTE.background.pit,
+              outlineColor: PALETTE.background.pitRim,
+              widthPx: s,
+              heightPx: s,
+            },
+          });
+          continue;
+        }
+
+        // Base stone floor tile for walkable / overlay hazard tiles
+        const tileHash = (tx * 31 + ty * 17) & 15;
+        const floorAnim =
+          tileHash === 0
+            ? "rune"
+            : tileHash === 3 || tileHash === 11
+              ? "cracked"
+              : tileHash === 7
+                ? "moss"
+                : "plain";
+        const checker = (tx + ty) % 2 === 0;
+        renderer.drawSprite({
+          spriteId: "spr_tile_dungeon_floor",
+          animation: floorAnim,
+          frameIndex: 0,
+          x: cx,
+          y: cy,
+          fallbackOverride: {
+            shape: "rect",
+            fillColor: checker ? PALETTE.background.floor : PALETTE.background.floorAlt,
+            outlineColor: "#14171F",
+            widthPx: s,
+            heightPx: s,
+          },
+        });
+
+        // Hazard overlays
+        if (ch === "W") {
+          renderer.drawSprite({
+            spriteId: "spr_tile_hazards",
+            animation: "spirit_pool",
+            frameIndex: hazardFrame,
+            x: cx,
+            y: cy,
+            fallbackOverride: {
+              shape: "rect",
+              fillColor: "#122B3B",
+              outlineColor: "#2E6A85",
+              widthPx: s,
+              heightPx: s,
+            },
+          });
+        } else if (ch === "O") {
+          renderer.drawSprite({
+            spriteId: "spr_tile_hazards",
+            animation: "spirit_oil",
+            frameIndex: 0,
+            x: cx,
+            y: cy,
+            fallbackOverride: {
+              shape: "rect",
+              fillColor: "#1F1A17",
+              outlineColor: "#524435",
+              widthPx: s,
+              heightPx: s,
+            },
+          });
+        } else if (ch === "T") {
+          renderer.drawSprite({
+            spriteId: "spr_tile_hazards",
+            animation: "poison_mist",
+            frameIndex: 0,
+            x: cx,
+            y: cy,
+            fallbackOverride: {
+              shape: "rect",
+              fillColor: "#1A2B20",
+              outlineColor: "#386948",
+              widthPx: s,
+              heightPx: s,
+            },
+          });
+        } else if (ch === "^") {
+          renderer.drawSprite({
+            spriteId: "spr_tile_hazards",
+            animation: spikesExtended ? "spike_extended" : "spike_retracted",
+            frameIndex: 0,
+            x: cx,
+            y: cy,
+            fallbackOverride: {
+              shape: "rect",
+              fillColor: spikesExtended ? "#94A3B8" : PALETTE.background.spikes,
+              outlineColor: "#131720",
+              widthPx: s - 6,
+              heightPx: s - 6,
+            },
+          });
+        }
+      }
+    }
+
+    // Door overlays (seal barriers when locked, subtle spiritual threshold when open)
+    for (const door of this.doors) {
+      if (door.isSecret && !door.secretOpened) {
+        continue;
+      }
+      const isHoriz = door.direction === "north" || door.direction === "south";
+      const rx = door.tileX * s;
+      const ry = door.tileY * s;
+      const rw = (isHoriz ? door.widthTiles : 1) * s;
+      const rh = (isHoriz ? 1 : door.widthTiles) * s;
+
+      if (door.locked) {
+        renderer.drawRect({
+          x: rx + 1,
+          y: ry + 1,
+          width: rw - 2,
+          height: rh - 2,
+          fillColor: "#7F1D1D",
+          strokeColor: "#F5D042",
+          lineWidth: 2,
+          alpha: 0.78,
+        });
+      } else {
+        renderer.drawRect({
+          x: rx + 2,
+          y: ry + 2,
+          width: rw - 4,
+          height: rh - 4,
+          strokeColor: door.isSecret ? "#7DD3FC" : "#5EEAD4",
+          lineWidth: 1,
+          alpha: 0.45,
+        });
       }
     }
   }
@@ -263,7 +613,7 @@ export class RoomWorld implements SecretWallHost {
     for (let ty = minTy; ty <= maxTy; ty++) {
       for (let tx = minTx; tx <= maxTx; tx++) {
         const ch = this.getTile(tx, ty);
-        if (this.isSolidTile(ch) || (blockPits && this.isPitTile(ch))) {
+        if (this.isTileSolidAt(tx, ty) || (blockPits && this.isPitTile(ch))) {
           return true;
         }
       }

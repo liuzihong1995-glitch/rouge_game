@@ -19,6 +19,7 @@ import { DodgeRollMachine } from "../systems/dodgeRoll.js";
 import {
   ElementReactionEngine,
   type ActiveHazardZone,
+  type CounterRelation,
   type TriggeredReactionOutput,
 } from "../systems/elementReactionSystem.js";
 import { EnemySystem, type EnemyEntity } from "../systems/enemySystem.js";
@@ -80,6 +81,18 @@ export interface ElementReactionEventRecord {
   x: number;
   y: number;
   damage: number;
+}
+
+export function formatShieldBreakBanner(
+  attackElement: ProjectileConfig["element"],
+  shieldElement: ProjectileConfig["element"] | null | undefined,
+  shieldRelation: CounterRelation | null,
+): string {
+  const shieldLabel = shieldElement ? WUXING_PALETTE[shieldElement].label : "";
+  if (shieldRelation === "counter" && shieldElement && shieldElement !== "none") {
+    return `克制破盾! (${WUXING_PALETTE[attackElement].label}克${shieldLabel})`;
+  }
+  return shieldLabel ? `破盾! (${shieldLabel}护盾击碎)` : "破盾!";
 }
 
 /**
@@ -432,6 +445,8 @@ export class CombatSandboxSimulation {
         flashCfg?.durationMs ?? 28,
         flashCfg?.color ?? elemPal.core,
         shot.weapon.archetype === "spread" ? 8 : 6,
+        flashCfg?.spriteId,
+        muzzle.aimAngleRad,
       );
 
       if (shot.weapon.shellCasing?.enabled) {
@@ -550,6 +565,7 @@ export class CombatSandboxSimulation {
     this.renderPlayer(renderer);
 
     // 6. High-contrast projectiles (WuXing player vs warm-bordered enemy)
+    const projFrame = Math.floor(this.tickCounter / 5) % 2;
     this.projectilePool.forEachActive((proj) => {
       renderer.drawProjectile({
         x: proj.x,
@@ -560,6 +576,8 @@ export class CombatSandboxSimulation {
         coreColor: proj.config.coreColor,
         outlineColor: proj.config.outlineColor,
         spriteId: proj.config.spriteId,
+        rotationRad: Math.atan2(proj.vy, proj.vx),
+        frameIndex: projFrame,
       });
     });
 
@@ -767,7 +785,13 @@ export class CombatSandboxSimulation {
               WUXING_PALETTE[p.config.element].outline,
               180,
             );
-            this.setReactionBanner(`破盾! (${WUXING_PALETTE[p.config.element].label}克${shieldCfg ? WUXING_PALETTE[shieldCfg.element].label : ""})`);
+            this.setReactionBanner(
+              formatShieldBreakBanner(
+                p.config.element,
+                shieldCfg?.element ?? null,
+                elemDamage.shieldRelation,
+              ),
+            );
           }
         }
 
@@ -859,6 +883,16 @@ export class CombatSandboxSimulation {
       reaction.color,
       240,
     );
+    this.gameFeel.spawnSpriteEffect({
+      spriteId: reaction.vfxSpriteId,
+      animation: "vfx_play",
+      x: primaryTarget.x,
+      y: primaryTarget.y,
+      durationMs: 320,
+      frameCount: 4,
+      fallbackColor: reaction.color,
+      fallbackRadiusPx: Math.max(20, Math.min(36, reaction.areaRadiusPx * 0.5)),
+    });
     if (reaction.hitstopMs > 0) {
       this.gameFeel.triggerHitstop(reaction.hitstopMs);
     }
@@ -1001,6 +1035,14 @@ export class CombatSandboxSimulation {
         canOpenSecret: false,
       });
       this.gameFeel.spawnShockwave(this.player.x, this.player.y, 200, PALETTE.ui.armor, 220);
+      if (this.characterConfig.stats.armorOnly && this.player.armor <= 0) {
+        this.player.dead = true;
+      }
+      return;
+    }
+
+    if (this.characterConfig.stats.armorOnly) {
+      this.player.dead = true;
       return;
     }
 

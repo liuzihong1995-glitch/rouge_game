@@ -7,6 +7,22 @@ export interface MuzzleFlashVfx {
   radiusPx: number;
   color: string;
   remainingMs: number;
+  totalMs: number;
+  spriteId?: string;
+  rotationRad?: number;
+}
+
+export interface SpriteVfxInstance {
+  spriteId: string;
+  animation: string;
+  x: number;
+  y: number;
+  rotationRad: number;
+  elapsedMs: number;
+  durationMs: number;
+  frameCount: number;
+  fallbackColor: string;
+  fallbackRadiusPx: number;
 }
 
 export interface ShellCasingVfx {
@@ -41,13 +57,14 @@ export interface ShockwaveRingVfx {
 }
 
 /**
- * Game Feel & VFX manager implementing docs/architecture.md §5:
- * - Hitstop (30ms micro-freeze on kills / heavy hits)
+ * Game Feel & VFX manager implementing docs/architecture.md §6:
+ * - Hitstop (30ms micro-freeze on kills / heavy hits / shield break / Boss kill)
  * - Directional recoil screen shake (along opposite firing vector)
- * - 1-2 frame muzzle flash
- * - Parabolic shell casings with bounded floor persistence
+ * - Muzzle flash (real PNG sprite VFX with geometric fallback)
+ * - 5 WuXing reaction PNG sprite VFX playback
+ * - Parabolic spirit-spark / shell casings with bounded floor persistence
  * - Wall/table/hit debris particles
- * - Blank shockwave ring
+ * - Blank / reaction / explosion shockwave rings
  */
 export class GameFeelSystem {
   private hitstopMs = 0;
@@ -58,6 +75,7 @@ export class GameFeelSystem {
   private shakeDurationMs = 1;
 
   public readonly muzzleFlashes: MuzzleFlashVfx[] = [];
+  public readonly spriteEffects: SpriteVfxInstance[] = [];
   public readonly shellCasings: ShellCasingVfx[] = [];
   public readonly particles: ParticleVfx[] = [];
   public readonly shockwaves: ShockwaveRingVfx[] = [];
@@ -113,7 +131,6 @@ export class GameFeelSystem {
       return { x: 0, y: 0 };
     }
     const ratio = this.shakeRemainingMs / Math.max(1, this.shakeDurationMs);
-    // Punch in opposite firing direction then damp back smoothly
     const kick = ratio * this.shakeIntensityPx;
     return {
       x: this.shakeDirX * kick,
@@ -127,13 +144,44 @@ export class GameFeelSystem {
     durationMs = 28,
     color = "#FFF8C4",
     radiusPx = 6,
+    spriteId?: string,
+    rotationRad = 0,
   ): void {
+    const safeDuration = Math.max(16, durationMs);
     this.muzzleFlashes.push({
       x,
       y,
       radiusPx,
       color,
-      remainingMs: durationMs,
+      remainingMs: safeDuration,
+      totalMs: safeDuration,
+      spriteId,
+      rotationRad,
+    });
+  }
+
+  public spawnSpriteEffect(params: {
+    spriteId: string;
+    animation?: string;
+    x: number;
+    y: number;
+    rotationRad?: number;
+    durationMs?: number;
+    frameCount?: number;
+    fallbackColor?: string;
+    fallbackRadiusPx?: number;
+  }): void {
+    this.spriteEffects.push({
+      spriteId: params.spriteId,
+      animation: params.animation ?? "vfx_play",
+      x: params.x,
+      y: params.y,
+      rotationRad: params.rotationRad ?? 0,
+      elapsedMs: 0,
+      durationMs: Math.max(60, params.durationMs ?? 300),
+      frameCount: Math.max(1, params.frameCount ?? 4),
+      fallbackColor: params.fallbackColor ?? "#7DD3FC",
+      fallbackRadiusPx: params.fallbackRadiusPx ?? 24,
     });
   }
 
@@ -144,7 +192,6 @@ export class GameFeelSystem {
     color = "#EAB308",
     rng: () => number = Math.random,
   ): void {
-    // Eject perpendicular to barrel
     const ejectAngle = aimAngleRad - Math.PI / 2 + (rng() - 0.5) * 0.7;
     const speed = 35 + rng() * 25;
     this.shellCasings.push({
@@ -224,6 +271,14 @@ export class GameFeelSystem {
       }
     }
 
+    for (let i = this.spriteEffects.length - 1; i >= 0; i--) {
+      const fx = this.spriteEffects[i]!;
+      fx.elapsedMs += dtMs;
+      if (fx.elapsedMs >= fx.durationMs) {
+        this.spriteEffects.splice(i, 1);
+      }
+    }
+
     for (const c of this.shellCasings) {
       if (c.settled) continue;
       c.x += c.vx * dtSec;
@@ -282,14 +337,56 @@ export class GameFeelSystem {
 
   public renderOverlayLayer(renderer: IRenderer): void {
     for (const f of this.muzzleFlashes) {
-      renderer.drawCircle({
-        x: f.x,
-        y: f.y,
-        radius: f.radiusPx,
-        fillColor: f.color,
-        strokeColor: "#F5B82E",
-        lineWidth: 1,
-        alpha: 0.95,
+      if (f.spriteId) {
+        const progress = Math.min(0.99, Math.max(0, 1 - f.remainingMs / Math.max(1, f.totalMs)));
+        const frameIndex = Math.floor(progress * 2);
+        renderer.drawSprite({
+          spriteId: f.spriteId,
+          animation: "vfx_play",
+          frameIndex,
+          x: f.x,
+          y: f.y,
+          rotationRad: f.rotationRad ?? 0,
+          alpha: 0.95,
+          fallbackOverride: {
+            shape: "circle",
+            fillColor: f.color,
+            outlineColor: "#F5B82E",
+            widthPx: f.radiusPx * 2,
+            heightPx: f.radiusPx * 2,
+          },
+        });
+      } else {
+        renderer.drawCircle({
+          x: f.x,
+          y: f.y,
+          radius: f.radiusPx,
+          fillColor: f.color,
+          strokeColor: "#F5B82E",
+          lineWidth: 1,
+          alpha: 0.95,
+        });
+      }
+    }
+
+    for (const fx of this.spriteEffects) {
+      const t = Math.min(0.99, Math.max(0, fx.elapsedMs / Math.max(1, fx.durationMs)));
+      const frameIndex = Math.floor(t * fx.frameCount);
+      renderer.drawSprite({
+        spriteId: fx.spriteId,
+        animation: fx.animation,
+        frameIndex,
+        x: fx.x,
+        y: fx.y,
+        rotationRad: fx.rotationRad,
+        alpha: Math.max(0.25, 1 - t * 0.45),
+        fallbackOverride: {
+          shape: "circle",
+          fillColor: fx.fallbackColor,
+          outlineColor: fx.fallbackColor,
+          widthPx: fx.fallbackRadiusPx * 2,
+          heightPx: fx.fallbackRadiusPx * 2,
+        },
       });
     }
 
@@ -324,6 +421,7 @@ export class GameFeelSystem {
     this.shakeRemainingMs = 0;
     this.shakeIntensityPx = 0;
     this.muzzleFlashes.length = 0;
+    this.spriteEffects.length = 0;
     this.shellCasings.length = 0;
     this.particles.length = 0;
     this.shockwaves.length = 0;

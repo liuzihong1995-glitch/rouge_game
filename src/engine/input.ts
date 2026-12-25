@@ -9,6 +9,9 @@ export interface InputSnapshot {
   blankPressed: boolean;
   interactPressed: boolean;
   reloadPressed: boolean;
+  activeItemPressed: boolean;
+  pausePressed: boolean;
+  debugTogglePressed: boolean;
   resetPressed: boolean;
   weaponSlotPressed: number | null;
   weaponWheelDelta: number;
@@ -26,6 +29,9 @@ export function createEmptyInput(overrides?: Partial<InputSnapshot>): InputSnaps
     blankPressed: false,
     interactPressed: false,
     reloadPressed: false,
+    activeItemPressed: false,
+    pausePressed: false,
+    debugTogglePressed: false,
     resetPressed: false,
     weaponSlotPressed: null,
     weaponWheelDelta: 0,
@@ -50,6 +56,9 @@ export class BrowserInputManager {
   private blankPressedBuffer = false;
   private interactPressedBuffer = false;
   private reloadPressedBuffer = false;
+  private activeItemPressedBuffer = false;
+  private pausePressedBuffer = false;
+  private debugTogglePressedBuffer = false;
   private resetPressedBuffer = false;
   private weaponSlotBuffer: number | null = null;
   private weaponWheelBuffer = 0;
@@ -87,6 +96,9 @@ export class BrowserInputManager {
       blankPressed: this.blankPressedBuffer,
       interactPressed: this.interactPressedBuffer,
       reloadPressed: this.reloadPressedBuffer,
+      activeItemPressed: this.activeItemPressedBuffer,
+      pausePressed: this.pausePressedBuffer,
+      debugTogglePressed: this.debugTogglePressedBuffer,
       resetPressed: this.resetPressedBuffer,
       weaponSlotPressed: this.weaponSlotBuffer,
       weaponWheelDelta: this.weaponWheelBuffer,
@@ -97,6 +109,9 @@ export class BrowserInputManager {
     this.blankPressedBuffer = false;
     this.interactPressedBuffer = false;
     this.reloadPressedBuffer = false;
+    this.activeItemPressedBuffer = false;
+    this.pausePressedBuffer = false;
+    this.debugTogglePressedBuffer = false;
     this.resetPressedBuffer = false;
     this.weaponSlotBuffer = null;
     this.weaponWheelBuffer = 0;
@@ -134,7 +149,8 @@ export class BrowserInputManager {
       code === "ArrowDown" ||
       code === "ArrowLeft" ||
       code === "ArrowRight" ||
-      code === "F1"
+      code === "F1" ||
+      code === "F2"
     ) {
       e.preventDefault();
     }
@@ -147,6 +163,9 @@ export class BrowserInputManager {
       if (code === "KeyQ") this.blankPressedBuffer = true;
       if (code === "KeyE") this.interactPressedBuffer = true;
       if (code === "KeyR") this.reloadPressedBuffer = true;
+      if (code === "KeyF") this.activeItemPressedBuffer = true;
+      if (code === "Escape") this.pausePressedBuffer = true;
+      if (code === "F2") this.debugTogglePressedBuffer = true;
       if (code === "F1" || code === "Backspace") this.resetPressedBuffer = true;
 
       if (code.startsWith("Digit")) {

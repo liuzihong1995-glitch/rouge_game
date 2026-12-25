@@ -97,6 +97,8 @@ export interface WeaponDrawCommand {
   flipY: boolean;
   recoilKickPx: number;
   weapon: WeaponConfig;
+  animation?: string;
+  frameIndex?: number;
   alpha?: number;
   flashWhite?: boolean;
 }
@@ -110,6 +112,8 @@ export interface ProjectileDrawCommand {
   coreColor: string;
   outlineColor: string;
   spriteId?: string | null;
+  rotationRad?: number;
+  frameIndex?: number;
   alpha?: number;
 }
 

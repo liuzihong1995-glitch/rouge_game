@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>rouge_game — Combat Sandbox</title>
+    <title>rouge_game — 五行修仙秘境</title>
     <style>
       * {
         box-sizing: border-box;
@@ -15,7 +15,7 @@
       body {
         width: 100%;
         height: 100%;
-        background: #0d0f14;
+        background: #0b0d12;
         color: #f8fafc;
         overflow: hidden;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -31,22 +31,42 @@
         padding: 12px;
       }
 
+      #stage {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+      }
+
       #game-canvas {
         display: block;
-        background: #0d0f14;
-        border: 2px solid #363d52;
-        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+        background: #0b0d12;
+        border: 2px solid #363e4f;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72);
         image-rendering: -moz-crisp-edges;
         image-rendering: -webkit-crisp-edges;
         image-rendering: pixelated;
         image-rendering: crisp-edges;
         cursor: crosshair;
       }
+
+      #ui-root {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+        overflow: hidden;
+        line-height: normal;
+      }
     </style>
   </head>
   <body>
     <div id="app">
-      <canvas id="game-canvas" width="576" height="384"></canvas>
+      <div id="stage">
+        <canvas id="game-canvas" width="576" height="384"></canvas>
+        <div id="ui-root"></div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

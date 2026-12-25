@@ -3,10 +3,15 @@ import { ProjectilePool } from "../src/systems/projectilePool.js";
 import { TableSystem, resolveFlipDirection } from "../src/systems/tableSystem.js";
 import { SANDBOX_PROJECTILES } from "../src/world/sandboxData.js";
 
-describe("TableSystem (可掀翻木桌掩体)", () => {
+describe("TableSystem (可掀翻石案掩体)", () => {
   const enemyOrb = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_wood_orb")!;
-  const playerPistol = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_qingfeng")!;
-  const playerRail = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_guishui")!;
+  const enemyPiercingCover = {
+    ...SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_earth_sniper")!,
+    ignoresCover: true,
+    tableDurabilityDamage: 3,
+  };
+  const playerSword = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_qingfeng")!;
+  const playerStaff = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_guishui")!;
 
   it("resolves cardinal flip direction away from player", () => {
     expect(resolveFlipDirection({ x: 100, y: 130 }, { x: 100, y: 100 })).toBe("north");
@@ -38,7 +43,7 @@ describe("TableSystem (可掀翻木桌掩体)", () => {
     // Outside 48px radius
     pool.acquire({ config: enemyOrb, ownerId: "e", x: 260, y: 150, angleRad: Math.PI });
     // Player bullet inside radius (must be spared)
-    pool.acquire({ config: playerPistol, ownerId: "p", x: 152, y: 150, angleRad: 0 });
+    pool.acquire({ config: playerSword, ownerId: "p", x: 152, y: 150, angleRad: 0 });
 
     const flip = tables.tryFlipNearest({ x: 150, y: 175 }, pool);
     expect(flip.flipped).toBe(true);
@@ -48,7 +53,7 @@ describe("TableSystem (可掀翻木桌掩体)", () => {
     expect(pool.activeCount).toBe(2); // 1 distant enemy + 1 player bullet remain
   });
 
-  it("lets bullets fly over INTACT_FLAT, blocks normal enemy & player bullets when FLIPPED_COVER, and destroys at 0 durability", () => {
+  it("lets player projectiles pass freely over FLIPPED_COVER while blocking enemy normal bullets until destroyed", () => {
     const tables = new TableSystem(36);
     tables.addTable({
       id: "t1",
@@ -58,8 +63,8 @@ describe("TableSystem (可掀翻木桌掩体)", () => {
       heightPx: 24,
       state: "INTACT_FLAT",
       flipDirection: null,
-      durability: 3,
-      maxDurability: 3,
+      durability: 2,
+      maxDurability: 2,
       flipClearRadiusPx: 48,
       hitFlashMs: 0,
     });
@@ -79,37 +84,45 @@ describe("TableSystem (可掀翻木桌掩体)", () => {
     expect(flip.flipped).toBe(true);
     const table = flip.table!;
 
-    // Hit 1: enemy normal bullet blocked, durability 3 -> 2
+    // Player normal & piercing projectiles ALWAYS pass freely without damaging table durability
+    const p1 = pool.acquire({ config: playerSword, ownerId: "p", x: table.x, y: table.y, angleRad: 0 })!;
+    const pr1 = tables.resolveProjectileHit(p1, pool);
+    expect(pr1.hitTable).toBeNull();
+    expect(pr1.blockedProjectile).toBe(false);
+    expect(p1.active).toBe(true);
+    expect(table.durability).toBe(2);
+
+    const p2 = pool.acquire({ config: playerStaff, ownerId: "p", x: table.x, y: table.y, angleRad: 0 })!;
+    const pr2 = tables.resolveProjectileHit(p2, pool);
+    expect(pr2.hitTable).toBeNull();
+    expect(pr2.blockedProjectile).toBe(false);
+    expect(p2.active).toBe(true);
+    expect(table.durability).toBe(2);
+
+    // Enemy hit 1: blocked, durability 2 -> 1
     const b1 = pool.acquire({ config: enemyOrb, ownerId: "e", x: table.x, y: table.y, angleRad: 0 })!;
     const r1 = tables.resolveProjectileHit(b1, pool);
     expect(r1.blockedProjectile).toBe(true);
     expect(r1.destroyedTable).toBe(false);
     expect(b1.active).toBe(false);
-    expect(table.durability).toBe(2);
-
-    // Hit 2: player normal bullet ALSO blocked, durability 2 -> 1
-    const b2 = pool.acquire({ config: playerPistol, ownerId: "p", x: table.x, y: table.y, angleRad: 0 })!;
-    const r2 = tables.resolveProjectileHit(b2, pool);
-    expect(r2.blockedProjectile).toBe(true);
-    expect(b2.active).toBe(false);
     expect(table.durability).toBe(1);
 
-    // Hit 3: enemy bullet breaks the table -> DESTROYED
-    const b3 = pool.acquire({ config: enemyOrb, ownerId: "e", x: table.x, y: table.y, angleRad: 0 })!;
-    const r3 = tables.resolveProjectileHit(b3, pool);
-    expect(r3.blockedProjectile).toBe(true);
-    expect(r3.destroyedTable).toBe(true);
+    // Enemy hit 2: breaks the table -> DESTROYED
+    const b2 = pool.acquire({ config: enemyOrb, ownerId: "e", x: table.x, y: table.y, angleRad: 0 })!;
+    const r2 = tables.resolveProjectileHit(b2, pool);
+    expect(r2.blockedProjectile).toBe(true);
+    expect(r2.destroyedTable).toBe(true);
     expect(table.state).toBe("DESTROYED");
     expect(table.durability).toBe(0);
     expect(tables.getMovementBlockers(false)).toHaveLength(0);
 
-    // Destroyed table no longer blocks subsequent bullets
-    const b4 = pool.acquire({ config: enemyOrb, ownerId: "e", x: table.x, y: table.y, angleRad: 0 })!;
-    expect(tables.resolveProjectileHit(b4, pool).hitTable).toBeNull();
-    expect(b4.active).toBe(true);
+    // Destroyed table no longer blocks subsequent enemy bullets
+    const b3 = pool.acquire({ config: enemyOrb, ownerId: "e", x: table.x, y: table.y, angleRad: 0 })!;
+    expect(tables.resolveProjectileHit(b3, pool).hitTable).toBeNull();
+    expect(b3.active).toBe(true);
   });
 
-  it("allows ignoresCover projectiles (rail sniper) to pierce flipped tables while still dealing durability damage", () => {
+  it("allows enemy ignoresCover projectiles to pierce flipped tables while dealing durability damage", () => {
     const tables = new TableSystem(36);
     tables.addTable({
       id: "t2",
@@ -126,11 +139,17 @@ describe("TableSystem (可掀翻木桌掩体)", () => {
     });
     const pool = new ProjectilePool(16);
 
-    const rail = pool.acquire({ config: playerRail, ownerId: "p", x: 200, y: 200, angleRad: 0 })!;
-    const hit = tables.resolveProjectileHit(rail, pool);
+    const heavy = pool.acquire({
+      config: enemyPiercingCover,
+      ownerId: "e",
+      x: 200,
+      y: 200,
+      angleRad: 0,
+    })!;
+    const hit = tables.resolveProjectileHit(heavy, pool);
     expect(hit.hitTable).not.toBeNull();
     expect(hit.blockedProjectile).toBe(false);
-    expect(rail.active).toBe(true);
+    expect(heavy.active).toBe(true);
     expect(tables.allTables[0]!.durability).toBe(2); // 5 - 3
   });
 });

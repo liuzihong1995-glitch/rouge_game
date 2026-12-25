@@ -1,5 +1,9 @@
 import { PALETTE, TILE_SIZE, WUXING_PALETTE } from "../constants.js";
-import type { FallbackShape, SpriteManifestConfig } from "../types/schemas.js";
+import type {
+  FallbackShape,
+  SpriteAnimationSpec,
+  SpriteManifestConfig,
+} from "../types/schemas.js";
 import type {
   CameraTransform,
   CircleDrawCommand,
@@ -18,13 +22,17 @@ import { SpriteRegistry } from "./SpriteRegistry.js";
  * Pixel-crisp HTML5 Canvas 2D implementation of IRenderer (v1.1 WuXing Xianxia).
  * - Forces `imageSmoothingEnabled = false` every frame
  * - Rounds coordinates to integer pixels to eliminate subpixel jitter
- * - Renders PNG sprites when loaded and seamlessly falls back to 24x24 WuXing
- *   geometric silhouettes (with warm danger rings on enemy projectiles).
+ * - Uses an isolated offscreen canvas (`source-atop`) for PNG `flashWhite`
+ *   so transparent sprite backgrounds are never painted white
+ * - Renders real PNG sprites (characters, weapons, projectiles, enemies, Boss,
+ *   tiles, props, reaction VFX) and seamlessly falls back to 24x24 WuXing geometry.
  */
 export class Canvas2DRenderer implements IRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly sprites: SpriteRegistry;
+  private flashCanvas: HTMLCanvasElement | null = null;
+  private flashCtx: CanvasRenderingContext2D | null = null;
   private camera: CameraTransform = { x: 0, y: 0, shakeX: 0, shakeY: 0, zoom: 1 };
   private inWorldSpace = false;
 
@@ -43,7 +51,11 @@ export class Canvas2DRenderer implements IRenderer {
   }
 
   public registerSpriteManifest(manifest: SpriteManifestConfig): void {
-    this.sprites.register(manifest);
+    this.sprites.register(manifest, true);
+  }
+
+  public getSpriteRegistry(): SpriteRegistry {
+    return this.sprites;
   }
 
   public getViewportSize(): { width: number; height: number } {
@@ -148,6 +160,7 @@ export class Canvas2DRenderer implements IRenderer {
     const entry = this.sprites.get(cmd.spriteId);
     const ctx = this.ctx;
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = cmd.alpha ?? 1;
     ctx.translate(Math.round(cmd.x), Math.round(cmd.y));
     if (cmd.rotationRad) {
@@ -156,10 +169,9 @@ export class Canvas2DRenderer implements IRenderer {
 
     if (entry && entry.status === "loaded" && entry.image) {
       const m = entry.manifest;
-      const animName = cmd.animation ?? Object.keys(m.animations)[0];
-      const anim = animName ? m.animations[animName] : undefined;
+      const anim = this.resolveAnimation(m, cmd.animation);
       const frameIndex = anim
-        ? (cmd.frameIndex ?? 0) % Math.max(1, anim.frameCount)
+        ? Math.abs(Math.floor(cmd.frameIndex ?? 0)) % Math.max(1, anim.frameCount)
         : 0;
       const sx = ((anim?.startCol ?? 0) + frameIndex) * m.frameWidthPx;
       const sy = (anim?.row ?? 0) * m.frameHeightPx;
@@ -167,7 +179,7 @@ export class Canvas2DRenderer implements IRenderer {
       const flipY = Boolean(cmd.flipY);
 
       ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
-      ctx.drawImage(
+      this.drawImageFrame(
         entry.image,
         sx,
         sy,
@@ -175,20 +187,8 @@ export class Canvas2DRenderer implements IRenderer {
         m.frameHeightPx,
         Math.round(-m.anchor.x),
         Math.round(-m.anchor.y),
-        m.frameWidthPx,
-        m.frameHeightPx,
+        Boolean(cmd.flashWhite),
       );
-
-      if (cmd.flashWhite) {
-        ctx.globalCompositeOperation = "source-atop";
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(
-          Math.round(-m.anchor.x),
-          Math.round(-m.anchor.y),
-          m.frameWidthPx,
-          m.frameHeightPx,
-        );
-      }
       ctx.restore();
       return;
     }
@@ -241,6 +241,7 @@ export class Canvas2DRenderer implements IRenderer {
     const ctx = this.ctx;
 
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = cmd.alpha ?? 1;
     ctx.translate(Math.round(cmd.mountX), Math.round(cmd.mountY));
     ctx.rotate(cmd.rotationRad);
@@ -251,16 +252,22 @@ export class Canvas2DRenderer implements IRenderer {
 
     if (entry && entry.status === "loaded" && entry.image) {
       const m = entry.manifest;
-      ctx.drawImage(
+      const anim = this.resolveAnimation(m, cmd.animation ?? "idle");
+      const frameIndex = anim
+        ? Math.abs(Math.floor(cmd.frameIndex ?? 0)) % Math.max(1, anim.frameCount)
+        : 0;
+      const sx = ((anim?.startCol ?? 0) + frameIndex) * m.frameWidthPx;
+      const sy = (anim?.row ?? 0) * m.frameHeightPx;
+
+      this.drawImageFrame(
         entry.image,
-        0,
-        0,
+        sx,
+        sy,
         m.frameWidthPx,
         m.frameHeightPx,
         Math.round(-weapon.gripAnchor.x) + kickOffset,
         Math.round(-weapon.gripAnchor.y),
-        m.frameWidthPx,
-        m.frameHeightPx,
+        Boolean(cmd.flashWhite),
       );
       ctx.restore();
       return;
@@ -331,6 +338,44 @@ export class Canvas2DRenderer implements IRenderer {
     const ctx = this.ctx;
     const cx = Math.round(cmd.x);
     const cy = Math.round(cmd.y);
+
+    if (cmd.spriteId) {
+      const entry = this.sprites.get(cmd.spriteId);
+      if (entry && entry.status === "loaded" && entry.image) {
+        const m = entry.manifest;
+        const anim = this.resolveAnimation(m, "fly");
+        const frameIndex = anim
+          ? Math.abs(Math.floor(cmd.frameIndex ?? 0)) % Math.max(1, anim.frameCount)
+          : 0;
+        const sx = ((anim?.startCol ?? 0) + frameIndex) * m.frameWidthPx;
+        const sy = (anim?.row ?? 0) * m.frameHeightPx;
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = cmd.alpha ?? 1;
+        ctx.translate(cx, cy);
+        if (cmd.rotationRad) {
+          ctx.rotate(cmd.rotationRad);
+        }
+        ctx.drawImage(
+          entry.image,
+          sx,
+          sy,
+          m.frameWidthPx,
+          m.frameHeightPx,
+          Math.round(-m.anchor.x),
+          Math.round(-m.anchor.y),
+          m.frameWidthPx,
+          m.frameHeightPx,
+        );
+        ctx.restore();
+        return;
+      }
+      if (!entry) {
+        this.sprites.warnMissingOnce(cmd.spriteId, `unregistered:${cmd.spriteId}`);
+      }
+    }
+
     const r = Math.max(2, cmd.radiusPx);
     const elemPal = WUXING_PALETTE[cmd.element];
 
@@ -401,6 +446,76 @@ export class Canvas2DRenderer implements IRenderer {
       this.ctx.restore();
       this.inWorldSpace = false;
     }
+  }
+
+  private resolveAnimation(
+    manifest: SpriteManifestConfig,
+    preferred?: string,
+  ): SpriteAnimationSpec | undefined {
+    if (preferred && manifest.animations[preferred]) {
+      return manifest.animations[preferred];
+    }
+    const firstKey = Object.keys(manifest.animations)[0];
+    return firstKey ? manifest.animations[firstKey] : undefined;
+  }
+
+  private ensureFlashBuffer(width: number, height: number): CanvasRenderingContext2D | null {
+    if (typeof document === "undefined") {
+      return null;
+    }
+    if (!this.flashCanvas) {
+      this.flashCanvas = document.createElement("canvas");
+      this.flashCanvas.width = Math.max(64, width);
+      this.flashCanvas.height = Math.max(64, height);
+      this.flashCtx = this.flashCanvas.getContext("2d");
+    }
+    if (!this.flashCanvas || !this.flashCtx) {
+      return null;
+    }
+    if (this.flashCanvas.width < width || this.flashCanvas.height < height) {
+      this.flashCanvas.width = Math.max(this.flashCanvas.width, width);
+      this.flashCanvas.height = Math.max(this.flashCanvas.height, height);
+    }
+    this.flashCtx.imageSmoothingEnabled = false;
+    return this.flashCtx;
+  }
+
+  /**
+   * Draws a single spritesheet frame. When `flashWhite` is enabled, renders onto
+   * an isolated offscreen canvas and applies `source-atop` white tint so transparent
+   * PNG pixels remain 100% transparent and never paint background tiles white.
+   */
+  private drawImageFrame(
+    image: HTMLImageElement,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    dx: number,
+    dy: number,
+    flashWhite: boolean,
+  ): void {
+    if (!flashWhite) {
+      this.ctx.drawImage(image, sx, sy, sw, sh, dx, dy, sw, sh);
+      return;
+    }
+
+    const fctx = this.ensureFlashBuffer(sw, sh);
+    if (!fctx || !this.flashCanvas) {
+      // Headless fallback if document is unavailable
+      this.ctx.drawImage(image, sx, sy, sw, sh, dx, dy, sw, sh);
+      return;
+    }
+
+    fctx.globalCompositeOperation = "source-over";
+    fctx.clearRect(0, 0, sw, sh);
+    fctx.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+    fctx.globalCompositeOperation = "source-atop";
+    fctx.fillStyle = "#FFFFFF";
+    fctx.fillRect(0, 0, sw, sh);
+    fctx.globalCompositeOperation = "source-over";
+
+    this.ctx.drawImage(this.flashCanvas, 0, 0, sw, sh, dx, dy, sw, sh);
   }
 
   private drawFallbackShape(

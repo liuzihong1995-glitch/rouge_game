@@ -13,8 +13,9 @@ import {
   type TargetElementState,
 } from "./elementReactionSystem.js";
 import type { ProjectilePool } from "./projectilePool.js";
+import type { RngFn } from "./weaponSystem.js";
 
-export type EnemyAiState = "MOVE" | "TELEGRAPH" | "BURST" | "RECOVERY" | "STUNNED";
+export type EnemyAiState = "MOVE" | "TELEGRAPH" | "BURST" | "DASH" | "RECOVERY" | "STUNNED";
 
 export interface TelegraphLaserLine {
   x1: number;
@@ -22,6 +23,18 @@ export interface TelegraphLaserLine {
   x2: number;
   y2: number;
   progress: number;
+}
+
+export interface EnemySummonEvent {
+  summoner: EnemyEntity;
+  enemyId: string;
+  count: number;
+}
+
+export interface EnemyStepEvents {
+  summons: EnemySummonEvent[];
+  killedByDot: EnemyEntity[];
+  dashImpacts: Array<{ enemy: EnemyEntity; x: number; y: number }>;
 }
 
 export class EnemyEntity implements BlankAffectableEnemy {
@@ -33,6 +46,8 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public alive = true;
   public facingAngleRad = Math.PI;
   public hitFlashMs = 0;
+  public animTimeMs = 0;
+  public deathAnimRemainingMs = 0;
 
   // WuXing elemental shield & status mark state
   public shieldHp: number;
@@ -47,11 +62,23 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public activePattern: EnemyAttackPattern | null = null;
   public burstRemaining = 0;
   public burstTimerMs = 0;
+  public burstShotIndex = 0;
   public lockedAimAngleRad = Math.PI;
   public telegraphTotalMs = 0;
 
+  // Dash attack state (Boss blazing_dash_charge)
+  public dashVx = 0;
+  public dashVy = 0;
+
+  // Pattern rotation & Boss phase tracking
+  public readonly patternCooldowns = new Map<string, number>();
+  public lastPatternId: string | null = null;
+  public readonly executedPatternIds: string[] = [];
+  public phase2Triggered = false;
+
   public knockbackVx = 0;
   public knockbackVy = 0;
+  public isMoving = false;
 
   constructor(id: string, config: EnemyConfig, x: number, y: number) {
     this.id = id;
@@ -83,6 +110,44 @@ export class EnemyEntity implements BlankAffectableEnemy {
     return this.config.hitbox.heightPx / 2;
   }
 
+  public get hpRatio(): number {
+    return this.hp / Math.max(1, this.config.stats.maxHp);
+  }
+
+  /**
+   * 0-based phase index for Boss HUD (0: >50% HP, 1: <=50% HP).
+   */
+  public get phaseIndex(): number {
+    if (!this.config.isBoss) {
+      return 0;
+    }
+    return this.hpRatio <= 0.5 ? 1 : 0;
+  }
+
+  public get totalPhases(): number {
+    return this.config.isBoss ? 2 : 1;
+  }
+
+  public getAnimationState(): { animation: string; frameIndex: number } {
+    if (!this.alive) {
+      const idx = this.deathAnimRemainingMs > 120 ? 0 : 1;
+      return { animation: "death", frameIndex: idx };
+    }
+    if (this.hitFlashMs > 0) {
+      return { animation: "hurt", frameIndex: Math.floor(this.animTimeMs / 80) % 2 };
+    }
+    if (this.aiState === "TELEGRAPH") {
+      return { animation: "telegraph", frameIndex: Math.floor(this.animTimeMs / 100) % 2 };
+    }
+    if (this.aiState === "BURST" || this.aiState === "DASH") {
+      return { animation: "attack", frameIndex: Math.floor(this.animTimeMs / 85) % 2 };
+    }
+    if (this.isMoving) {
+      return { animation: "move", frameIndex: Math.floor(this.animTimeMs / 125) % 4 };
+    }
+    return { animation: "idle", frameIndex: Math.floor(this.animTimeMs / 165) % 4 };
+  }
+
   public applyKnockback(vx: number, vy: number): void {
     this.knockbackVx += vx;
     this.knockbackVy += vy;
@@ -95,7 +160,10 @@ export class EnemyEntity implements BlankAffectableEnemy {
     this.activePattern = null;
     this.burstRemaining = 0;
     this.burstTimerMs = 0;
+    this.burstShotIndex = 0;
     this.telegraphTotalMs = 0;
+    this.dashVx = 0;
+    this.dashVy = 0;
     this.aiState = "STUNNED";
     this.stateTimerMs = Math.max(this.stateTimerMs, stunMs);
     this.attackCooldownMs = Math.max(this.attackCooldownMs, 350);
@@ -111,10 +179,22 @@ export class EnemyEntity implements BlankAffectableEnemy {
     this.knockbackVx += knockbackX * (1 - resist);
     this.knockbackVy += knockbackY * (1 - resist);
 
+    if (this.config.isBoss && !this.phase2Triggered && this.hp > 0 && this.hpRatio <= 0.5) {
+      this.phase2Triggered = true;
+      // Entering phase 2 restores half shield if broken for dramatic elemental phase break
+      if (this.maxShieldHp > 0 && this.shieldHp <= 0) {
+        this.shieldHp = Math.round(this.maxShieldHp * 0.5);
+        this.shieldRegenTimerMs = 0;
+      }
+    }
+
     if (this.hp <= 0) {
       this.hp = 0;
       this.alive = false;
       this.activePattern = null;
+      this.dashVx = 0;
+      this.dashVy = 0;
+      this.deathAnimRemainingMs = 240;
       return true;
     }
     return false;
@@ -156,14 +236,24 @@ export interface EnemyMoveResolver {
 }
 
 /**
- * Data-driven AI controller for EnemyConfig entities (wood puppet, flame cultivator, earth sniper, etc.).
+ * Data-driven AI controller for regular WuXing enemies & Floor 1 Boss「赤煞妖尊」:
+ * - Weighted deterministic pattern rotation with per-pattern cooldowns & HP-ratio gates
+ * - Supports aimed_single, aimed_burst, fan_spread (cross-weave multi-burst),
+ *   radial_ring (alternating multi-burst), sniper_laser, dash_charge (wall-impact embers),
+ *   and summon (phase-2 wood puppets).
+ * - Preserves clear 0.8~1.5s recovery output windows between Boss patterns.
  */
 export class EnemySystem {
   private readonly enemies: EnemyEntity[] = [];
   private readonly projectileConfigs: ReadonlyMap<string, ProjectileConfig>;
+  private readonly rng: RngFn;
 
-  constructor(projectileConfigs: ReadonlyMap<string, ProjectileConfig>) {
+  constructor(
+    projectileConfigs: ReadonlyMap<string, ProjectileConfig>,
+    rng: RngFn = Math.random,
+  ) {
     this.projectileConfigs = projectileConfigs;
+    this.rng = rng;
   }
 
   public get allEnemies(): readonly EnemyEntity[] {
@@ -176,6 +266,15 @@ export class EnemySystem {
       if (e.alive) count += 1;
     }
     return count;
+  }
+
+  public getAliveBoss(): EnemyEntity | null {
+    for (const e of this.enemies) {
+      if (e.alive && e.config.isBoss) {
+        return e;
+      }
+    }
+    return null;
   }
 
   public clear(): void {
@@ -194,24 +293,46 @@ export class EnemySystem {
     projectilePool: ProjectilePool,
     moveResolver: EnemyMoveResolver,
     elementEngine?: ElementReactionEngine,
-  ): void {
+  ): EnemyStepEvents {
     const dtMs = dtSec * 1000;
+    const events: EnemyStepEvents = {
+      summons: [],
+      killedByDot: [],
+      dashImpacts: [],
+    };
 
     for (const enemy of this.enemies) {
       if (!enemy.alive) {
+        if (enemy.deathAnimRemainingMs > 0) {
+          enemy.deathAnimRemainingMs = Math.max(0, enemy.deathAnimRemainingMs - dtMs);
+        }
         continue;
       }
 
+      enemy.animTimeMs += dtMs;
+      enemy.isMoving = false;
+
       if (enemy.hitFlashMs > 0) {
         enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
+      }
+
+      // Tick per-pattern cooldowns
+      for (const [patId, cd] of enemy.patternCooldowns.entries()) {
+        const nextCd = cd - dtMs;
+        if (nextCd <= 0) {
+          enemy.patternCooldowns.delete(patId);
+        } else {
+          enemy.patternCooldowns.set(patId, nextCd);
+        }
       }
 
       // Tick deterministic WuXing element mark, reaction cooldowns, slow, and burn DoTs
       if (elementEngine) {
         const dotDamage = elementEngine.tickTargetState(enemy.elementState, dtMs);
         if (dotDamage > 0) {
-          enemy.takeDamage(dotDamage);
-          if (!enemy.alive) {
+          const died = enemy.takeDamage(dotDamage);
+          if (died) {
+            events.killedByDot.push(enemy);
             continue;
           }
         }
@@ -256,25 +377,66 @@ export class EnemySystem {
           enemy.aiState = "MOVE";
           enemy.stateTimerMs = 0;
         }
+      } else if (enemy.aiState === "DASH") {
+        enemy.isMoving = true;
+        const dashDx = enemy.dashVx * dtSec;
+        const dashDy = enemy.dashVy * dtSec;
+        const beforeX = enemy.x;
+        const beforeY = enemy.y;
+        const nextPos = moveResolver.moveActor(
+          enemy.x,
+          enemy.y,
+          dashDx,
+          dashDy,
+          enemy.halfW,
+          enemy.halfH,
+          false,
+        );
+        enemy.x = nextPos.x;
+        enemy.y = nextPos.y;
+
+        const actualStep = Math.hypot(nextPos.x - beforeX, nextPos.y - beforeY);
+        const expectedStep = Math.hypot(dashDx, dashDy);
+        const hitWall = expectedStep > 0.5 && actualStep < expectedStep * 0.45;
+
+        enemy.stateTimerMs -= dtMs;
+        if (hitWall || enemy.stateTimerMs <= 0) {
+          const pattern = enemy.activePattern;
+          if (pattern) {
+            this.fireRadialRing(enemy, pattern, projectilePool, 0);
+            events.dashImpacts.push({ enemy, x: enemy.x, y: enemy.y });
+            this.enterRecovery(enemy, pattern);
+          } else {
+            enemy.aiState = "MOVE";
+            enemy.stateTimerMs = 0;
+          }
+          enemy.dashVx = 0;
+          enemy.dashVy = 0;
+        }
+        continue;
       } else if (enemy.aiState === "TELEGRAPH") {
         const progress =
           enemy.telegraphTotalMs > 0
             ? 1 - enemy.stateTimerMs / enemy.telegraphTotalMs
             : 1;
-        if (progress < 0.8) {
+        // Track player for first 75% of telegraph, then lock angle for fair dodge reaction
+        if (progress < 0.75) {
           enemy.lockedAimAngleRad = angleToPlayer;
           enemy.facingAngleRad = angleToPlayer;
         }
         enemy.stateTimerMs -= dtMs;
         if (enemy.stateTimerMs <= 0 && enemy.activePattern) {
-          this.executePatternShot(enemy, enemy.activePattern, projectilePool);
+          this.executePattern(enemy, enemy.activePattern, projectilePool, events);
         }
       } else if (enemy.aiState === "BURST") {
         enemy.facingAngleRad = angleToPlayer;
         enemy.burstTimerMs -= dtMs;
         if (enemy.burstTimerMs <= 0 && enemy.activePattern) {
-          enemy.lockedAimAngleRad = angleToPlayer;
-          this.firePatternVolley(enemy, enemy.activePattern, projectilePool);
+          if (enemy.activePattern.patternType !== "radial_ring") {
+            enemy.lockedAimAngleRad = angleToPlayer;
+          }
+          enemy.burstShotIndex += 1;
+          this.firePatternVolley(enemy, enemy.activePattern, projectilePool, enemy.burstShotIndex);
           enemy.burstRemaining -= 1;
           if (enemy.burstRemaining <= 0) {
             this.enterRecovery(enemy, enemy.activePattern);
@@ -295,16 +457,19 @@ export class EnemySystem {
           if (distToPlayer > preferredRange + 18) {
             moveDx += (toPlayerX / Math.max(1, distToPlayer)) * speed * dtSec;
             moveDy += (toPlayerY / Math.max(1, distToPlayer)) * speed * dtSec;
+            enemy.isMoving = true;
           } else if (distToPlayer < preferredRange - 36) {
             moveDx -= (toPlayerX / Math.max(1, distToPlayer)) * speed * 0.65 * dtSec;
             moveDy -= (toPlayerY / Math.max(1, distToPlayer)) * speed * 0.65 * dtSec;
+            enemy.isMoving = true;
           }
         }
 
         if (distToPlayer <= aggroRange && enemy.attackCooldownMs <= 0) {
-          const pattern = enemy.config.attackPatterns[0];
+          const pattern = this.selectNextPattern(enemy);
           if (pattern) {
             enemy.activePattern = pattern;
+            enemy.burstShotIndex = 0;
             enemy.lockedAimAngleRad = angleToPlayer;
             const telegraphMs = pattern.telegraphMs ?? enemy.config.telegraphMs;
             if (telegraphMs > 0) {
@@ -312,7 +477,7 @@ export class EnemySystem {
               enemy.telegraphTotalMs = telegraphMs;
               enemy.stateTimerMs = telegraphMs;
             } else {
-              this.executePatternShot(enemy, pattern, projectilePool);
+              this.executePattern(enemy, pattern, projectilePool, events);
             }
           }
         }
@@ -332,15 +497,96 @@ export class EnemySystem {
         enemy.y = nextPos.y;
       }
     }
+
+    return events;
   }
 
-  private executePatternShot(
+  private selectNextPattern(enemy: EnemyEntity): EnemyAttackPattern | null {
+    const patterns = enemy.config.attackPatterns;
+    if (patterns.length === 0) {
+      return null;
+    }
+    if (patterns.length === 1) {
+      return patterns[0]!;
+    }
+
+    const ratio = enemy.hpRatio;
+    const hpEligible = patterns.filter((p) => {
+      const minR = p.minHpRatio ?? 0;
+      const maxR = p.maxHpRatio ?? 1;
+      return ratio >= minR && ratio <= maxR;
+    });
+    if (hpEligible.length === 0) {
+      return patterns[0]!;
+    }
+
+    // Prefer patterns whose per-pattern cooldown has elapsed
+    const offCooldown = hpEligible.filter((p) => (enemy.patternCooldowns.get(p.id) ?? 0) <= 0);
+    const pool = offCooldown.length > 0 ? offCooldown : hpEligible;
+
+    // Prioritize newly unlocked phase-gated signature moves (e.g. Boss Phase 2 summon_wood_guards)
+    const freshPhaseSignature = pool.find(
+      (p) => (p.maxHpRatio ?? 1) < 1 && !enemy.executedPatternIds.includes(p.id),
+    );
+    if (freshPhaseSignature) {
+      return freshPhaseSignature;
+    }
+
+    // Avoid immediately repeating the exact same pattern when alternatives exist
+    const nonRepeating =
+      enemy.lastPatternId && pool.length > 1
+        ? pool.filter((p) => p.id !== enemy.lastPatternId)
+        : pool;
+
+    let totalWeight = 0;
+    for (const p of nonRepeating) {
+      totalWeight += Math.max(0.05, p.weight ?? 1);
+    }
+    let roll = this.rng() * totalWeight;
+    for (const p of nonRepeating) {
+      roll -= Math.max(0.05, p.weight ?? 1);
+      if (roll <= 0) {
+        return p;
+      }
+    }
+    return nonRepeating[nonRepeating.length - 1]!;
+  }
+
+  private executePattern(
     enemy: EnemyEntity,
     pattern: EnemyAttackPattern,
     projectilePool: ProjectilePool,
+    events: EnemyStepEvents,
   ): void {
+    enemy.lastPatternId = pattern.id;
+    enemy.executedPatternIds.push(pattern.id);
+    enemy.patternCooldowns.set(pattern.id, pattern.cooldownMs);
+
+    if (pattern.patternType === "dash_charge") {
+      const dashSpeed = pattern.dashSpeedPxPerSec ?? 320;
+      const dashDurationMs = pattern.dashDurationMs ?? 550;
+      enemy.dashVx = Math.cos(enemy.lockedAimAngleRad) * dashSpeed;
+      enemy.dashVy = Math.sin(enemy.lockedAimAngleRad) * dashSpeed;
+      enemy.aiState = "DASH";
+      enemy.stateTimerMs = dashDurationMs;
+      return;
+    }
+
+    if (pattern.patternType === "summon") {
+      if (pattern.summonEnemyId) {
+        events.summons.push({
+          summoner: enemy,
+          enemyId: pattern.summonEnemyId,
+          count: pattern.summonCount ?? 2,
+        });
+      }
+      this.enterRecovery(enemy, pattern);
+      return;
+    }
+
     const burstCount = pattern.burstCount ?? 1;
-    this.firePatternVolley(enemy, pattern, projectilePool);
+    enemy.burstShotIndex = 0;
+    this.firePatternVolley(enemy, pattern, projectilePool, 0);
 
     if (burstCount > 1) {
       enemy.aiState = "BURST";
@@ -352,7 +598,9 @@ export class EnemySystem {
   }
 
   private enterRecovery(enemy: EnemyEntity, pattern: EnemyAttackPattern): void {
-    enemy.attackCooldownMs = pattern.cooldownMs;
+    // For multi-pattern bosses, global attack pacing is driven primarily by recoveryWindowMs
+    // while each pattern enforces its own cooldown in `patternCooldowns`.
+    enemy.attackCooldownMs = enemy.config.isBoss ? 150 : pattern.cooldownMs;
     enemy.activePattern = null;
     enemy.telegraphTotalMs = 0;
     if (pattern.recoveryWindowMs > 0) {
@@ -364,10 +612,37 @@ export class EnemySystem {
     }
   }
 
+  private fireRadialRing(
+    enemy: EnemyEntity,
+    pattern: EnemyAttackPattern,
+    projectilePool: ProjectilePool,
+    burstIndex: number,
+  ): void {
+    if (!pattern.projectileId) return;
+    const projCfg = this.projectileConfigs.get(pattern.projectileId);
+    if (!projCfg) return;
+
+    const bulletCount = Math.max(1, pattern.bulletCount ?? 8);
+    const spawnDist = Math.max(enemy.halfW, enemy.halfH) + 4;
+    const phaseOffset = burstIndex % 2 === 1 ? Math.PI / bulletCount : 0;
+
+    for (let i = 0; i < bulletCount; i++) {
+      const angle = enemy.lockedAimAngleRad + phaseOffset + (i / bulletCount) * Math.PI * 2;
+      projectilePool.acquire({
+        config: projCfg,
+        ownerId: enemy.id,
+        x: enemy.x + Math.cos(angle) * spawnDist,
+        y: enemy.y + Math.sin(angle) * spawnDist,
+        angleRad: angle,
+      });
+    }
+  }
+
   private firePatternVolley(
     enemy: EnemyEntity,
     pattern: EnemyAttackPattern,
     projectilePool: ProjectilePool,
+    burstIndex: number,
   ): void {
     if (!pattern.projectileId) {
       return;
@@ -377,27 +652,24 @@ export class EnemySystem {
       return;
     }
 
-    const bulletCount = pattern.bulletCount ?? 1;
-    const spreadRad = ((pattern.spreadDeg ?? 0) * Math.PI) / 180;
-    const spawnDist = Math.max(enemy.halfW, enemy.halfH) + 3;
-
     if (pattern.patternType === "radial_ring") {
-      for (let i = 0; i < bulletCount; i++) {
-        const angle = enemy.lockedAimAngleRad + (i / bulletCount) * Math.PI * 2;
-        projectilePool.acquire({
-          config: projCfg,
-          ownerId: enemy.id,
-          x: enemy.x + Math.cos(angle) * spawnDist,
-          y: enemy.y + Math.sin(angle) * spawnDist,
-          angleRad: angle,
-        });
-      }
+      this.fireRadialRing(enemy, pattern, projectilePool, burstIndex);
       return;
     }
 
+    const bulletCount = Math.max(1, pattern.bulletCount ?? 1);
+    const spreadRad = ((pattern.spreadDeg ?? 0) * Math.PI) / 180;
+    const spawnDist = Math.max(enemy.halfW, enemy.halfH) + 3;
+
+    // Cross-weave angular alternation for multi-burst fans (e.g. Boss flame_wood_cross_volley)
+    const crossShift =
+      pattern.patternType === "fan_spread" && (pattern.burstCount ?? 1) > 1 && bulletCount > 1
+        ? (burstIndex % 2 === 1 ? 1 : -1) * (spreadRad / (bulletCount * 2.2))
+        : 0;
+
     for (let i = 0; i < bulletCount; i++) {
       const t = bulletCount === 1 ? 0 : i / (bulletCount - 1) - 0.5;
-      const angle = enemy.lockedAimAngleRad + t * spreadRad;
+      const angle = enemy.lockedAimAngleRad + t * spreadRad + crossShift;
       projectilePool.acquire({
         config: projCfg,
         ownerId: enemy.id,
