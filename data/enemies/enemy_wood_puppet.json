@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_wood_puppet",
+  "name": "木傀小卒",
+  "description": "古木灵藤炼制的秘境基础妖傀，行动缓慢，发射单发或两连发慢速木系妖弹；易被金系剑气克制斩杀，或由离火扇触发「焚林」。",
+  "element": "wood",
+  "elementalShield": null,
+  "role": "grunt",
+  "isBoss": false,
+  "spriteId": "spr_enemy_wood_puppet",
+  "hitbox": {
+    "widthPx": 16,
+    "heightPx": 18
+  },
+  "stats": {
+    "maxHp": 45,
+    "moveSpeedPxPerSec": 58,
+    "contactDamage": 1,
+    "knockbackResistance": 0.1,
+    "preferredRangePx": 110,
+    "aggroRangePx": 320
+  },
+  "telegraphMs": 400,
+  "attackPatterns": [
+    {
+      "id": "wood_single_shot",
+      "name": "木灵单弹",
+      "patternType": "aimed_single",
+      "projectileId": "proj_enemy_wood_orb",
+      "telegraphMs": 380,
+      "telegraphStyle": "flash",
+      "bulletCount": 1,
+      "spreadDeg": 0,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 1450,
+      "recoveryWindowMs": 450,
+      "weight": 1.2,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "wood_double_burst",
+      "name": "木灵连弹",
+      "patternType": "aimed_burst",
+      "projectileId": "proj_enemy_wood_orb",
+      "telegraphMs": 450,
+      "telegraphStyle": "flash",
+      "bulletCount": 1,
+      "spreadDeg": 6,
+      "burstCount": 2,
+      "burstIntervalMs": 220,
+      "cooldownMs": 2100,
+      "recoveryWindowMs": 600,
+      "weight": 0.8,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "lootTable": {
+    "coinMin": 1,
+    "coinMax": 3,
+    "drops": [
+      {
+        "itemId": "item_spirit_heart_half",
+        "chance": 0.12,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_qingfeng_sword",
+  "imagePath": "sprites/weapons/wpn_qingfeng_sword.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 28,
+  "frameHeightPx": 12,
+  "anchor": { "x": 5, "y": 6 },
+  "element": "metal",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#FFFDF0",
+    "outlineColor": "#F5D042",
+    "widthPx": 22,
+    "heightPx": 4
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 16, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

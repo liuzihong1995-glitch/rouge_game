@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_boss_chisha_01",
+  "name": "赤煞镇殿",
+  "roomType": "boss",
+  "tileSizePx": 24,
+  "widthTiles": 21,
+  "heightTiles": 15,
+  "doors": [
+    { "direction": "north", "tileX": 9, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 9, "tileY": 14, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 20, "tileY": 6, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 6, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "#########..##########",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    ".....................",
+    ".....................",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    "#...................#",
+    "#########..##########"
+  ],
+  "props": [
+    { "propType": "pillar", "tileX": 4, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 16, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 4, "tileY": 10, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 16, "tileY": 10, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "stone_table", "tileX": 7, "tileY": 10, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 13, "tileY": 10, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "exit_formation", "tileX": 10, "tileY": 2, "widthTiles": 1, "heightTiles": 1 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "boss_chisha_demon", "tileX": 10, "tileY": 6, "delayMs": 400 }
+      ]
+    }
+  ],
+  "difficultyTier": 2,
+  "tags": ["floor1", "boss_arena", "chisha_demon"]
+}

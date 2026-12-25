@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_qi_armor",
+  "name": "护体罡气",
+  "description": "蕴含金蓝灵纹的护体罡气符，拾取后获得 1 层护体罡气；碎裂时可触发全屏清弹保护气血不受损伤。",
+  "element": "metal",
+  "cultivationCategory": "talisman",
+  "itemType": "pickup",
+  "category": "defense",
+  "rarity": "green",
+  "spriteId": "spr_item_qi_armor",
+  "shopPriceCoins": 25,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "armor",
+    "amount": 1
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

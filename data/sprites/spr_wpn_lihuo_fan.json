@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_lihuo_fan",
+  "imagePath": "sprites/weapons/wpn_lihuo_fan.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 22,
+  "frameHeightPx": 16,
+  "anchor": { "x": 4, "y": 8 },
+  "element": "fire",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#FB7128",
+    "outlineColor": "#FFF0E5",
+    "widthPx": 16,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 14, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

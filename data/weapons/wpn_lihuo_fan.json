@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_lihuo_fan",
+  "name": "离火扇",
+  "description": "赤铜火羽织就的离火灵扇，挥扇间喷吐六道扇形赤炎灵弹，附着火印记并伴随强后坐力压制，极易与木/土目标触发「焚林」与「熔岩」。",
+  "element": "fire",
+  "artifactForm": "fan",
+  "spriteId": "spr_wpn_lihuo_fan",
+  "rarity": "green",
+  "archetype": "spread",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 4,
+    "y": 8
+  },
+  "muzzleOffset": {
+    "x": 14,
+    "y": 0
+  },
+  "projectileId": "proj_player_lihuo",
+  "infiniteAmmo": false,
+  "magazineSize": 2,
+  "maxReserveAmmo": 48,
+  "ammoPerShot": 1,
+  "reloadMs": 1350,
+  "fireIntervalMs": 520,
+  "projectilesPerShot": 6,
+  "spreadDeg": 34,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 5,
+    "knockbackPxPerSec": 85,
+    "spreadIncreaseDeg": 2.0
+  },
+  "screenShake": {
+    "intensityPx": 3.2,
+    "durationMs": 95
+  },
+  "hitstopMs": 16,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#FB7128"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_fire",
+    "durationMs": 48,
+    "color": "#FFF0E5"
+  },
+  "reloadEffect": "none",
+  "synergyTags": ["flame_fan", "fire_arts", "spread_burst"]
+}

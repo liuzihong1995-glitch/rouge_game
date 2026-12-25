@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_metal_sword_heart",
+  "name": "剑心通明",
+  "description": "金灵根剑修专属被动道法：凝神定心，调息换弹加快 20%、剑气散布收窄 25%、五行相克额外增伤并强化「寒锋」共鸣。",
+  "element": "metal",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "bullet_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_metal_sword_heart",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "reloadTimeMultiplier",
+      "op": "multiply",
+      "value": 0.8
+    },
+    {
+      "stat": "spreadMultiplier",
+      "op": "multiply",
+      "value": 0.75
+    },
+    {
+      "stat": "counterMultiplierBonus",
+      "op": "add",
+      "value": 0.1
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_hanfeng",
+      "damageMultiplierAdd": 0.15,
+      "areaRadiusBonusPx": 8,
+      "durationBonusMs": 300
+    }
+  ],
+  "synergyTags": ["flying_sword", "metal_arts", "starter_passive"]
+}

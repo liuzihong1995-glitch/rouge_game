@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_xuanbing_tassel",
+  "name": "玄冰剑穗",
+  "description": "万年玄冰蚕丝编织的古风剑穗法宝，显著强化「寒锋」双元素反应的穿透伤害与波及范围，并与飞剑法器形成羁绊。",
+  "element": "water",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "bullet_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_xuanbing_tassel",
+  "shopPriceCoins": 50,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "projectileSpeedMultiplier",
+      "op": "multiply",
+      "value": 1.1
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_hanfeng",
+      "damageMultiplierAdd": 0.25,
+      "areaRadiusBonusPx": 16,
+      "durationBonusMs": 500
+    }
+  ],
+  "synergyTags": ["flying_sword", "frost_resonance"]
+}

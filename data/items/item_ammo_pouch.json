@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_ammo_pouch",
+  "name": "聚灵囊",
+  "description": "封存精纯天地灵气的乾坤灵囊，拾取后为当前手持有限灵力法器补充 50% 灵力备弹。",
+  "element": "none",
+  "cultivationCategory": "pill",
+  "itemType": "pickup",
+  "category": "consumable",
+  "rarity": "green",
+  "spriteId": "spr_item_ammo_pouch",
+  "shopPriceCoins": 22,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "ammo_current",
+    "amount": 50
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

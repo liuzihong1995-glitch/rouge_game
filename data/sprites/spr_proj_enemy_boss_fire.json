@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_enemy_boss_fire",
+  "imagePath": "sprites/projectiles/proj_enemy_boss_fire.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "fire",
+  "paletteLayer": "enemy_projectile",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#FFF3D6",
+    "outlineColor": "#FF2D20",
+    "widthPx": 12,
+    "heightPx": 12
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

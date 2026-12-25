@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_blank_talisman",
+  "name": "破阵符",
+  "description": "篆刻震灵阵纹的清弹符箓，催动后零前摇震碎全屏敌方妖弹、打断妖傀蓄力预警，并可震开灵脉隐藏暗门。",
+  "element": "none",
+  "cultivationCategory": "talisman",
+  "itemType": "pickup",
+  "category": "consumable",
+  "rarity": "green",
+  "spriteId": "spr_item_blank_talisman",
+  "shopPriceCoins": 18,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "blank",
+    "amount": 1
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

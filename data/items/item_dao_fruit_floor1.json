@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_dao_fruit_floor1",
+  "name": "赤霞本命道果",
+  "description": "无伤渡劫击败第一重秘境镇殿 Boss「赤煞妖尊」所结本命道果，服之永久提升 1 颗最大气血（+2 半格）并小幅增幅全元素反应。",
+  "element": "fire",
+  "cultivationCategory": "dao_fruit",
+  "itemType": "relic",
+  "category": "stat_relic",
+  "rarity": "gold",
+  "spriteId": "spr_item_dao_fruit_floor1",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "maxHalfHearts",
+      "op": "add",
+      "value": 2
+    },
+    {
+      "stat": "reactionDamageBonus",
+      "op": "add",
+      "value": 0.1
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "all",
+      "damageMultiplierAdd": 0.1,
+      "areaRadiusBonusPx": 0,
+      "durationBonusMs": 0
+    }
+  ],
+  "synergyTags": ["dao_fruit", "flawless_boss_relic"]
+}

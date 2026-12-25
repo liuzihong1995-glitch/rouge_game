@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_boss_ember",
+  "faction": "enemy",
+  "element": "fire",
+  "applyElementStatus": {
+    "element": "fire",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_enemy_boss_fire",
+  "speedPxPerSec": 175,
+  "radiusPx": 5.5,
+  "damage": 1,
+  "lifetimeMs": 4000,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 70,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": false,
+  "coreColor": "#FFF3D6",
+  "outlineColor": "#FF2D20"
+}

@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "boss_chisha_demon",
+  "name": "赤煞妖尊",
+  "description": "坐镇第一重秘境赤煞大殿的炎木双相妖尊，身披赤金妖甲与火系灵障。轮换施展环形赤炎阵、预警烈焰冲杀、三连交叉炎扇并在半血召唤木傀护阵，每招间均留有 0.9~1.4 秒清晰输出窗口。",
+  "element": "fire",
+  "elementalShield": {
+    "element": "fire",
+    "maxShieldHp": 120,
+    "counterBreakMultiplier": 2.0,
+    "regenDelayMs": 18000,
+    "staggerOnBreakMs": 1200
+  },
+  "role": "boss",
+  "isBoss": true,
+  "spriteId": "spr_boss_chisha_demon",
+  "hitbox": {
+    "widthPx": 36,
+    "heightPx": 38
+  },
+  "stats": {
+    "maxHp": 680,
+    "moveSpeedPxPerSec": 72,
+    "contactDamage": 1,
+    "knockbackResistance": 0.9,
+    "preferredRangePx": 150,
+    "aggroRangePx": 520
+  },
+  "telegraphMs": 750,
+  "attackPatterns": [
+    {
+      "id": "crimson_ring_barrage",
+      "name": "赤炎周天环弹阵",
+      "patternType": "radial_ring",
+      "projectileId": "proj_enemy_boss_ember",
+      "telegraphMs": 700,
+      "telegraphStyle": "flash",
+      "bulletCount": 16,
+      "spreadDeg": 360,
+      "burstCount": 2,
+      "burstIntervalMs": 360,
+      "cooldownMs": 3600,
+      "recoveryWindowMs": 1100,
+      "weight": 1.2,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "blazing_dash_charge",
+      "name": "赤煞裂地冲杀",
+      "patternType": "dash_charge",
+      "projectileId": "proj_enemy_boss_ember",
+      "telegraphMs": 1000,
+      "telegraphStyle": "laser_line",
+      "bulletCount": 8,
+      "spreadDeg": 360,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "dashSpeedPxPerSec": 340,
+      "dashDurationMs": 550,
+      "cooldownMs": 4200,
+      "recoveryWindowMs": 1200,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "flame_wood_cross_volley",
+      "name": "炎木三连交叉扇",
+      "patternType": "fan_spread",
+      "projectileId": "proj_enemy_fire_pellet",
+      "telegraphMs": 650,
+      "telegraphStyle": "flash",
+      "bulletCount": 7,
+      "spreadDeg": 66,
+      "burstCount": 3,
+      "burstIntervalMs": 300,
+      "cooldownMs": 3800,
+      "recoveryWindowMs": 950,
+      "weight": 1.1,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "summon_wood_guards",
+      "name": "燃木唤傀护阵",
+      "patternType": "summon",
+      "projectileId": null,
+      "telegraphMs": 850,
+      "telegraphStyle": "ground_marker",
+      "bulletCount": 1,
+      "spreadDeg": 0,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 16000,
+      "recoveryWindowMs": 1400,
+      "weight": 0.9,
+      "minHpRatio": 0,
+      "maxHpRatio": 0.5,
+      "summonEnemyId": "enemy_wood_puppet",
+      "summonCount": 2
+    }
+  ],
+  "lootTable": {
+    "coinMin": 25,
+    "coinMax": 40,
+    "drops": [
+      {
+        "itemId": "item_spirit_heart_full",
+        "chance": 1.0,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_jade_key",
+        "chance": 0.75,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": "item_dao_fruit_floor1"
+  }
+}

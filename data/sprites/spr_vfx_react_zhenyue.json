@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_vfx_react_zhenyue",
+  "imagePath": "sprites/vfx/vfx_react_zhenyue.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 48,
+  "frameHeightPx": 48,
+  "anchor": { "x": 24, "y": 24 },
+  "element": "metal",
+  "paletteLayer": "element_vfx",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#EAB308",
+    "outlineColor": "#D99B38",
+    "widthPx": 46,
+    "heightPx": 46
+  },
+  "animations": {
+    "vfx_play": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 14, "loop": false }
+  }
+}

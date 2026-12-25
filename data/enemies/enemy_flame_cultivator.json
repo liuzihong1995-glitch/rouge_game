@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_flame_cultivator",
+  "name": "赤炎妖修",
+  "description": "身披赤焰道袍的妖化散修，体表萦绕轻型火系灵障，中距离施放五发扇形赤炎弹后有 1.0 秒清晰调息硬直；以癸水玄霜杖克制破盾可快速斩杀。",
+  "element": "fire",
+  "elementalShield": {
+    "element": "fire",
+    "maxShieldHp": 30,
+    "counterBreakMultiplier": 2.0,
+    "regenDelayMs": 0,
+    "staggerOnBreakMs": 900
+  },
+  "role": "shotgunner",
+  "isBoss": false,
+  "spriteId": "spr_enemy_flame_cultivator",
+  "hitbox": {
+    "widthPx": 16,
+    "heightPx": 18
+  },
+  "stats": {
+    "maxHp": 72,
+    "moveSpeedPxPerSec": 68,
+    "contactDamage": 1,
+    "knockbackResistance": 0.25,
+    "preferredRangePx": 125,
+    "aggroRangePx": 340
+  },
+  "telegraphMs": 550,
+  "attackPatterns": [
+    {
+      "id": "flame_fan_volley",
+      "name": "赤炎扇形弹阵",
+      "patternType": "fan_spread",
+      "projectileId": "proj_enemy_fire_pellet",
+      "telegraphMs": 550,
+      "telegraphStyle": "flash",
+      "bulletCount": 5,
+      "spreadDeg": 48,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 2200,
+      "recoveryWindowMs": 1000,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "lootTable": {
+    "coinMin": 2,
+    "coinMax": 5,
+    "drops": [
+      {
+        "itemId": "item_spirit_heart_half",
+        "chance": 0.15,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_ammo_pouch",
+        "chance": 0.1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}

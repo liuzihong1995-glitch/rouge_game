@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_earth_lance",
+  "faction": "enemy",
+  "element": "earth",
+  "applyElementStatus": {
+    "element": "earth",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_enemy_earth",
+  "speedPxPerSec": 430,
+  "radiusPx": 5,
+  "damage": 1,
+  "lifetimeMs": 2200,
+  "pierceCount": 1,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 110,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 3,
+  "canDetectSecretWall": false,
+  "coreColor": "#FEF3C7",
+  "outlineColor": "#FF3B30"
+}

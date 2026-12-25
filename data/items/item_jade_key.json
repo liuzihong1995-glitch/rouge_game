@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_jade_key",
+  "name": "秘境玉钥",
+  "description": "雕琢青玉云纹的秘境符钥，用于开启灵宝阁中封印的法器匣与法宝匣。",
+  "element": "wood",
+  "cultivationCategory": "pickup",
+  "itemType": "pickup",
+  "category": "consumable",
+  "rarity": "green",
+  "spriteId": "spr_item_jade_key",
+  "shopPriceCoins": 25,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "key",
+    "amount": 1
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

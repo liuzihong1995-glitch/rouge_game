@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_lihuo",
+  "faction": "player",
+  "element": "fire",
+  "applyElementStatus": {
+    "element": "fire",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_fire",
+  "speedPxPerSec": 330,
+  "radiusPx": 4.5,
+  "damage": 9,
+  "lifetimeMs": 850,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 90,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFF0E5",
+  "outlineColor": "#FB7128"
+}

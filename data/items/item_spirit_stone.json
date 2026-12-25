@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_spirit_stone",
+  "name": "下品灵石",
+  "description": "修仙界通行灵石，可在秘境坊市兑换灵丹、护体罡气、秘境玉钥与高阶法器法宝。",
+  "element": "none",
+  "cultivationCategory": "pickup",
+  "itemType": "pickup",
+  "category": "consumable",
+  "rarity": "white",
+  "spriteId": "spr_item_spirit_stone",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "coin",
+    "amount": 1
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

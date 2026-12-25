@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_qingfeng_sword",
+  "name": "青锋灵剑",
+  "description": "青锋剑宗入门本命飞剑，灵力生生不息，可高频连发锐利金系剑气，稳定克制木傀、探察灵脉裂墙并补挂金印记。",
+  "element": "metal",
+  "artifactForm": "flying_sword",
+  "spriteId": "spr_wpn_qingfeng_sword",
+  "rarity": "white",
+  "archetype": "rapid",
+  "fireMode": "auto",
+  "gripAnchor": {
+    "x": 5,
+    "y": 6
+  },
+  "muzzleOffset": {
+    "x": 18,
+    "y": 0
+  },
+  "projectileId": "proj_player_qingfeng",
+  "infiniteAmmo": true,
+  "magazineSize": 10,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 950,
+  "fireIntervalMs": 160,
+  "projectilesPerShot": 1,
+  "spreadDeg": 4,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 2.5,
+    "knockbackPxPerSec": 12,
+    "spreadIncreaseDeg": 0.6
+  },
+  "screenShake": {
+    "intensityPx": 0.8,
+    "durationMs": 40
+  },
+  "hitstopMs": 0,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#F5D042"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_metal",
+    "durationMs": 32,
+    "color": "#FFFDF0"
+  },
+  "reloadEffect": "none",
+  "synergyTags": ["flying_sword", "metal_arts", "starter_artifact"]
+}

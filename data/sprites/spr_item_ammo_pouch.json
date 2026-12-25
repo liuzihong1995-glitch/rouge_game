@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_ammo_pouch",
+  "imagePath": "sprites/items/item_ammo_pouch.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#A78BFA",
+    "outlineColor": "#F5D042",
+    "widthPx": 12,
+    "heightPx": 12
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

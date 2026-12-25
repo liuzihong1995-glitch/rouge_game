@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_sword_ward",
+  "name": "护身剑罡",
+  "description": "青锋剑宗绝学主动法宝：催动周身剑意展开护体剑阵，瞬间斩碎近身敌方妖弹并在短时间内强化金系剑气伤害。",
+  "element": "metal",
+  "cultivationCategory": "treasure",
+  "itemType": "active",
+  "category": "defense",
+  "rarity": "blue",
+  "spriteId": "spr_item_sword_ward",
+  "shopPriceCoins": 55,
+  "curseDelta": 0,
+  "activeConfig": {
+    "cooldownType": "damage",
+    "cooldownValue": 180,
+    "effectType": "sword_ward",
+    "params": {
+      "clearRadiusPx": 72,
+      "buffDurationMs": 4000,
+      "damageBonusRatio": 0.25
+    }
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": ["flying_sword", "metal_arts"]
+}

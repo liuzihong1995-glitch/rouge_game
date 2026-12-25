@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_prop_alchemy_furnace",
+  "imagePath": "sprites/props/prop_alchemy_furnace.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 24,
+  "anchor": { "x": 12, "y": 12 },
+  "element": "fire",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#B45309",
+    "outlineColor": "#FB7128",
+    "widthPx": 20,
+    "heightPx": 20
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "destroyed": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

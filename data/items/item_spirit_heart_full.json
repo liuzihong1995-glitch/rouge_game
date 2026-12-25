@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_spirit_heart_full",
+  "name": "凝血灵心（满）",
+  "description": "温润饱满的赤红灵心丹露，拾取后立即回复 1 颗完整气血（2 半格）。",
+  "element": "none",
+  "cultivationCategory": "pill",
+  "itemType": "pickup",
+  "category": "consumable",
+  "rarity": "white",
+  "spriteId": "spr_item_heart_full",
+  "shopPriceCoins": 20,
+  "curseDelta": 0,
+  "pickupConfig": {
+    "resource": "half_heart",
+    "amount": 2
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": []
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "char_metal_sword",
+  "name": "金灵根·剑修",
+  "sectTitle": "青锋剑宗传人",
+  "spiritRoot": "metal",
+  "secondarySpiritRoot": "none",
+  "elementalBonuses": {
+    "damageBonusByElement": {
+      "metal": 0.1,
+      "wood": 0,
+      "water": 0,
+      "fire": 0,
+      "earth": 0
+    },
+    "counterMultiplierBonus": 0.05,
+    "reactionDamageBonus": 0.05,
+    "shieldBreakBonus": 0.2
+  },
+  "description": "先天纯金灵根剑修，稳健精准、擅破木系与五行灵障。以本命青锋灵剑连发金系剑气，配以护身剑罡清近身妖弹，极易与癸水玄霜杖联动触发「寒锋」爆发。",
+  "spriteId": "spr_char_metal_sword",
+  "hitbox": {
+    "widthPx": 14,
+    "heightPx": 16,
+    "offsetX": 0,
+    "offsetY": 3
+  },
+  "weaponMountOffset": {
+    "x": 4,
+    "y": 2
+  },
+  "stats": {
+    "maxHalfHearts": 6,
+    "startingArmor": 1,
+    "armorOnly": false,
+    "moveSpeedPxPerSec": 132,
+    "startingBlanks": 2,
+    "minBlanksPerFloor": 2,
+    "startingKeys": 1,
+    "startingCoins": 10,
+    "activeItemSlots": 1
+  },
+  "dodgeRoll": {
+    "invulnerableMs": 320,
+    "recoveryMs": 180,
+    "cooldownMs": 120,
+    "speedMultiplier": 1.85,
+    "recoverySpeedMultiplier": 0.45
+  },
+  "loadout": {
+    "primaryWeaponId": "wpn_qingfeng_sword",
+    "secondaryWeaponId": null,
+    "activeItemIds": ["item_sword_ward"],
+    "passiveItemIds": ["item_metal_sword_heart"]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_blank_talisman",
+  "imagePath": "sprites/items/item_blank_talisman.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#FBBF24",
+    "outlineColor": "#DC2626",
+    "widthPx": 10,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

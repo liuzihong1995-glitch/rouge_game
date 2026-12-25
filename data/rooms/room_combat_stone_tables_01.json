@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_combat_stone_tables_01",
+  "name": "青石试炼密室",
+  "roomType": "combat",
+  "tileSizePx": 24,
+  "widthTiles": 17,
+  "heightTiles": 13,
+  "doors": [
+    { "direction": "north", "tileX": 7, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 7, "tileY": 12, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 16, "tileY": 5, "widthTiles": 2, "canBeSecret": true },
+    { "direction": "west", "tileX": 0, "tileY": 5, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "#######..########",
+    "#...............#",
+    "#.....WWWWW.....#",
+    "#...............#",
+    "#...............#",
+    ".................",
+    ".................",
+    "#...............#",
+    "#...............#",
+    "#...............#",
+    "#.....WWWWW.....#",
+    "#...............#",
+    "#######..########"
+  ],
+  "props": [
+    { "propType": "stone_table", "tileX": 4, "tileY": 4, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 12, "tileY": 4, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 4, "tileY": 8, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 12, "tileY": 8, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "alchemy_furnace", "tileX": 8, "tileY": 4, "widthTiles": 1, "heightTiles": 1, "durability": 4 },
+    { "propType": "alchemy_furnace", "tileX": 8, "tileY": 8, "widthTiles": 1, "heightTiles": 1, "durability": 4 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "enemy_wood_puppet", "tileX": 5, "tileY": 6, "delayMs": 0 },
+        { "enemyId": "enemy_wood_puppet", "tileX": 11, "tileY": 6, "delayMs": 150 },
+        { "enemyId": "enemy_flame_cultivator", "tileX": 8, "tileY": 6, "delayMs": 300 }
+      ]
+    },
+    {
+      "waveIndex": 1,
+      "trigger": "on_previous_clear",
+      "spawns": [
+        { "enemyId": "enemy_wood_puppet", "tileX": 3, "tileY": 3, "delayMs": 0 },
+        { "enemyId": "enemy_flame_cultivator", "tileX": 13, "tileY": 3, "delayMs": 200 },
+        { "enemyId": "enemy_earth_sniper_golem", "tileX": 13, "tileY": 9, "delayMs": 350 }
+      ]
+    }
+  ],
+  "difficultyTier": 1,
+  "tags": ["floor1", "stone_tables", "spirit_pool", "wuxing_tutorial"]
+}

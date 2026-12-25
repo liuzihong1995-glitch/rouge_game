@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_ui_wuxing_emblems",
+  "imagePath": "sprites/ui/ui_wuxing_emblems.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "ui",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#F5D042",
+    "outlineColor": "#F8FAFC",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "metal": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "wood": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "water": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
+    "fire": { "row": 0, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false },
+    "earth": { "row": 0, "startCol": 4, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}
