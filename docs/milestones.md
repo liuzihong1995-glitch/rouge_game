@@ -10,42 +10,40 @@
 
 ## 一、四阶段总览（P0 → P3）
 
-### P0：架构、工程骨架与 v1.1 五行数据契约冻结
+### P0：架构、工程骨架与 v1.1 五行数据契约冻结 — ✅ 已完成（联合集成 `a4a2baf` / 标签 `milestone/p0-v1.1-baseline`）
 
+- **阶段状态**：**已完成并合入集成基线**（ENG-01/02 `390e302` + ART-01/02/03 `13142e5` → 联合集成 `a4a2baf`，里程碑标签 `milestone/p0-v1.1-baseline`）。
 - **阶段目标**：消除团队并行开发的接口不确定性，完成仓库工程骨架、v1.1 全部 8 份 Schema 冻结、纯古风五行美术规范定稿与数据校验流水线，使引擎开发（小陈）与美术内容开发（小刘）彻底解耦并行推进。
 - **核心交付物**：
-  1. 已升级的 `README.md`、本里程碑文档 `docs/milestones.md`、`docs/architecture.md`（含五行相克与双元素反应架构契约）。
+  1. 已升级的 `README.md`、本里程碑文档 `docs/milestones.md`、`docs/architecture.md`（含五行相克与双元素反应架构契约）及冻结的 UI/引擎接口契约 `docs/ui-contract.md`、`src/ui/contract.ts`、`src/ui/index.ts`。
   2. `docs/schemas/` 下 **8 份冻结版 JSON Schema（Draft 2020-12，版本 `1.1.0`）**（含新增 `element-reaction.schema.json`）及 `docs/schemas/README.md`。
-  3. TypeScript + Vite + Vitest 工程骨架、`.gitignore`、构建/类型检查/测试/8 份 Schema 校验脚本。
-  4. `docs/art-spec.md`（`24×24` 纯古风五行修仙美术与色板规范定稿）及 MVP 初始 `data/` 样例数据（含 `data/element-reactions.json`）。
-- **验收标准**：
-  - `npm run typecheck`、`npm run test`、`npm run build` 及 `data/` 全量 8 份 Schema 校验全部通过（Exit Code 0）。
-  - 所有人确认并遵守 `docs/architecture.md` 中的目录所有权边界。
-  - 在无任何 PNG 资产的情况下，项目可通过五行配色占位回退（Fallback）正常启动并渲染 `24×24` 秘境网格测试场景。
+  3. TypeScript + Vite + Vitest 工程骨架、`.gitignore`、构建/类型检查/测试/8 份 Schema 校验脚本与单房五行战斗沙盒原型（`390e302`）。
+  4. `docs/art-spec.md`（`24×24` 纯古风五行修仙美术与色板规范定稿）、全量 MVP `data/` 配置表（含 `data/element-reactions.json`）与 45 份 RGBA PNG 像素资产包（`13142e5`）。
+- **验收结果**：
+  - `npm run typecheck`、`npm run test`、`npm run build` 及 `npm run validate:data`（全量 8 份 Schema 与跨表引用校验）全部通过（Exit Code 0）。
+  - 联合集成提交 `a4a2baf` 已打里程碑标签 `milestone/p0-v1.1-baseline`，作为下一阶段统一起跑基线。
 
-### P1：单房修仙战斗手感与五行反应沙盒（Combat Feel Sandbox）
+### P1：真实像素渲染、数据驱动与古风核心 HUD — 🚧 进行中（衔接 P0 沙盒底座）
 
-- **阶段目标**：在单个封闭秘境试炼房内完整跑通“硬核弹幕走位 + 分离式古风法器 360° 施放 + 身法翻滚 + 破阵符清弹 + 掀翻石案 + 五行相克破盾 + 双元素印记反应 + 打击感”的核心体验。
+- **阶段目标**：在已完成 P0 战斗沙盒（`390e302`）与全套 MVP 像素资产/配置表（`13142e5`）的基础上，完成运行时真实 `data/` 配置加载、真实 RGBA PNG 精灵图集与动画渲染切换，并基于冻结契约 `src/ui/contract.ts` 并行落地古风像素战斗 HUD。
 - **核心交付物**：
-  1. 60Hz 固定步长确定性主循环 + Canvas 2D 像素渲染管线（`imageSmoothingEnabled = false` + 五行弹幕占位配色与敌弹暖色危险外框回退）。
-  2. 完整玩家战斗状态机：WASD 移动、360° 独立法器瞄准发射、切宝、有限灵力弹匣与 `R` 调息换弹、身法翻滚（前半段无敌帧穿弹/跨深渊、后半段落地硬直）、破阵符清弹技（全屏清弹 + 轻微击退/打断）、护身剑罡主动技。
-  3. **五行相克与双元素反应管线**：读取 `data/element-reactions.json`，实现金木水火土相克增伤/被克衰减、五行护盾克制破盾、弹幕元素印记附着与核心双元素反应（焚林/寒锋/熔岩/灵泽/镇岳）结算。
-  4. 可掀翻石案掩体（按玩家相对方向掀翻、瞬间小范围清弹、挡普通妖弹至耐久归零）及 3 件 MVP 纯古风法器 + 3 种 MVP 常规妖傀接入数据驱动加载；基础打击感与五行反应 VFX 钩子落地。
-  5. 修仙战斗 HUD（气血/护体罡气、破阵符数、当前法器与灵力弹匣/备弹、调息进度、五行徽记与目标印记指示）及首批 MVP 像素资产替换验证。
+  1. 60Hz 固定步长确定性主循环 + Canvas 2D 像素渲染管线（`imageSmoothingEnabled = false`），**已落地占位回退（`390e302`）**，本阶段接入真实 `data/**/*.json` 与 `assets/sprites/**/*.png` 精灵帧播放（缺失时保留五行色板回退）。
+  2. 完整玩家战斗状态机、五行相克破盾与双元素反应管线、可掀翻石案掩体与 3 种 MVP 常规妖傀（沙盒逻辑已完成于 `390e302`），本阶段补齐护身剑罡主动技（`item_sword_ward`）、爆裂丹炉基础交互与真实数据驱动加载。
+  3. 严格遵循冻结契约 `docs/ui-contract.md` / `src/ui/contract.ts` 的古风修仙核心 HUD（气血/护体罡气、破阵符/符钥/灵石、先天灵根徽记、法器槽与调息进度、主动技冷却、双元素反应徽标与横幅、Boss 血条与五行护盾条）。
 - **验收标准**：
-  - 可在浏览器稳定 60fps 运行单房战斗沙盒，操作无吞键、无穿透 Bug。
-  - Vitest 覆盖：身法翻滚无敌帧/硬直窗口、破阵符清弹与保底补给、石案掀翻方向与耐久扣减、调息与有限灵力消耗、**五行相克倍率/破盾倍率与双元素反应触发（含内部冷却）**等确定性单元测试。
-  - 缺失 PNG 时自动按五行色板 + 敌弹暖色外框绘制占位图；放入正式 PNG 与 `sprite-manifest` 后无需修改业务代码即可切换渲染。
+  - 浏览器稳定 60fps 运行，真实像素精灵（剑修、3 件分离式法器、五行弹幕、妖傀、石案、青石瓦片、反应特效）正确渲染且 `imageSmoothingEnabled = false` 无糊边。
+  - `src/main.ts` 与 `src/ui/` 严格按 `src/ui/contract.ts` 对接，零修改契约文件，HUD 实时响应状态快照且不拦截战斗鼠标输入。
+  - 全部单元测试与 8 份 Schema 数据校验通过（Exit Code 0）。
 
-### P2：单层完整秘境闭环 + 镇殿 Boss（Vertical Slice MVP）
+### P2：单层完整秘境闭环 + 镇殿 Boss（Vertical Slice MVP） — 🚧 下一阶段联动推进
 
 - **阶段目标**：打通从“踏入第一重秘境引灵台 → 探索试炼/开法器法宝匣/逛坊市/探灵脉隐藏房 → 击败镇殿 Boss（含零伤奖励本命道果）→ 结算/重开”的完整单局可玩闭环。
 - **核心交付物**：
-  1. 单层秘境程序化生成器（基于 `room-template.schema.json` 拼接，支持确定性 Seed 复现）。
-  2. 房间锁门/多波妖傀刷新/清房解封流程、秘境小地图与探索状态。
+  1. 单层秘境程序化生成器（基于 `data/rooms/*.json` 拼接，支持确定性 Seed 复现）。
+  2. 房间锁门/多波妖傀刷新/清房解封流程、秘境小地图与探索状态同步。
   3. 藏宝阁（保底 1 法器匣 + 1 法宝匣，消耗秘境符钥开启）、坊市（灵石购买气血丹/护体罡气/符钥/破阵符/法器法宝）、悟道特殊房、灵脉隐藏房（法器击墙显裂纹 + 破阵符震开暗门）。
   4. 镇殿 Boss「赤煞妖尊」完整战斗（3~4 招式轮换 + 0.8~1.5s 输出窗口 + 炎木双相/护盾破防 + 零受伤必掉 `item_dao_fruit_floor1` 本命道果）。
-  5. 完整单局古风 UI 闭环（标题页、战斗 HUD、小地图、暂停菜单、通关/陨落结算与一键重开）。
+  5. 完整单局古风 UI 闭环（战斗 HUD、秘境小地图、暂停菜单、通关/陨落结算与一键重开）及扩充后的 12~16 套秘境房间模板。
 - **验收标准**：
   - 任意合法 Seed 均可 100% 生成连通且无重叠的单层秘境（包含全部 7 类必选节点，自动化测试校验 ≥ 100 组 Seed）。
   - 完整试玩一局从引灵台打通镇殿 Boss 无阻塞性缺陷；零受伤击败 Boss 正确掉落并生效 `+1 最大气血` 本命道果。
@@ -110,27 +108,36 @@
 
 ---
 
-## 三、P0 → P2 原子化任务表（面向小陈与小刘）
+## 三、P0 已完成记录与下一阶段（P1/P2）并行任务表
 
-> **并行原则**：小陈与小刘严格遵守 `docs/architecture.md` 的目录所有权边界；小陈以五行配色占位回退协议先跑通全部逻辑与单测，小刘同步交付纯古风美术规范、像素资产与 `data/` 配置表，在 P1 末期无缝合流。
+> **并行原则**：小陈与小刘严格遵守 `docs/architecture.md` 与 `docs/ui-contract.md` 的目录所有权边界；**双方均不可擅自改动已冻结的 `src/ui/contract.ts`**。小陈在 `src/main.ts` 接入 `src/ui/index.ts` 的 `mountGameUi` 占位入口并推送只读快照，小刘在 `src/ui/` 下全权实现真实像素 HUD 与结算菜单，合流零冲突。
 
-### 3.1 引擎与核心系统开发（小陈 / Engine-Dev）
+### 3.1 已完成基线清单（P0 + v1.1 联合集成）
+
+| 任务 ID | 负责人 | 阶段 | 状态 | 交付提交 / 标签 | 核心交付摘要 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `P0-DOCS` | 小猪（Lead） | P0 | ✅ 已完成 | `4493564` / `39fedd5` | 冻结 v1.1 五行修仙架构、里程碑与 8 份 Draft 2020-12 JSON Schema（`1.1.0`） |
+| `ENG-01` | 小陈（Engine-Dev） | P0 | ✅ 已完成 | `97c0a0f` / `390e302` | TS strict + Vite + Vitest 工程骨架、8 份 Schema + 跨表引用校验脚本（`validate:data`）与全套单测 |
+| `ENG-02` | 小陈（Engine-Dev） | P0→P1 | ✅ 已完成 | `97c0a0f` / `390e302` | 60Hz 确定性主循环、Canvas 2D 像素渲染器（含五行占位回退）、战斗状态机、弹幕对象池、石案掩体与五行相克/5 大双元素反应引擎 |
+| `ART-01` | 小刘（Content-Art-Dev） | P0 | ✅ 已完成 | `13142e5` | 定稿 `docs/art-spec.md`（`24×24` 网格、三层高可读色板、分离法器锚点与 RGBA PNG 规范） |
+| `ART-02` | 小刘（Content-Art-Dev） | P0→P1 | ✅ 已完成 | `13142e5` | 完成全部 8 份 Schema 对应 MVP `data/` 配置表（`element-reactions.json`、剑修、3 法器、7 弹幕、3 常规妖傀 + 赤煞妖尊、11 道具、8 房间模板、45 精灵清单） |
+| `ART-03` | 小刘（Content-Art-Dev） | P1 | ✅ 已完成 | `13142e5` | 产出全部 45 份 MVP 透明背景 RGBA PNG 精灵图集（`assets/sprites/**`），与精灵清单 100% 对齐 |
+| `INT-P0` | 小猪（Lead） | P0 收口 | ✅ 已完成 | `a4a2baf` / tag `milestone/p0-v1.1-baseline` | 联合集成 ENG-01/02 与 ART-01/02/03，四项校验全绿，并冻结 P1/P2 UI 契约（`docs/ui-contract.md`、`src/ui/contract.ts`、`src/ui/index.ts`） |
+
+### 3.2 下一阶段任务表 — 引擎与核心系统（小陈 / Engine-Dev）
+
+> **目录边界（仅可修改）**：根目录工程配置（`package.json`、`tsconfig.json`、`vite.config.ts`、`index.html`）、`src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/`。**严禁修改 `src/ui/`（含 `src/ui/contract.ts`）、`assets/`、`data/`。**
 
 | 任务 ID | 阶段 | 任务目标 | 目录边界（仅可修改） | 遵循契约 | 验收标准 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `ENG-01` | P0 | 初始化 TypeScript (strict) + Vite + Vitest 工程骨架、`.gitignore` 与 npm 脚本（`dev`/`build`/`typecheck`/`test`/`validate:data`），支持 8 份 v1.1.0 Schema 与跨表引用校验 | 根目录工程配置、`src/main.ts`、`tests/` | `docs/architecture.md`、`docs/schemas/README.md` | `build`/`typecheck`/`test` 全绿；`validate:data` 可校验全部 8 份 `.schema.json` 及 `data/element-reactions.json` |
-| `ENG-02` | P0→P1 | 搭建 60Hz 固定步长确定性主循环、输入管理器、`IRenderer` 抽象与 Canvas 2D 像素实现（含 `24×24` 几何占位、五行弹幕配色与敌弹暖色危险外框回退） | `src/engine/` | `docs/architecture.md`、`sprite-manifest.schema.json` | 无 PNG 时正确按五行配色与敌弹暖色外框渲染；物理步长恒定 `1/60s`；确定性步进单测通过 |
-| `ENG-03` | P1 | 实现数据驱动加载与运行时校验层（加载 `data/element-reactions.json` 及角色、法器、弹幕、妖傀、法宝道具、秘境房间与精灵清单） | `src/engine/`、`src/systems/`、`tests/` | `docs/schemas/*.schema.json`（全部 8 份） | 合法 v1.1.0 配置加载为强类型对象；字段错误或断链 ID 在开发期明确报错 |
-| `ENG-04` | P1 | 实现核心玩家战斗状态机、弹幕对象池与 **五行相克/双元素反应结算模块**（WASD、360° 分离法器、调息换弹、身法翻滚无敌/硬直、破阵符清弹、护身剑罡、五行相克增伤与破盾、元素印记附着与 `dot_burn`/`slow_pierce`/`lava_zone`/`root_regen`/`knockback_armor` 反应触发） | `src/systems/`、`tests/` | `docs/architecture.md`、`element-reaction`/`character`/`weapon`/`projectile` Schema | 单房沙盒完整可玩；单测覆盖翻滚窗口、破阵符、调息弹药、五行相克矩阵、五行破盾及双元素反应触发与内部冷却 |
-| `ENG-05` | P1 | 实现可掀翻石案/符屏掩体、爆裂丹炉基础交互、3 种 MVP 妖傀 AI（木傀/赤炎妖修/玄土灵狙红线预警）、打击感与五行反应 VFX 钩子 | `src/systems/`、`src/world/`、`tests/` | `docs/architecture.md`、`enemy`/`room-template` Schema | 石案按方向掀翻且瞬间小范围清弹、挡弹至碎裂；3 种妖傀行为与预警清晰；打击感与反应特效钩子齐全 |
-| `ENG-06` | P2 | 实现单层秘境程序化生成（Seed 复现）、房间锁门/多波刷怪、法器法宝匣/坊市/灵脉隐藏房裂纹炸开与镇殿 Boss「赤煞妖尊」战（含零伤本命道果判定） | `src/world/`、`src/systems/`、`tests/` | `docs/milestones.md`、`room-template`/`enemy`/`item` Schema | ≥ 100 组随机 Seed 拓扑连通测试 100% 通过；完整通关至赤煞妖尊击败并正确发放零伤本命道果 |
+| :--- | :---: | :--- | :--- | :--- | :--- |
+| `ENG-03` | P1 | **真实数据驱动加载、真实像素精灵渲染与 HUD 契约接入**：<br>1. 实现运行时数据加载与校验层，从 `data/**/*.json` 真实加载角色、法器、弹幕、妖傀、道具、房间、精灵清单与 `element-reactions.json`（替代硬编码 `sandboxData.ts` 常量，确保 Vite 开发与构建均可加载）。<br>2. 完善 `Canvas2DRenderer` 与 `SpriteRegistry` 真实 RGBA PNG 精灵图集与帧动画播放（剑修朝向/奔跑/翻滚、分离式法器 360° 旋转+左半平面翻转、五行弹幕、妖傀预警/受击/死亡、石案各状态、青石瓦片、施法灵芒与 5 大反应特效；图片缺失仍无缝回退五行占位）。<br>3. 补齐主动技「护身剑罡」（`item_sword_ward`）与爆裂丹炉基础交互；在 `index.html` 预留 `#ui-root` 并在 `src/main.ts` 调用 `mountGameUi(rootEl, callbacks)`，每帧构建并推送只读 `HudStateSnapshot`，正确响应 `onResume` / `onRestart` / `onSelectWeapon` / `onTogglePause`。 | `index.html`、`vite.config.ts`、`src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/` | `docs/architecture.md`、`docs/ui-contract.md`、`src/ui/contract.ts`、`docs/schemas/*.schema.json` | 1. 浏览器启动后以真实 `assets/sprites/**/*.png` 像素精灵运行（`imageSmoothingEnabled = false`），无硬编码回退残留、控制台无 404/刷屏告警。<br>2. `HudStateSnapshot` 完整覆盖全部契约字段，`UiCallbacks` 闭环可用且单测覆盖数据加载、快照映射与护身剑罡。<br>3. `typecheck` / `test` / `build` / `validate:data` 全绿。 |
+| `ENG-04` | P2 | **单层秘境程序化循环、探索交互与镇殿 Boss「赤煞妖尊」战**：<br>1. 实现确定性 Seed 单层秘境生成器，基于 `data/rooms/*.json` 拼接全部 7 类必选节点（`start`、`combat`×6~8、`treasure`×2、`shop`、`special`、`secret`、`boss`），支持过门切房与 `minimap` 状态实时同步。<br>2. 实现进房锁门、多波妖傀刷新与清房解封；实现藏宝阁耗符钥开匣（保底 1 法器匣 + 1 法宝匣）、坊市灵石购宝、悟道特殊房交互、灵脉暗墙受法器击中显裂纹 + 破阵符震开暗门。<br>3. 实现镇殿 Boss「赤煞妖尊」（`boss_chisha_demon`）完整战斗状态机（4 招式轮换 + 招式间 0.9~1.4s 输出窗口 + 火系护盾克制破盾硬直 + 半血二阶段召唤木傀 + 零受伤必掉 `item_dao_fruit_floor1` 生效 `+1 最大气血`）、通关传送阵 `exit_formation` 及 `playing`/`paused`/`victory`/`gameover` 全状态流转与一键重开。 | `src/world/`、`src/systems/`、`src/engine/`、`src/main.ts`、`tests/` | `docs/milestones.md`、`docs/ui-contract.md`、`src/ui/contract.ts`、`room-template`/`enemy`/`item` Schema | 1. 自动化测试验证 ≥ 100 组随机 Seed 100% 连通、无空间重叠且包含全部 7 类必选节点。<br>2. 单元测试覆盖：进房锁门/清房解封、秘境藏宝/坊市/暗门炸开、赤煞妖尊招式轮换与零伤道果判定、单局胜负与重开。<br>3. 同屏 ≥ 200 弹幕 60fps 稳定无内存泄漏，`typecheck` / `test` / `build` / `validate:data` 全绿。 |
 
-### 3.2 美术、数据与 UI 开发（小刘 / Content-Art-Dev）
+### 3.3 下一阶段任务表 — 古风 HUD、秘境房间与美术打磨（小刘 / Content-Art-Dev）
+
+> **目录边界（仅可修改）**：`src/ui/`（**严禁修改已冻结的 `src/ui/contract.ts`**）、`data/`、`assets/`、`docs/art-spec.md`。**严禁修改 `src/engine/`、`src/systems/`、`src/world/`、`src/main.ts`、`tests/`。**
 
 | 任务 ID | 阶段 | 任务目标 | 目录边界（仅可修改） | 遵循契约 | 验收标准 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `ART-01` | P0 | 定稿《纯古风五行修仙像素美术与色板规范》（锁定 `24×24` 网格、秘境暗色地板、五行弹幕色值、敌弹暖色危险外框、古风法器握持/发射锚点与反应特效导出规范） | `docs/art-spec.md` | `README.md` 第八节、`docs/architecture.md`、`sprite-manifest.schema.json` | 规范明确无歧义，与 `sprite-manifest.schema.json` v1.1.0 字段 100% 对齐 |
-| `ART-02` | P0→P1 | 编写 MVP 首期 v1.1.0 `data/` 配置表：`data/element-reactions.json`（相克矩阵 + 5 大核心反应）、`char_metal_sword`、3 件古风法器（青锋灵剑/离火扇/癸水玄霜杖）、对应弹幕、3 常规妖傀 + `boss_chisha_demon`、护身剑罡/本命道果等道具与单房/秘境房间模板 | `data/` | `docs/schemas/*.schema.json`（全部 8 份）、`docs/schemas/README.md` | 全量 `data/**/*.json` 100% 通过 `validate:data` 校验且无悬空引用 ID |
-| `ART-03` | P1 | 产出 MVP 修仙战斗沙盒像素资产包与 `sprite-manifest`（金灵根剑修 `24×24` 待机/奔行/身法翻滚、3 件分离式古风法器、五行剑气/火扇/玄霜弹幕与 5 大反应特效、3 种常规妖傀、秘境青石地板/石墙/石案正常+掀翻+碎裂态/丹炉） | `assets/`、`data/sprites/` | `docs/art-spec.md`、`sprite-manifest.schema.json` | 所有资产尺寸与锚点对齐 `24×24` 网格，敌弹暖色外框与五行我弹可读性强，放入引擎可直接替换占位图 |
-| `ART-04` | P1 | 实现古风修仙战斗 HUD 视图（气血/护体罡气、破阵符图标、当前法器与灵力弹匣/备弹、调息进度条、五行灵根徽记、目标元素印记/护盾提示与 Boss 血条） | `src/ui/` | `docs/architecture.md`（仅订阅只读状态快照，禁止直接改写模拟状态） | 古风 HUD 清晰不遮挡主战场视野，数据随引擎只读快照实时更新 |
-| `ART-05` | P2 | 补齐单层秘境探索资产与 UI（赤煞妖尊 Boss 精灵帧、法器匣/法宝匣/坊市/裂纹暗墙/传送阵资产、秘境小地图、标题/暂停/结算界面及 12~16 套秘境房间模板） | `assets/`、`data/rooms/`、`src/ui/` | `docs/art-spec.md`、`room-template`/`sprite-manifest` Schema | 房间模板覆盖全部 7 类秘境房间并全部通过 Schema 校验；单局完整 UI 流程无断层 |
+| :--- | :---: | :--- | :--- | :--- | :--- |
+| `UI-01` | P1→P2 | **古风修仙像素 HUD 与完整单局界面实现**：<br>1. 替换 `src/ui/index.ts` 占位实现并在 `src/ui/*` 构建完整 UI 模块（保持导出 `mountGameUi` 并复导 `contract.ts` 类型），严格消费 `HudStateSnapshot` 并绑定 `UiCallbacks`。<br>2. 实现战斗常驻 HUD：左上角气血心/护体罡气/先天灵根徽记与破阵符/符钥/灵石计数；左下角法器槽位（五行标识、弹匣/备弹/`∞`、调息进度条、点击切宝）与主动技冷却槽；中上方短时古风横幅与双元素反应徽标倒计时；底部/顶部镇殿 Boss 血条 + 五行护盾条 + 阶段指示；右上角秘境小地图（区分 7 类房间状态、走廊门连线与隐藏未发现 `secret` 房）及暂停按钮。<br>3. 实现模态界面：暂停菜单（继续/重开）、通关胜利结算页（展示 `runStats` 与「零伤本命道果」勋章/一键重开）、陨落结算页（展示本局战绩/一键重开）。 | `src/ui/index.ts`、`src/ui/*`（**不含 `src/ui/contract.ts`**） | `docs/ui-contract.md`、`src/ui/contract.ts`、`docs/art-spec.md` | 1. 零改动 `src/ui/contract.ts`，严格通过 `npm run typecheck` 与 `npm run build`。<br>2. 遵循 `docs/art-spec.md` 像素风古风宣纸/五行配色，复用 `assets/sprites/ui/` 图标且 `image-rendering: pixelated`。<br>3. `update()` 实现字段级 Diff 避免每帧整树重建；`playing` 态叠层 `pointer-events: none` 不阻挡瞄准/射击，`unmount()` 彻底清理 DOM 与监听器。 |
+| `ART-04` | P2 | **单层秘境房间模板库扩充与 P2 探索视觉打磨**：<br>1. 在 `data/rooms/` 将单层秘境房间模板从 8 套扩充至 **12~16 套**（重点丰富 `combat` 试炼房地形组合：石案阵列、爆裂丹炉、灵油/灵潭/毒瘴、深渊与阵刺，并补充 `treasure`/`special` 变体），确保所有门位坐标、瓦片字符与刷怪波次无卡死。<br>2. 视 P2 秘境实装需求微调/补齐秘境探索物件、Boss 招式视觉与 UI 像素资产（`assets/sprites/**` 与 `data/sprites/*.json`），保证所有精灵图尺寸与 `sprite-manifest` 精确对齐。 | `data/rooms/`、`data/sprites/`、`assets/sprites/`、`docs/art-spec.md` | `docs/art-spec.md`、`room-template.schema.json`、`sprite-manifest.schema.json` | 1. `data/rooms/` 总量达到 12~16 套且完整覆盖全部 7 类房间类型。<br>2. 100% 通过 `npm run validate:data`（全部 8 份 Schema 与跨表引用校验、无悬空 `enemyId`/`spriteId`）。<br>3. 新增或调整的 PNG 全部为 RGBA 32-bit 透明像素图，严格对齐 `24×24`（Boss `48×48` / UI `16×16`）网格。 |
