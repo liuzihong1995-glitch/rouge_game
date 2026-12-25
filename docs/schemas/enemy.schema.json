@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rouge-game.local/schemas/v1/enemy.schema.json",
+  "$id": "https://rouge-game.local/schemas/v1.1/enemy.schema.json",
   "title": "EnemyConfig",
-  "description": "常规怪物与 Boss 数据契约（1.0.0 冻结版），涵盖生态位、预警时长、招式序列与掉落表。",
+  "description": "常规妖傀与镇殿 Boss 数据契约（v1.1.0 冻结版），涵盖生态位、五行属性、可选五行护盾、预警时长、招式序列与掉落表。",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schemaVersion",
     "id",
     "name",
+    "element",
     "role",
     "isBoss",
     "spriteId",
@@ -21,12 +22,12 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "id": {
       "type": "string",
       "pattern": "^(enemy|boss)_[a-z][a-z0-9_]*$",
-      "description": "全局唯一敌人 ID（常规怪以 enemy_ 开头，Boss 以 boss_ 开头）。"
+      "description": "全局唯一敌人 ID（常规妖傀以 enemy_ 开头，镇殿 Boss 以 boss_ 开头）。"
     },
     "name": {
       "type": "string",
@@ -34,6 +35,47 @@
     },
     "description": {
       "type": "string"
+    },
+    "element": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"],
+      "description": "妖傀/Boss 本体五行属性（参与相克增伤与被克衰减计算）。"
+    },
+    "elementalShield": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["element", "maxShieldHp", "counterBreakMultiplier"],
+      "description": "可选五行护盾配置；使用克制属性攻击时按 counterBreakMultiplier 加速破盾。",
+      "properties": {
+        "element": {
+          "type": "string",
+          "enum": ["metal", "wood", "water", "fire", "earth"],
+          "description": "护盾所属五行属性。"
+        },
+        "maxShieldHp": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "护盾最大耐久值。"
+        },
+        "counterBreakMultiplier": {
+          "type": "number",
+          "minimum": 1,
+          "default": 2,
+          "description": "克制属性命中护盾时的破盾倍率。"
+        },
+        "regenDelayMs": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "破盾后护盾重聚间隔（毫秒，0 表示不再生）。"
+        },
+        "staggerOnBreakMs": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 800,
+          "description": "破盾瞬间造成的破防硬直时长（毫秒）。"
+        }
+      }
     },
     "role": {
       "type": "string",
@@ -47,11 +89,11 @@
         "mimic",
         "boss"
       ],
-      "description": "怪物生态位分类。"
+      "description": "妖傀生态位分类。"
     },
     "isBoss": {
       "type": "boolean",
-      "description": "是否为 Boss 实体（启用顶部 Boss 血条、霸体规则与无伤胜者弹判定）。"
+      "description": "是否为镇殿 Boss 实体（启用顶部 Boss 血条、霸体规则与零伤本命道果判定）。"
     },
     "spriteId": {
       "type": "string",
@@ -76,7 +118,7 @@
         "contactDamage": {
           "type": "integer",
           "minimum": 0,
-          "description": "接触伤害（单位：半颗红心）。"
+          "description": "接触伤害（单位：半格气血）。"
         },
         "knockbackResistance": {
           "type": "number",
@@ -99,12 +141,12 @@
     "telegraphMs": {
       "type": "integer",
       "minimum": 0,
-      "description": "默认攻击前摇预警时长（毫秒，如狙击怪 1000ms）；可被单个招式覆盖。"
+      "description": "默认攻击前摇预警时长（毫秒，如玄土灵狙傀儡 1000ms）；可被单个招式覆盖。"
     },
     "attackPatterns": {
       "type": "array",
       "minItems": 1,
-      "description": "怪物/Boss 的招式序列定义。",
+      "description": "妖傀/镇殿 Boss 的招式序列定义。",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -133,7 +175,7 @@
           "telegraphMs": {
             "type": "integer",
             "minimum": 0,
-            "description": "覆盖敌人默认 telegraphMs 的单招式预警时长（毫秒）。"
+            "description": "覆盖默认 telegraphMs 的单招式预警时长（毫秒）。"
           },
           "telegraphStyle": {
             "type": "string",
@@ -150,7 +192,7 @@
           "recoveryWindowMs": {
             "type": "integer",
             "minimum": 0,
-            "description": "招式结束后的可输出硬直窗口（毫秒；Boss 建议 800~1500ms）。"
+            "description": "招式结束后的可输出硬直窗口（毫秒；镇殿 Boss 建议 800~1500ms）。"
           },
           "weight": {
             "type": "number",
@@ -184,7 +226,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["projectileId", "bulletCount"],
-      "description": "可选亡语环弹（如自爆/冲锋怪死亡后爆出环形弹幕）。",
+      "description": "可选亡语环弹（如爆傀/冲锋傀陨落后爆出环形妖弹）。",
       "properties": {
         "projectileId": { "type": "string", "pattern": "^proj_[a-z][a-z0-9_]*$" },
         "bulletCount": { "type": "integer", "minimum": 1 }
@@ -195,8 +237,8 @@
       "additionalProperties": false,
       "required": ["coinMin", "coinMax", "drops"],
       "properties": {
-        "coinMin": { "type": "integer", "minimum": 0 },
-        "coinMax": { "type": "integer", "minimum": 0 },
+        "coinMin": { "type": "integer", "minimum": 0, "description": "最少掉落灵石数。" },
+        "coinMax": { "type": "integer", "minimum": 0, "description": "最多掉落灵石数。" },
         "drops": {
           "type": "array",
           "items": {
@@ -214,7 +256,7 @@
         "flawlessBossDropItemId": {
           "type": ["string", "null"],
           "pattern": "^item_[a-z][a-z0-9_]*$",
-          "description": "仅 Boss 有效：本场 Boss 战零受伤通关时额外掉落的胜者弹遗物 ID。"
+          "description": "仅镇殿 Boss 有效：本场 Boss 战零受伤通关时必掉的本命道果 ID（如 item_dao_fruit_floor1）。"
         }
       }
     }

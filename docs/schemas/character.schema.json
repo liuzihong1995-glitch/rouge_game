@@ -1,14 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rouge-game.local/schemas/v1/character.schema.json",
+  "$id": "https://rouge-game.local/schemas/v1.1/character.schema.json",
   "title": "CharacterConfig",
-  "description": "可玩角色原型数据契约（1.0.0 冻结版），适配 24x24 像素网格与分离式武器系统。",
+  "description": "可玩修仙角色原型数据契约（v1.1.0 冻结版），适配 24x24 像素网格、五行灵根与分离式古风法器系统。",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schemaVersion",
     "id",
     "name",
+    "sectTitle",
+    "spiritRoot",
+    "elementalBonuses",
     "spriteId",
     "hitbox",
     "weaponMountOffset",
@@ -16,25 +19,82 @@
     "dodgeRoll",
     "loadout"
   ],
+  "$defs": {
+    "elementType": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"]
+    }
+  },
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0",
+      "const": "1.1.0",
       "description": "契约版本号。"
     },
     "id": {
       "type": "string",
       "pattern": "^char_[a-z][a-z0-9_]*$",
-      "description": "全局唯一角色 ID，以 char_ 为前缀。"
+      "description": "全局唯一修士角色 ID，以 char_ 为前缀（如 char_metal_sword）。"
     },
     "name": {
       "type": "string",
       "minLength": 1,
-      "description": "角色展示名称（如：老兵 / 陆战队）。"
+      "description": "修士展示名称（如：金灵根·剑修）。"
+    },
+    "sectTitle": {
+      "type": "string",
+      "minLength": 1,
+      "description": "宗门与修仙流派称号（如：青锋剑宗传人）。"
+    },
+    "spiritRoot": {
+      "$ref": "#/$defs/elementType",
+      "description": "角色先天主五行灵根枚举（金/木/水/火/土/无）。"
+    },
+    "secondarySpiritRoot": {
+      "$ref": "#/$defs/elementType",
+      "default": "none",
+      "description": "可选副灵根（适用于双灵根修士，如木水灵根御灵散修）。"
+    },
+    "elementalBonuses": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "先天灵根带来的五行增伤、相克破盾与双元素反应加成。",
+      "properties": {
+        "damageBonusByElement": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "按五行元素划分的额外伤害加成比例（如 0.1 表示 +10%）。",
+          "properties": {
+            "metal": { "type": "number", "default": 0 },
+            "wood": { "type": "number", "default": 0 },
+            "water": { "type": "number", "default": 0 },
+            "fire": { "type": "number", "default": 0 },
+            "earth": { "type": "number", "default": 0 }
+          }
+        },
+        "counterMultiplierBonus": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "触发五行相克时的额外增伤倍率加成。"
+        },
+        "reactionDamageBonus": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "触发双元素反应时的额外伤害加成比例。"
+        },
+        "shieldBreakBonus": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "克制击破五行护盾时的额外破盾倍率加成。"
+        }
+      }
     },
     "description": {
       "type": "string",
-      "description": "角色定位与特色简述。"
+      "description": "修士定位与修仙流派特色简述。"
     },
     "spriteId": {
       "type": "string",
@@ -57,7 +117,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y"],
-      "description": "分离式武器挂点相对角色中心点的像素偏移。",
+      "description": "分离式法器挂点相对角色中心点的像素偏移。",
       "properties": {
         "x": { "type": "number" },
         "y": { "type": "number" }
@@ -80,50 +140,52 @@
         "maxHalfHearts": {
           "type": "integer",
           "minimum": 0,
-          "description": "最大红心半格数（6 代表 3 颗完整红心；纯护甲角色可为 0）。"
+          "description": "最大气血半格数（6 代表 3 颗完整气血；纯护体罡气体修可为 0）。"
         },
         "startingArmor": {
           "type": "integer",
           "minimum": 0,
-          "description": "初始护甲层数（每层护甲碎裂可触发清弹保护）。"
+          "description": "初始护体罡气层数（每层碎裂可触发清弹保护）。"
         },
         "armorOnly": {
           "type": "boolean",
           "default": false,
-          "description": "是否以护甲完全代替红心生命（如改造人/咒术师原型）。"
+          "description": "是否以护体罡气完全代替气血（如土灵根体修/阵傀师）。"
         },
         "moveSpeedPxPerSec": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "基础移动速度（像素/秒）。"
+          "description": "基础步法移动速度（像素/秒）。"
         },
         "startingBlanks": {
           "type": "integer",
           "minimum": 0,
           "default": 2,
-          "description": "开局携带清弹技数量。"
+          "description": "开局携带破阵符（清弹技）数量。"
         },
         "minBlanksPerFloor": {
           "type": "integer",
           "minimum": 0,
           "default": 2,
-          "description": "进入每层时保底补充至的清弹技数量。"
+          "description": "进入每层秘境时保底补充至的破阵符数量。"
         },
         "startingKeys": {
           "type": "integer",
           "minimum": 0,
-          "default": 1
+          "default": 1,
+          "description": "开局携带秘境符钥数量。"
         },
         "startingCoins": {
           "type": "integer",
           "minimum": 0,
-          "default": 0
+          "default": 0,
+          "description": "开局携带灵石数量。"
         },
         "activeItemSlots": {
           "type": "integer",
           "minimum": 1,
           "default": 1,
-          "description": "主动道具栏位上限。"
+          "description": "主动法宝/术法栏位上限。"
         }
       }
     },
@@ -137,22 +199,22 @@
         "speedMultiplier",
         "recoverySpeedMultiplier"
       ],
-      "description": "翻滚闪避两阶段状态机参数。",
+      "description": "身法翻滚两阶段状态机参数。",
       "properties": {
         "invulnerableMs": {
           "type": "integer",
           "minimum": 50,
-          "description": "前半段无敌帧时长（毫秒，可穿弹与跨深渊/地刺）。"
+          "description": "前半段无敌帧时长（毫秒，可穿妖弹与跨深渊/阵刺）。"
         },
         "recoveryMs": {
           "type": "integer",
           "minimum": 0,
-          "description": "后半段落地硬直时长（毫秒，无敌失效、不可射击与连滚）。"
+          "description": "后半段落地硬直时长（毫秒，无敌失效、不可出招与连滚）。"
         },
         "cooldownMs": {
           "type": "integer",
           "minimum": 0,
-          "description": "翻滚结束后再次翻滚的最小冷却（毫秒）。"
+          "description": "身法翻滚结束后再次翻滚的最小冷却（毫秒）。"
         },
         "speedMultiplier": {
           "type": "number",
@@ -174,12 +236,12 @@
         "primaryWeaponId": {
           "type": "string",
           "pattern": "^wpn_[a-z][a-z0-9_]*$",
-          "description": "初始无限弹主武器 ID。"
+          "description": "初始无限灵力本命法器 ID（如 wpn_qingfeng_sword）。"
         },
         "secondaryWeaponId": {
           "type": ["string", "null"],
           "pattern": "^wpn_[a-z][a-z0-9_]*$",
-          "description": "可选特色副武器 ID。"
+          "description": "可选特色副法器 ID。"
         },
         "activeItemIds": {
           "type": "array",
@@ -187,7 +249,7 @@
             "type": "string",
             "pattern": "^item_[a-z][a-z0-9_]*$"
           },
-          "description": "初始携带的主动道具 ID 列表。"
+          "description": "初始携带的主动法宝/术法 ID 列表（如 item_sword_ward）。"
         },
         "passiveItemIds": {
           "type": "array",
@@ -195,7 +257,7 @@
             "type": "string",
             "pattern": "^item_[a-z][a-z0-9_]*$"
           },
-          "description": "初始携带的专属被动机制 ID 列表。"
+          "description": "初始携带的专属被动道法 ID 列表（如 item_metal_sword_heart）。"
         }
       }
     }

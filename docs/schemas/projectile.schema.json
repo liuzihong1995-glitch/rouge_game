@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rouge-game.local/schemas/v1/projectile.schema.json",
+  "$id": "https://rouge-game.local/schemas/v1.1/projectile.schema.json",
   "title": "ProjectileConfig",
-  "description": "弹幕实体数据契约（1.0.0 冻结版），强制声明核心色与外轮廓色以保障弹幕可读性与占位回退一致。",
+  "description": "弹幕实体数据契约（v1.1.0 冻结版），涵盖五行属性、元素印记附着与双层高亮可读性配色。",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schemaVersion",
     "id",
     "faction",
+    "element",
     "speedPxPerSec",
     "radiusPx",
     "damage",
@@ -21,22 +22,51 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "id": {
       "type": "string",
       "pattern": "^proj_[a-z][a-z0-9_]*$",
-      "description": "全局唯一子弹定义 ID，以 proj_ 为前缀。"
+      "description": "全局唯一弹幕定义 ID，以 proj_ 为前缀。"
     },
     "faction": {
       "type": "string",
       "enum": ["player", "enemy", "neutral"],
-      "description": "子弹阵营：player（我方）、enemy（敌方，可被清弹技清除）、neutral（环境伤害）。"
+      "description": "弹幕阵营：player（我方灵弹）、enemy（敌方妖弹，可被破阵符清除）、neutral（秘境环境伤害）。"
+    },
+    "element": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"],
+      "description": "弹幕五行属性（驱动相克增伤、破盾与占位五行配色）。"
+    },
+    "applyElementStatus": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["element", "durationMs", "stacks"],
+      "description": "可选：命中目标时附着的五行元素印记，用于触发双元素反应。",
+      "properties": {
+        "element": {
+          "type": "string",
+          "enum": ["metal", "wood", "water", "fire", "earth"],
+          "description": "附着的五行元素印记类型。"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "元素印记持续时长（毫秒）。"
+        },
+        "stacks": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "单次命中附加的印记层数。"
+        }
+      }
     },
     "spriteId": {
       "type": ["string", "null"],
       "pattern": "^spr_[a-z][a-z0-9_]*$",
-      "description": "可选精灵清单 ID；为空或缺失时按 coreColor + outlineColor 双层圆形占位绘制。"
+      "description": "可选精灵清单 ID；为空或缺失时按 coreColor + outlineColor（敌弹强制高亮暖色外框）占位绘制。"
     },
     "speedPxPerSec": {
       "type": "number",
@@ -51,7 +81,7 @@
     "damage": {
       "type": "number",
       "minimum": 0,
-      "description": "基础伤害值（敌方子弹命中玩家通常为 1 表示半颗红心）。"
+      "description": "基础伤害值（敌方妖弹命中修士通常为 1 表示半格气血）。"
     },
     "lifetimeMs": {
       "type": "integer",
@@ -83,34 +113,34 @@
     "ignoresCover": {
       "type": "boolean",
       "default": false,
-      "description": "是否无视已掀翻的木桌掩体直接穿透。"
+      "description": "是否无视已掀翻的石案/符屏掩体直接穿透。"
     },
     "tableDurabilityDamage": {
       "type": "number",
       "minimum": 0,
       "default": 1,
-      "description": "命中掀翻木桌掩体时扣除的耐久值。"
+      "description": "命中掀翻石案/符屏掩体时扣除的耐久值。"
     },
     "canDetectSecretWall": {
       "type": "boolean",
       "default": true,
-      "description": "命中隐藏房暗墙时是否显示裂纹提示。"
+      "description": "命中灵脉隐藏房暗墙时是否显露裂纹提示。"
     },
     "coreColor": {
       "type": "string",
       "pattern": "^#[0-9A-Fa-f]{6}$",
-      "description": "子弹高亮发光内核色（Hex，如敌弹 #FFF3D6，我弹 #E8FFFF）。"
+      "description": "弹幕高亮发光内核色（Hex，如金 #FFFDF0、木 #E8FFF1、水 #E8F8FF、火 #FFF0E5、土 #FFF4DE）。"
     },
     "outlineColor": {
       "type": "string",
       "pattern": "^#[0-9A-Fa-f]{6}$",
-      "description": "子弹外轮廓强对比色（Hex，如敌弹 #FF3B30/#FF7A1A，我弹 #29D3FF/#F5B82E）。"
+      "description": "弹幕外轮廓强对比色（Hex；我弹按五行色 #F5D042/#34D399/#38BDF8/#FB7128/#D99B38，敌弹强制暖色危险外框 #FF3B30/#FF6B2B）。"
     },
     "statusEffect": {
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "durationMs"],
-      "description": "可选异常状态附加配置。",
+      "description": "可选基础异常状态附加配置（独立于双元素反应）。",
       "properties": {
         "type": {
           "type": "string",

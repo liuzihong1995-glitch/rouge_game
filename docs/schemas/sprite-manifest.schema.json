@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rouge-game.local/schemas/v1/sprite-manifest.schema.json",
+  "$id": "https://rouge-game.local/schemas/v1.1/sprite-manifest.schema.json",
   "title": "SpriteManifestConfig",
-  "description": "像素精灵图清单与占位回退契约（1.0.0 冻结版），固定 24px 网格基准与三层色板可读性层级。",
+  "description": "纯古风五行修仙像素精灵图清单与占位回退契约（v1.1.0 冻结版），固定 24px 网格基准，涵盖分离式古风法器与五行特效色板说明（金=亮白金/明黄 #F5D042、木=翠青 #34D399、水=冰蓝 #38BDF8、火=赤橙 #FB7128、土=琥珀棕 #D99B38；敌弹强制高亮暖色危险外框 #FF3B30/#FF6B2B）。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,18 +20,18 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "id": {
       "type": "string",
       "pattern": "^spr_[a-z][a-z0-9_]*$",
-      "description": "全局唯一精灵清单 ID，以 spr_ 为前缀。"
+      "description": "全局唯一精灵清单 ID，以 spr_ 为前缀（如 spr_char_metal_sword、spr_wpn_qingfeng_sword、spr_vfx_react_fenlin）。"
     },
     "imagePath": {
       "type": "string",
       "minLength": 1,
       "pattern": "^[a-zA-Z0-9_./-]+\\.png$",
-      "description": "相对 assets/ 目录的 PNG 图集路径（如 sprites/characters/veteran_marine.png）。"
+      "description": "相对 assets/ 目录的 PNG 图集路径（如 sprites/characters/metal_sword.png、sprites/weapons/qingfeng_sword.png、sprites/vfx/react_fenlin.png）。"
     },
     "gridSizePx": {
       "type": "integer",
@@ -42,7 +42,7 @@
     "frameWidthPx": {
       "type": "integer",
       "minimum": 1,
-      "description": "单帧裁剪宽度（像素，标准角色/瓦片为 24，武器/子弹/Boss 可按实际尺寸声明）。"
+      "description": "单帧裁剪宽度（像素；标准修士/青石瓦片为 24，分离式法器如飞剑/法杖/灵扇、弹幕、五行反应特效与镇殿 Boss 可按实际尺寸声明）。"
     },
     "frameHeightPx": {
       "type": "integer",
@@ -53,11 +53,17 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y"],
-      "description": "单帧绘制锚点像素坐标（相对该帧左上角）。",
+      "description": "单帧绘制锚点像素坐标（相对该帧左上角；分离式法器锚点应与 gripAnchor 对齐）。",
       "properties": {
         "x": { "type": "number" },
         "y": { "type": "number" }
       }
+    },
+    "element": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"],
+      "default": "none",
+      "description": "可选：修仙法器、弹幕或五行特效关联的五行属性（用于对齐占位色板：金 #F5D042、木 #34D399、水 #38BDF8、火 #FB7128、土 #D99B38）。"
     },
     "paletteLayer": {
       "type": "string",
@@ -66,15 +72,16 @@
         "actor",
         "player_projectile",
         "enemy_projectile",
+        "element_vfx",
         "ui"
       ],
-      "description": "视觉可读性色板层级（对齐 docs/architecture.md 第四节）。"
+      "description": "视觉可读性色板层级（对齐 docs/architecture.md 第五节：暗色秘境地板 background、中明度角色/法器/石案 actor、五行我弹 player_projectile、强制暖色危险外框敌弹 enemy_projectile、五行反应与印记特效 element_vfx、界面 ui）。"
     },
     "fallback": {
       "type": "object",
       "additionalProperties": false,
       "required": ["shape", "fillColor"],
-      "description": "当 imagePath 对应 PNG 缺失或加载失败时的几何占位绘制参数。",
+      "description": "当 imagePath 对应 PNG 缺失或加载失败时的几何占位绘制参数；法器/弹幕/五行特效须遵循五行色板且敌弹须保持暖色危险外框。",
       "properties": {
         "shape": {
           "type": "string",
@@ -95,7 +102,7 @@
     "animations": {
       "type": "object",
       "minProperties": 1,
-      "description": "动作序列映射表（键名为动作状态，如 idle_down、run_side、roll_down、fire、reload、telegraph、hurt、death、intact、flipped、destroyed）。",
+      "description": "动作序列映射表（键名为动作状态，如 idle_down、run_side、roll_down、cast、reload、telegraph、hurt、death、intact、flipped、destroyed、vfx_play）。",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

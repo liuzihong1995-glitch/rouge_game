@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rouge-game.local/schemas/v1/room-template.schema.json",
+  "$id": "https://rouge-game.local/schemas/v1.1/room-template.schema.json",
   "title": "RoomTemplateConfig",
-  "description": "程序化地牢房间模板数据契约（1.0.0 冻结版），固定 24px 瓦片基准，支持门位、地形网格、可掀翻木桌/机关与多波刷怪。",
+  "description": "程序化修仙秘境房间模板数据契约（v1.1.0 冻结版），固定 24px 瓦片基准，支持门位、秘境地形网格、石案/丹炉/灵潭/阵刺等交互道具与多波刷怪。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,12 +21,12 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "id": {
       "type": "string",
       "pattern": "^room_[a-z][a-z0-9_]*$",
-      "description": "全局唯一房间模板 ID，以 room_ 为前缀。"
+      "description": "全局唯一秘境房间模板 ID，以 room_ 为前缀。"
     },
     "name": {
       "type": "string",
@@ -35,7 +35,7 @@
     "roomType": {
       "type": "string",
       "enum": ["start", "combat", "treasure", "shop", "special", "secret", "boss"],
-      "description": "房间节点类型。"
+      "description": "秘境房间节点类型（引灵台/妖阵试炼/藏宝阁/坊市/悟道房/灵脉隐藏房/镇殿 Boss 房）。"
     },
     "tileSizePx": {
       "type": "integer",
@@ -56,7 +56,7 @@
     "doors": {
       "type": "array",
       "minItems": 1,
-      "description": "房间允许对接走廊的门位锚点列表。",
+      "description": "房间允许对接秘境廊道的石门锚点列表。",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -76,7 +76,7 @@
     "grid": {
       "type": "array",
       "minItems": 7,
-      "description": "ASCII 地形网格，长度须等于 heightTiles，每行长度须等于 widthTiles。字符编码：'#' 实心墙、'.' 地板、' ' 房间外空白、'P' 深渊、'^' 地刺、'O' 油渍、'W' 水洼、'T' 毒潭、'C' 隐藏房暗门裂纹墙。",
+      "description": "ASCII 秘境地形网格，长度须等于 heightTiles，每行长度须等于 widthTiles。字符编码：'#' 秘境石墙、'.' 青石地板、' ' 房间外空白、'P' 虚空深渊(abyss)、'^' 阵刺(spike_array)、'O' 灵油(spirit_oil)、'W' 灵潭(spirit_pool)、'T' 毒瘴(poison_mist)、'C' 灵脉隐藏暗门裂纹墙。",
       "items": {
         "type": "string",
         "pattern": "^[#. P^OWTC]+$"
@@ -84,7 +84,7 @@
     },
     "props": {
       "type": "array",
-      "description": "房间内交互物件与机关布局（含可掀翻木桌、爆炸桶、宝箱、商店展台等）。",
+      "description": "房间内纯古风修仙秘境交互物件与地形机关布局（如可掀翻石案、符屏、爆裂丹炉、灵油、灵潭、毒瘴、深渊、阵刺、法器/法宝匣等）。",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -93,16 +93,23 @@
           "propType": {
             "type": "string",
             "enum": [
-              "flippable_table",
-              "explosive_barrel",
-              "chest_weapon",
-              "chest_item",
+              "stone_table",
+              "talisman_screen",
+              "alchemy_furnace",
+              "spirit_oil",
+              "spirit_pool",
+              "poison_mist",
+              "abyss",
+              "spike_array",
+              "chest_artifact",
+              "chest_treasure",
               "shop_pedestal",
-              "shrine",
+              "dao_altar",
               "pillar",
-              "rolling_log",
-              "exit_portal"
-            ]
+              "rolling_boulder",
+              "exit_formation"
+            ],
+            "description": "修仙秘境场景道具与机关类型枚举。"
           },
           "tileX": { "type": "integer", "minimum": 0 },
           "tileY": { "type": "integer", "minimum": 0 },
@@ -112,31 +119,31 @@
             "type": "string",
             "enum": ["horizontal", "vertical"],
             "default": "horizontal",
-            "description": "适用于可掀翻木桌或滚木的朝向。"
+            "description": "适用于可掀翻石案、符屏或滚石机关的朝向。"
           },
           "durability": {
             "type": "integer",
             "minimum": 1,
             "default": 8,
-            "description": "可破坏/可掀翻掩体的基础耐久值。"
+            "description": "可破坏/可掀翻掩体（石案/符屏/丹炉）的基础耐久值。"
           },
           "flipClearRadiusPx": {
             "type": "number",
             "minimum": 0,
             "default": 48,
-            "description": "木桌掀翻瞬间的小范围清弹半径（像素）。"
+            "description": "石案/符屏掀翻瞬间的小范围清弹半径（像素）。"
           },
           "locked": {
             "type": "boolean",
             "default": true,
-            "description": "适用于宝箱：是否需要钥匙开启。"
+            "description": "适用于法器匣/法宝匣：是否需要秘境符钥开启。"
           }
         }
       }
     },
     "waves": {
       "type": "array",
-      "description": "刷怪波次定义（非战斗/Boss 房可为空数组）。",
+      "description": "妖傀刷怪波次定义（非试炼/Boss 房可为空数组）。",
       "items": {
         "type": "object",
         "additionalProperties": false,

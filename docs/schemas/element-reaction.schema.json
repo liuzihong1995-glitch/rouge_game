@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.1/element-reaction.schema.json",
+  "title": "ElementReactionConfig",
+  "description": "五行相克矩阵与双元素印记反应全局规则契约（v1.1.0 冻结版），对应 data/element-reactions.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "counterMatrix",
+    "counterMultiplier",
+    "resistedMultiplier",
+    "shieldBreakBonus",
+    "reactions"
+  ],
+  "$defs": {
+    "wuxingElement": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth"],
+      "description": "标准五行属性枚举（金/木/水/火/土）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.1.0",
+      "description": "契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "default": "element-reactions",
+      "description": "全局规则表标识（单例文件建议固定为 element-reactions）。"
+    },
+    "counterMatrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metal", "wood", "water", "fire", "earth"],
+      "description": "五行相克映射表（键为攻方元素，值为被其克制的受方元素；标准为金克木、木克土、土克水、水克火、火克金）。",
+      "properties": {
+        "metal": { "$ref": "#/$defs/wuxingElement" },
+        "wood": { "$ref": "#/$defs/wuxingElement" },
+        "water": { "$ref": "#/$defs/wuxingElement" },
+        "fire": { "$ref": "#/$defs/wuxingElement" },
+        "earth": { "$ref": "#/$defs/wuxingElement" }
+      }
+    },
+    "counterMultiplier": {
+      "type": "number",
+      "exclusiveMinimum": 1,
+      "default": 1.35,
+      "description": "触发五行相克时的基础伤害增伤倍率（如 1.35 表示增伤 35%）。"
+    },
+    "resistedMultiplier": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "default": 0.85,
+      "description": "逆克（被受方克制）时的伤害衰减倍率（如 0.85 表示衰减 15%）。"
+    },
+    "shieldBreakBonus": {
+      "type": "number",
+      "minimum": 1,
+      "default": 2,
+      "description": "以克制属性攻击五行护盾时的全局默认破盾倍率。"
+    },
+    "defaultMarkDurationMs": {
+      "type": "integer",
+      "minimum": 200,
+      "default": 4000,
+      "description": "目标身上元素印记的默认基础持续时长（毫秒）。"
+    },
+    "reactionInternalCooldownMs": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 250,
+      "description": "同一目标触发双元素反应的全局默认内部冷却（毫秒），防止单帧多弹丸高频连爆。"
+    },
+    "reactions": {
+      "type": "array",
+      "minItems": 1,
+      "description": "双元素印记反应规则表（如焚林/寒锋/熔岩/灵泽/镇岳等）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "triggerElements",
+          "effectType",
+          "durationMs",
+          "damageMultiplier",
+          "areaRadiusPx",
+          "vfxSpriteId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^react_[a-z][a-z0-9_]*$",
+            "description": "全局唯一反应 ID，以 react_ 为前缀（如 react_fenlin、react_hanfeng）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "反应展示名称（如：焚林、寒锋、熔岩、灵泽、镇岳）。"
+          },
+          "description": {
+            "type": "string",
+            "description": "反应机制与实战效果说明。"
+          },
+          "triggerElements": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/wuxingElement" },
+            "description": "触发该反应所需的 2 个不同五行元素（无序匹配）。"
+          },
+          "effectType": {
+            "type": "string",
+            "enum": [
+              "dot_burn",
+              "slow_pierce",
+              "lava_zone",
+              "root_regen",
+              "knockback_armor",
+              "vapor_burst",
+              "temper_shatter"
+            ],
+            "description": "双元素反应执行效果类型。"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "反应持续效果时长（毫秒；纯瞬发反应可填 0）。"
+          },
+          "damageMultiplier": {
+            "type": "number",
+            "minimum": 0,
+            "description": "反应触发时基于触发伤害计算的反应伤害倍率。"
+          },
+          "areaRadiusPx": {
+            "type": "number",
+            "minimum": 0,
+            "description": "反应波及半径（像素；单体效果为 0）。"
+          },
+          "vfxSpriteId": {
+            "type": "string",
+            "pattern": "^spr_[a-z][a-z0-9_]*$",
+            "description": "反应特效精灵清单 ID（sprite-manifest）。"
+          },
+          "tickIntervalMs": {
+            "type": "integer",
+            "minimum": 50,
+            "default": 500,
+            "description": "持续伤害/区域效果的结算周期（毫秒）。"
+          },
+          "slowMultiplier": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1,
+            "description": "减速/定身类反应的移速倍率（0 为定身，0.5 为减速 50%）。"
+          },
+          "knockbackPxPerSec": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "description": "震退类反应附加的径向击退初速度（像素/秒）。"
+          },
+          "armorGrantAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "护体类反应（如镇岳）触发时可赋予的临时护体罡气层数。"
+          },
+          "healHalfHearts": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "回复类反应（如灵泽）触发时可回复的气血半格数。"
+          },
+          "internalCooldownMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：覆盖全局 reactionInternalCooldownMs 的单反应内部冷却（毫秒）。"
+          },
+          "hitstopMs": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "反应触发瞬间附加的打击微顿帧时长（毫秒）。"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "description": "缺失特效 PNG 时占位扩散波/区域圈的默认色值（Hex）。"
+          }
+        }
+      }
+    }
+  }
+}

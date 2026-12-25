@@ -1,14 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rouge-game.local/schemas/v1/item.schema.json",
+  "$id": "https://rouge-game.local/schemas/v1.1/item.schema.json",
   "title": "ItemConfig",
-  "description": "主动道具、被动遗物与拾取物数据契约（1.0.0 冻结版），涵盖属性修改器与羁绊标签。",
+  "description": "修仙符箓、丹药、法宝、本命道果与灵物拾取数据契约（v1.1.0 冻结版），涵盖五行属性、属性修改器与双元素反应修正。",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schemaVersion",
     "id",
     "name",
+    "element",
+    "cultivationCategory",
     "itemType",
     "category",
     "rarity",
@@ -19,12 +21,12 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "id": {
       "type": "string",
       "pattern": "^item_[a-z][a-z0-9_]*$",
-      "description": "全局唯一道具/拾取物/遗物 ID，以 item_ 为前缀。"
+      "description": "全局唯一修仙道具/法宝/道果/拾取物 ID，以 item_ 为前缀。"
     },
     "name": {
       "type": "string",
@@ -33,10 +35,20 @@
     "description": {
       "type": "string"
     },
+    "element": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"],
+      "description": "物品所属五行属性（无属性填 none）。"
+    },
+    "cultivationCategory": {
+      "type": "string",
+      "enum": ["talisman", "pill", "treasure", "dao_fruit", "pickup"],
+      "description": "修仙物品分类（符箓/丹药/法宝/本命道果/灵物拾取）。"
+    },
     "itemType": {
       "type": "string",
       "enum": ["active", "passive", "pickup", "relic"],
-      "description": "道具类型：active（主动）、passive（被动）、pickup（即时拾取补给）、relic（Boss 胜者弹等永久遗物）。"
+      "description": "机制类型：active（主动法宝/术法）、passive（被动道法/法宝）、pickup（即时拾取灵物）、relic（Boss 零伤本命道果等永久遗宝）。"
     },
     "category": {
       "type": "string",
@@ -52,7 +64,8 @@
     },
     "rarity": {
       "type": "string",
-      "enum": ["white", "green", "blue", "purple", "gold"]
+      "enum": ["white", "green", "blue", "purple", "gold"],
+      "description": "品质分层（凡品白/灵品绿/玄品蓝/地品紫/仙品金）。"
     },
     "spriteId": {
       "type": "string",
@@ -62,12 +75,12 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "商店基础售价（金币，0 表示非售卖或按品质默认）。"
+      "description": "秘境坊市基础售价（灵石，0 表示非售卖或按品质默认）。"
     },
     "curseDelta": {
       "type": "number",
       "default": 0,
-      "description": "拾取后增减的诅咒值。"
+      "description": "拾取后增减的心魔/煞气值。"
     },
     "activeConfig": {
       "type": "object",
@@ -83,13 +96,15 @@
         "effectType": {
           "type": "string",
           "enum": [
+            "sword_ward",
             "refill_current_weapon_ammo",
             "lockpick_chest",
             "time_slow_field",
             "trigger_blank",
             "heal_player",
             "custom"
-          ]
+          ],
+          "description": "主动技执行类型（如金灵根剑修护身剑罡 sword_ward）。"
         },
         "params": {
           "type": "object",
@@ -120,7 +135,7 @@
     },
     "statModifiers": {
       "type": "array",
-      "description": "被动/遗物提供的属性修改器列表。",
+      "description": "被动法宝/本命道果提供的属性修改器列表。",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -141,7 +156,9 @@
               "activeItemSlots",
               "projectileBounce",
               "projectilePierce",
-              "projectileSpeedMultiplier"
+              "projectileSpeedMultiplier",
+              "counterMultiplierBonus",
+              "reactionDamageBonus"
             ]
           },
           "op": {
@@ -152,11 +169,43 @@
         }
       }
     },
+    "reactionModifiers": {
+      "type": "array",
+      "default": [],
+      "description": "可选：对指定或全部双元素反应的伤害、波及半径与持续时长修正。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reactionId"],
+        "properties": {
+          "reactionId": {
+            "type": "string",
+            "pattern": "^(all|react_[a-z][a-z0-9_]*)$",
+            "description": "生效的目标反应 ID（填 all 表示对所有五行双元素反应生效）。"
+          },
+          "damageMultiplierAdd": {
+            "type": "number",
+            "default": 0,
+            "description": "反应伤害倍率增量（如 0.25 表示额外 +25%）。"
+          },
+          "areaRadiusBonusPx": {
+            "type": "number",
+            "default": 0,
+            "description": "反应影响半径增量（像素）。"
+          },
+          "durationBonusMs": {
+            "type": "integer",
+            "default": 0,
+            "description": "反应持续时长增量（毫秒）。"
+          }
+        }
+      }
+    },
     "synergyTags": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
       "uniqueItems": true,
-      "description": "用于触发武器/遗物联动羁绊（Synergy）的语义标签。"
+      "description": "用于触发法器/法宝联动羁绊（Synergy）的语义标签。"
     }
   }
 }
