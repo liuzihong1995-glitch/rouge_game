@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/sprite-manifest.schema.json",
+  "title": "SpriteManifestConfig",
+  "description": "像素精灵图清单与占位回退契约（1.0.0 冻结版），固定 24px 网格基准与三层色板可读性层级。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "imagePath",
+    "gridSizePx",
+    "frameWidthPx",
+    "frameHeightPx",
+    "anchor",
+    "paletteLayer",
+    "fallback",
+    "animations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "全局唯一精灵清单 ID，以 spr_ 为前缀。"
+    },
+    "imagePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9_./-]+\\.png$",
+      "description": "相对 assets/ 目录的 PNG 图集路径（如 sprites/characters/veteran_marine.png）。"
+    },
+    "gridSizePx": {
+      "type": "integer",
+      "const": 24,
+      "default": 24,
+      "description": "项目统一基准网格尺寸（冻结为 24px）。"
+    },
+    "frameWidthPx": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "单帧裁剪宽度（像素，标准角色/瓦片为 24，武器/子弹/Boss 可按实际尺寸声明）。"
+    },
+    "frameHeightPx": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "单帧裁剪高度（像素）。"
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "description": "单帧绘制锚点像素坐标（相对该帧左上角）。",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "paletteLayer": {
+      "type": "string",
+      "enum": [
+        "background",
+        "actor",
+        "player_projectile",
+        "enemy_projectile",
+        "ui"
+      ],
+      "description": "视觉可读性色板层级（对齐 docs/architecture.md 第四节）。"
+    },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shape", "fillColor"],
+      "description": "当 imagePath 对应 PNG 缺失或加载失败时的几何占位绘制参数。",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": ["rect", "circle", "diamond", "capsule", "bar"]
+        },
+        "fillColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "outlineColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "widthPx": { "type": "number", "exclusiveMinimum": 0 },
+        "heightPx": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "animations": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "动作序列映射表（键名为动作状态，如 idle_down、run_side、roll_down、fire、reload、telegraph、hurt、death、intact、flipped、destroyed）。",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["row", "startCol", "frameCount", "fps", "loop"],
+        "properties": {
+          "row": { "type": "integer", "minimum": 0 },
+          "startCol": { "type": "integer", "minimum": 0 },
+          "frameCount": { "type": "integer", "minimum": 1 },
+          "fps": { "type": "number", "exclusiveMinimum": 0 },
+          "loop": { "type": "boolean" },
+          "flipX": { "type": "boolean", "default": false }
+        }
+      }
+    }
+  }
+}

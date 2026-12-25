@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/room-template.schema.json",
+  "title": "RoomTemplateConfig",
+  "description": "程序化地牢房间模板数据契约（1.0.0 冻结版），固定 24px 瓦片基准，支持门位、地形网格、可掀翻木桌/机关与多波刷怪。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "roomType",
+    "tileSizePx",
+    "widthTiles",
+    "heightTiles",
+    "doors",
+    "grid",
+    "props",
+    "waves"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^room_[a-z][a-z0-9_]*$",
+      "description": "全局唯一房间模板 ID，以 room_ 为前缀。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "roomType": {
+      "type": "string",
+      "enum": ["start", "combat", "treasure", "shop", "special", "secret", "boss"],
+      "description": "房间节点类型。"
+    },
+    "tileSizePx": {
+      "type": "integer",
+      "const": 24,
+      "default": 24,
+      "description": "瓦片像素尺寸（冻结为 24px）。"
+    },
+    "widthTiles": {
+      "type": "integer",
+      "minimum": 7,
+      "maximum": 64
+    },
+    "heightTiles": {
+      "type": "integer",
+      "minimum": 7,
+      "maximum": 64
+    },
+    "doors": {
+      "type": "array",
+      "minItems": 1,
+      "description": "房间允许对接走廊的门位锚点列表。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["direction", "tileX", "tileY"],
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": ["north", "south", "east", "west"]
+          },
+          "tileX": { "type": "integer", "minimum": 0 },
+          "tileY": { "type": "integer", "minimum": 0 },
+          "widthTiles": { "type": "integer", "minimum": 1, "maximum": 4, "default": 2 },
+          "canBeSecret": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "grid": {
+      "type": "array",
+      "minItems": 7,
+      "description": "ASCII 地形网格，长度须等于 heightTiles，每行长度须等于 widthTiles。字符编码：'#' 实心墙、'.' 地板、' ' 房间外空白、'P' 深渊、'^' 地刺、'O' 油渍、'W' 水洼、'T' 毒潭、'C' 隐藏房暗门裂纹墙。",
+      "items": {
+        "type": "string",
+        "pattern": "^[#. P^OWTC]+$"
+      }
+    },
+    "props": {
+      "type": "array",
+      "description": "房间内交互物件与机关布局（含可掀翻木桌、爆炸桶、宝箱、商店展台等）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["propType", "tileX", "tileY"],
+        "properties": {
+          "propType": {
+            "type": "string",
+            "enum": [
+              "flippable_table",
+              "explosive_barrel",
+              "chest_weapon",
+              "chest_item",
+              "shop_pedestal",
+              "shrine",
+              "pillar",
+              "rolling_log",
+              "exit_portal"
+            ]
+          },
+          "tileX": { "type": "integer", "minimum": 0 },
+          "tileY": { "type": "integer", "minimum": 0 },
+          "widthTiles": { "type": "integer", "minimum": 1, "default": 1 },
+          "heightTiles": { "type": "integer", "minimum": 1, "default": 1 },
+          "orientation": {
+            "type": "string",
+            "enum": ["horizontal", "vertical"],
+            "default": "horizontal",
+            "description": "适用于可掀翻木桌或滚木的朝向。"
+          },
+          "durability": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 8,
+            "description": "可破坏/可掀翻掩体的基础耐久值。"
+          },
+          "flipClearRadiusPx": {
+            "type": "number",
+            "minimum": 0,
+            "default": 48,
+            "description": "木桌掀翻瞬间的小范围清弹半径（像素）。"
+          },
+          "locked": {
+            "type": "boolean",
+            "default": true,
+            "description": "适用于宝箱：是否需要钥匙开启。"
+          }
+        }
+      }
+    },
+    "waves": {
+      "type": "array",
+      "description": "刷怪波次定义（非战斗/Boss 房可为空数组）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["waveIndex", "trigger", "spawns"],
+        "properties": {
+          "waveIndex": { "type": "integer", "minimum": 0 },
+          "trigger": {
+            "type": "string",
+            "enum": ["on_enter", "on_previous_clear", "on_boss_hp_threshold"]
+          },
+          "spawns": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enemyId", "tileX", "tileY"],
+              "properties": {
+                "enemyId": {
+                  "type": "string",
+                  "pattern": "^(enemy|boss)_[a-z][a-z0-9_]*$"
+                },
+                "tileX": { "type": "integer", "minimum": 0 },
+                "tileY": { "type": "integer", "minimum": 0 },
+                "delayMs": { "type": "integer", "minimum": 0, "default": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "difficultyTier": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 1
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+      "uniqueItems": true,
+      "default": []
+    }
+  }
+}

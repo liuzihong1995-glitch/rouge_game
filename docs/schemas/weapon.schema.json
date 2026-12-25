@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/weapon.schema.json",
+  "title": "WeaponConfig",
+  "description": "分离式武器数据契约（1.0.0 冻结版），涵盖握持锚点、枪口偏移、弹药/换弹与打击感参数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "spriteId",
+    "rarity",
+    "archetype",
+    "fireMode",
+    "gripAnchor",
+    "muzzleOffset",
+    "projectileId",
+    "infiniteAmmo",
+    "magazineSize",
+    "maxReserveAmmo",
+    "reloadMs",
+    "fireIntervalMs",
+    "projectilesPerShot",
+    "spreadDeg",
+    "recoil",
+    "screenShake"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^wpn_[a-z][a-z0-9_]*$",
+      "description": "全局唯一武器 ID，以 wpn_ 为前缀。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "spriteId": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "分离式武器精灵清单 ID。"
+    },
+    "rarity": {
+      "type": "string",
+      "enum": ["white", "green", "blue", "purple", "gold"],
+      "description": "品质分层（白/绿/蓝/紫/金）。"
+    },
+    "archetype": {
+      "type": "string",
+      "enum": ["rapid", "spread", "precision", "beam_elemental", "gimmick"],
+      "description": "武器形态分类。"
+    },
+    "fireMode": {
+      "type": "string",
+      "enum": ["semi", "auto", "burst", "charge", "beam"],
+      "description": "扳机击发模式。"
+    },
+    "gripAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "description": "武器精灵帧内手部握持旋转轴心（像素坐标，左上角为原点）。",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "muzzleOffset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "description": "相对 gripAnchor 在未旋转朝右状态下的枪口像素偏移（用于生成子弹与枪口焰）。",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "projectileId": {
+      "type": "string",
+      "pattern": "^proj_[a-z][a-z0-9_]*$",
+      "description": "发射的弹幕定义 ID。"
+    },
+    "infiniteAmmo": {
+      "type": "boolean",
+      "description": "是否为无限备弹初始枪（仍受弹匣与换弹约束）。"
+    },
+    "magazineSize": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "单弹匣容量。"
+    },
+    "maxReserveAmmo": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "最大备弹量（infiniteAmmo 为 true 时填 0）。"
+    },
+    "ammoPerShot": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "每次击发消耗的弹匣弹药数。"
+    },
+    "reloadMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "基础换弹耗时（毫秒）。"
+    },
+    "fireIntervalMs": {
+      "type": "integer",
+      "minimum": 16,
+      "description": "两次击发最小间隔（毫秒）。"
+    },
+    "projectilesPerShot": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "单次击发生成的子弹数（如霰弹枪填 6）。"
+    },
+    "spreadDeg": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 360,
+      "description": "弹道散布角度（度）。"
+    },
+    "chargeMs": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "蓄力武器满蓄时长（毫秒，非蓄力武器为 0）。"
+    },
+    "recoil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kickPx"],
+      "description": "开火后坐力表现与物理反推参数。",
+      "properties": {
+        "kickPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "武器图层向后回缩视觉位移（像素）。"
+        },
+        "knockbackPxPerSec": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "对持枪角色施加的反向推力速度（像素/秒）。"
+        },
+        "spreadIncreaseDeg": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "连射时的单发散布增量（度）。"
+        }
+      }
+    },
+    "screenShake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intensityPx", "durationMs"],
+      "description": "开火方向震屏参数。",
+      "properties": {
+        "intensityPx": { "type": "number", "minimum": 0 },
+        "durationMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "hitstopMs": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "命中/击杀附加微顿帧时长（毫秒，如狙击/轨道炮 30ms）。"
+    },
+    "shellCasing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "muzzleFlash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationMs"],
+      "properties": {
+        "spriteId": { "type": "string", "pattern": "^spr_[a-z][a-z0-9_]*$" },
+        "durationMs": { "type": "integer", "minimum": 16 },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "reloadEffect": {
+      "type": "string",
+      "enum": ["none", "throw_gun", "clear_bullets", "crit_followup"],
+      "default": "none",
+      "description": "机制整活型武器的换弹特效钩子。"
+    },
+    "synergyTags": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+      "uniqueItems": true,
+      "default": []
+    }
+  }
+}

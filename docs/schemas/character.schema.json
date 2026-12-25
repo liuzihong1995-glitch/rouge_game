@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/character.schema.json",
+  "title": "CharacterConfig",
+  "description": "可玩角色原型数据契约（1.0.0 冻结版），适配 24x24 像素网格与分离式武器系统。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "spriteId",
+    "hitbox",
+    "weaponMountOffset",
+    "stats",
+    "dodgeRoll",
+    "loadout"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^char_[a-z][a-z0-9_]*$",
+      "description": "全局唯一角色 ID，以 char_ 为前缀。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "角色展示名称（如：老兵 / 陆战队）。"
+    },
+    "description": {
+      "type": "string",
+      "description": "角色定位与特色简述。"
+    },
+    "spriteId": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "对应的精灵清单 ID（sprite-manifest）。"
+    },
+    "hitbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["widthPx", "heightPx"],
+      "description": "角色受击与地形碰撞盒（像素，通常略小于 24x24 视觉帧以提升走位容错）。",
+      "properties": {
+        "widthPx": { "type": "number", "exclusiveMinimum": 0, "maximum": 48 },
+        "heightPx": { "type": "number", "exclusiveMinimum": 0, "maximum": 48 },
+        "offsetX": { "type": "number", "default": 0 },
+        "offsetY": { "type": "number", "default": 0 }
+      }
+    },
+    "weaponMountOffset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "description": "分离式武器挂点相对角色中心点的像素偏移。",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxHalfHearts",
+        "startingArmor",
+        "moveSpeedPxPerSec",
+        "startingBlanks",
+        "minBlanksPerFloor",
+        "startingKeys",
+        "startingCoins",
+        "activeItemSlots"
+      ],
+      "properties": {
+        "maxHalfHearts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "最大红心半格数（6 代表 3 颗完整红心；纯护甲角色可为 0）。"
+        },
+        "startingArmor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "初始护甲层数（每层护甲碎裂可触发清弹保护）。"
+        },
+        "armorOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否以护甲完全代替红心生命（如改造人/咒术师原型）。"
+        },
+        "moveSpeedPxPerSec": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "基础移动速度（像素/秒）。"
+        },
+        "startingBlanks": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 2,
+          "description": "开局携带清弹技数量。"
+        },
+        "minBlanksPerFloor": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 2,
+          "description": "进入每层时保底补充至的清弹技数量。"
+        },
+        "startingKeys": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1
+        },
+        "startingCoins": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "activeItemSlots": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "主动道具栏位上限。"
+        }
+      }
+    },
+    "dodgeRoll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invulnerableMs",
+        "recoveryMs",
+        "cooldownMs",
+        "speedMultiplier",
+        "recoverySpeedMultiplier"
+      ],
+      "description": "翻滚闪避两阶段状态机参数。",
+      "properties": {
+        "invulnerableMs": {
+          "type": "integer",
+          "minimum": 50,
+          "description": "前半段无敌帧时长（毫秒，可穿弹与跨深渊/地刺）。"
+        },
+        "recoveryMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "后半段落地硬直时长（毫秒，无敌失效、不可射击与连滚）。"
+        },
+        "cooldownMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "翻滚结束后再次翻滚的最小冷却（毫秒）。"
+        },
+        "speedMultiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "前半段翻滚相对基础移速的倍率。"
+        },
+        "recoverySpeedMultiplier": {
+          "type": "number",
+          "minimum": 0,
+          "description": "后半段硬直期间相对基础移速的衰减倍率。"
+        }
+      }
+    },
+    "loadout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primaryWeaponId", "activeItemIds", "passiveItemIds"],
+      "properties": {
+        "primaryWeaponId": {
+          "type": "string",
+          "pattern": "^wpn_[a-z][a-z0-9_]*$",
+          "description": "初始无限弹主武器 ID。"
+        },
+        "secondaryWeaponId": {
+          "type": ["string", "null"],
+          "pattern": "^wpn_[a-z][a-z0-9_]*$",
+          "description": "可选特色副武器 ID。"
+        },
+        "activeItemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^item_[a-z][a-z0-9_]*$"
+          },
+          "description": "初始携带的主动道具 ID 列表。"
+        },
+        "passiveItemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^item_[a-z][a-z0-9_]*$"
+          },
+          "description": "初始携带的专属被动机制 ID 列表。"
+        }
+      }
+    }
+  }
+}

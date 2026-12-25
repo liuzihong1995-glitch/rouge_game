@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/projectile.schema.json",
+  "title": "ProjectileConfig",
+  "description": "弹幕实体数据契约（1.0.0 冻结版），强制声明核心色与外轮廓色以保障弹幕可读性与占位回退一致。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "faction",
+    "speedPxPerSec",
+    "radiusPx",
+    "damage",
+    "lifetimeMs",
+    "pierceCount",
+    "bounceCount",
+    "coreColor",
+    "outlineColor"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^proj_[a-z][a-z0-9_]*$",
+      "description": "全局唯一子弹定义 ID，以 proj_ 为前缀。"
+    },
+    "faction": {
+      "type": "string",
+      "enum": ["player", "enemy", "neutral"],
+      "description": "子弹阵营：player（我方）、enemy（敌方，可被清弹技清除）、neutral（环境伤害）。"
+    },
+    "spriteId": {
+      "type": ["string", "null"],
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "可选精灵清单 ID；为空或缺失时按 coreColor + outlineColor 双层圆形占位绘制。"
+    },
+    "speedPxPerSec": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "飞行初速度（像素/秒）。"
+    },
+    "radiusPx": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "碰撞圆形半径（像素）。"
+    },
+    "damage": {
+      "type": "number",
+      "minimum": 0,
+      "description": "基础伤害值（敌方子弹命中玩家通常为 1 表示半颗红心）。"
+    },
+    "lifetimeMs": {
+      "type": "integer",
+      "minimum": 50,
+      "description": "最大存活时间（毫秒），超时自动回收回对象池。"
+    },
+    "pierceCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "可穿透目标次数（0 表示命中首个目标即销毁）。"
+    },
+    "bounceCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "撞墙可反弹次数（0 表示撞墙即销毁）。"
+    },
+    "homingStrengthDegPerSec": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "追踪转向角速度（度/秒，0 表示无追踪）。"
+    },
+    "knockbackPxPerSec": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "命中目标施加的击退初速度（像素/秒）。"
+    },
+    "ignoresCover": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否无视已掀翻的木桌掩体直接穿透。"
+    },
+    "tableDurabilityDamage": {
+      "type": "number",
+      "minimum": 0,
+      "default": 1,
+      "description": "命中掀翻木桌掩体时扣除的耐久值。"
+    },
+    "canDetectSecretWall": {
+      "type": "boolean",
+      "default": true,
+      "description": "命中隐藏房暗墙时是否显示裂纹提示。"
+    },
+    "coreColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "子弹高亮发光内核色（Hex，如敌弹 #FFF3D6，我弹 #E8FFFF）。"
+    },
+    "outlineColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "子弹外轮廓强对比色（Hex，如敌弹 #FF3B30/#FF7A1A，我弹 #29D3FF/#F5B82E）。"
+    },
+    "statusEffect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "durationMs"],
+      "description": "可选异常状态附加配置。",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["burn", "freeze", "poison", "shock"]
+        },
+        "durationMs": { "type": "integer", "minimum": 100 },
+        "dps": { "type": "number", "minimum": 0, "default": 0 },
+        "slowMultiplier": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 }
+      }
+    }
+  }
+}

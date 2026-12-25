@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/item.schema.json",
+  "title": "ItemConfig",
+  "description": "主动道具、被动遗物与拾取物数据契约（1.0.0 冻结版），涵盖属性修改器与羁绊标签。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "itemType",
+    "category",
+    "rarity",
+    "spriteId",
+    "statModifiers",
+    "synergyTags"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^item_[a-z][a-z0-9_]*$",
+      "description": "全局唯一道具/拾取物/遗物 ID，以 item_ 为前缀。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "itemType": {
+      "type": "string",
+      "enum": ["active", "passive", "pickup", "relic"],
+      "description": "道具类型：active（主动）、passive（被动）、pickup（即时拾取补给）、relic（Boss 胜者弹等永久遗物）。"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "bullet_mod",
+        "dodge_mod",
+        "defense",
+        "economy_risk",
+        "consumable",
+        "stat_relic"
+      ],
+      "description": "构筑池分类。"
+    },
+    "rarity": {
+      "type": "string",
+      "enum": ["white", "green", "blue", "purple", "gold"]
+    },
+    "spriteId": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$"
+    },
+    "shopPriceCoins": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "商店基础售价（金币，0 表示非售卖或按品质默认）。"
+    },
+    "curseDelta": {
+      "type": "number",
+      "default": 0,
+      "description": "拾取后增减的诅咒值。"
+    },
+    "activeConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cooldownType", "cooldownValue", "effectType"],
+      "description": "itemType 为 active 时的充能与效果配置。",
+      "properties": {
+        "cooldownType": {
+          "type": "string",
+          "enum": ["damage", "time", "rooms", "single_use"]
+        },
+        "cooldownValue": { "type": "number", "minimum": 0 },
+        "effectType": {
+          "type": "string",
+          "enum": [
+            "refill_current_weapon_ammo",
+            "lockpick_chest",
+            "time_slow_field",
+            "trigger_blank",
+            "heal_player",
+            "custom"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "pickupConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resource", "amount"],
+      "description": "itemType 为 pickup 时的即时资源结算配置。",
+      "properties": {
+        "resource": {
+          "type": "string",
+          "enum": [
+            "half_heart",
+            "armor",
+            "blank",
+            "key",
+            "coin",
+            "ammo_current",
+            "ammo_all"
+          ]
+        },
+        "amount": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "statModifiers": {
+      "type": "array",
+      "description": "被动/遗物提供的属性修改器列表。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stat", "op", "value"],
+        "properties": {
+          "stat": {
+            "type": "string",
+            "enum": [
+              "maxHalfHearts",
+              "armor",
+              "moveSpeed",
+              "damageMultiplier",
+              "fireRateMultiplier",
+              "reloadTimeMultiplier",
+              "spreadMultiplier",
+              "dodgeInvulnerableMs",
+              "shopDiscountRatio",
+              "activeItemSlots",
+              "projectileBounce",
+              "projectilePierce",
+              "projectileSpeedMultiplier"
+            ]
+          },
+          "op": {
+            "type": "string",
+            "enum": ["add", "multiply", "set"]
+          },
+          "value": { "type": "number" }
+        }
+      }
+    },
+    "synergyTags": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+      "uniqueItems": true,
+      "description": "用于触发武器/遗物联动羁绊（Synergy）的语义标签。"
+    }
+  }
+}

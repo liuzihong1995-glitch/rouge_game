@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1/enemy.schema.json",
+  "title": "EnemyConfig",
+  "description": "常规怪物与 Boss 数据契约（1.0.0 冻结版），涵盖生态位、预警时长、招式序列与掉落表。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "role",
+    "isBoss",
+    "spriteId",
+    "hitbox",
+    "stats",
+    "telegraphMs",
+    "attackPatterns",
+    "lootTable"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^(enemy|boss)_[a-z][a-z0-9_]*$",
+      "description": "全局唯一敌人 ID（常规怪以 enemy_ 开头，Boss 以 boss_ 开头）。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "grunt",
+        "shotgunner",
+        "sniper",
+        "charger",
+        "controller",
+        "support",
+        "mimic",
+        "boss"
+      ],
+      "description": "怪物生态位分类。"
+    },
+    "isBoss": {
+      "type": "boolean",
+      "description": "是否为 Boss 实体（启用顶部 Boss 血条、霸体规则与无伤胜者弹判定）。"
+    },
+    "spriteId": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$"
+    },
+    "hitbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["widthPx", "heightPx"],
+      "properties": {
+        "widthPx": { "type": "number", "exclusiveMinimum": 0 },
+        "heightPx": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxHp", "moveSpeedPxPerSec", "contactDamage", "knockbackResistance"],
+      "properties": {
+        "maxHp": { "type": "number", "exclusiveMinimum": 0 },
+        "moveSpeedPxPerSec": { "type": "number", "minimum": 0 },
+        "contactDamage": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "接触伤害（单位：半颗红心）。"
+        },
+        "knockbackResistance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "击退抗性（0 为完全受击退，1 为完全免疫击退）。"
+        },
+        "preferredRangePx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "AI 倾向保持的理想交战距离（像素）。"
+        },
+        "aggroRangePx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "索敌触发距离（像素）。"
+        }
+      }
+    },
+    "telegraphMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "默认攻击前摇预警时长（毫秒，如狙击怪 1000ms）；可被单个招式覆盖。"
+    },
+    "attackPatterns": {
+      "type": "array",
+      "minItems": 1,
+      "description": "怪物/Boss 的招式序列定义。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "patternType", "cooldownMs", "recoveryWindowMs"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string" },
+          "patternType": {
+            "type": "string",
+            "enum": [
+              "aimed_single",
+              "aimed_burst",
+              "fan_spread",
+              "radial_ring",
+              "spiral",
+              "sniper_laser",
+              "dash_charge",
+              "hazard_zone",
+              "summon"
+            ]
+          },
+          "projectileId": {
+            "type": ["string", "null"],
+            "pattern": "^proj_[a-z][a-z0-9_]*$"
+          },
+          "telegraphMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "覆盖敌人默认 telegraphMs 的单招式预警时长（毫秒）。"
+          },
+          "telegraphStyle": {
+            "type": "string",
+            "enum": ["none", "flash", "laser_line", "ground_marker"],
+            "default": "flash"
+          },
+          "bulletCount": { "type": "integer", "minimum": 1, "default": 1 },
+          "spreadDeg": { "type": "number", "minimum": 0, "maximum": 360, "default": 0 },
+          "burstCount": { "type": "integer", "minimum": 1, "default": 1 },
+          "burstIntervalMs": { "type": "integer", "minimum": 0, "default": 0 },
+          "dashSpeedPxPerSec": { "type": "number", "exclusiveMinimum": 0 },
+          "dashDurationMs": { "type": "integer", "minimum": 50 },
+          "cooldownMs": { "type": "integer", "minimum": 0 },
+          "recoveryWindowMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "招式结束后的可输出硬直窗口（毫秒；Boss 建议 800~1500ms）。"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 1,
+            "description": "多招式随机轮换权重。"
+          },
+          "minHpRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+            "description": "触发该招式的最低血量占比阈值。"
+          },
+          "maxHpRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1,
+            "description": "触发该招式的最高血量占比阈值（如半血二阶段填 0.5）。"
+          },
+          "summonEnemyId": {
+            "type": "string",
+            "pattern": "^enemy_[a-z][a-z0-9_]*$"
+          },
+          "summonCount": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "deathProjectile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectileId", "bulletCount"],
+      "description": "可选亡语环弹（如自爆/冲锋怪死亡后爆出环形弹幕）。",
+      "properties": {
+        "projectileId": { "type": "string", "pattern": "^proj_[a-z][a-z0-9_]*$" },
+        "bulletCount": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "lootTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coinMin", "coinMax", "drops"],
+      "properties": {
+        "coinMin": { "type": "integer", "minimum": 0 },
+        "coinMax": { "type": "integer", "minimum": 0 },
+        "drops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["itemId", "chance"],
+            "properties": {
+              "itemId": { "type": "string", "pattern": "^item_[a-z][a-z0-9_]*$" },
+              "chance": { "type": "number", "minimum": 0, "maximum": 1 },
+              "minCount": { "type": "integer", "minimum": 1, "default": 1 },
+              "maxCount": { "type": "integer", "minimum": 1, "default": 1 }
+            }
+          }
+        },
+        "flawlessBossDropItemId": {
+          "type": ["string", "null"],
+          "pattern": "^item_[a-z][a-z0-9_]*$",
+          "description": "仅 Boss 有效：本场 Boss 战零受伤通关时额外掉落的胜者弹遗物 ID。"
+        }
+      }
+    }
+  }
+}
