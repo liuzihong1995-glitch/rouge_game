@@ -1,0 +1,229 @@
+import type { ArtifactForm, RoomType, WuXingElement } from "./contract.js";
+
+export interface ElementTheme {
+  readonly element: WuXingElement;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly coreColor: string;
+  readonly outlineColor: string;
+  readonly darkColor: string;
+  readonly spriteCol: number | null;
+}
+
+export const WUXING_THEMES: Readonly<Record<WuXingElement, ElementTheme>> = {
+  metal: {
+    element: "metal",
+    label: "金灵",
+    shortLabel: "金",
+    coreColor: "#FFFDF0",
+    outlineColor: "#F5D042",
+    darkColor: "#B8860B",
+    spriteCol: 0,
+  },
+  wood: {
+    element: "wood",
+    label: "木灵",
+    shortLabel: "木",
+    coreColor: "#E8FFF1",
+    outlineColor: "#34D399",
+    darkColor: "#0F766E",
+    spriteCol: 1,
+  },
+  water: {
+    element: "water",
+    label: "水灵",
+    shortLabel: "水",
+    coreColor: "#E8F8FF",
+    outlineColor: "#38BDF8",
+    darkColor: "#0369A1",
+    spriteCol: 2,
+  },
+  fire: {
+    element: "fire",
+    label: "火灵",
+    shortLabel: "火",
+    coreColor: "#FFF0E5",
+    outlineColor: "#FB7128",
+    darkColor: "#B91C1C",
+    spriteCol: 3,
+  },
+  earth: {
+    element: "earth",
+    label: "土灵",
+    shortLabel: "土",
+    coreColor: "#FFF4DE",
+    outlineColor: "#D99B38",
+    darkColor: "#854D0E",
+    spriteCol: 4,
+  },
+  none: {
+    element: "none",
+    label: "无相",
+    shortLabel: "无",
+    coreColor: "#E8FFFF",
+    outlineColor: "#94A3B8",
+    darkColor: "#475569",
+    spriteCol: null,
+  },
+};
+
+export interface ArtifactFormMeta {
+  readonly label: string;
+  readonly glyph: string;
+}
+
+export const ARTIFACT_FORM_META: Readonly<Record<ArtifactForm, ArtifactFormMeta>> = {
+  flying_sword: { label: "飞剑", glyph: "剑" },
+  talisman: { label: "灵符", glyph: "符" },
+  staff: { label: "法杖", glyph: "杖" },
+  fan: { label: "灵扇", glyph: "扇" },
+  formation_disc: { label: "阵盘", glyph: "盘" },
+  spirit_bow: { label: "灵弓", glyph: "弓" },
+  bell: { label: "法钟", glyph: "钟" },
+};
+
+export interface RoomTypeMeta {
+  readonly label: string;
+  readonly shortGlyph: string;
+  readonly spriteCol: number;
+  readonly borderColor: string;
+  readonly fillColor: string;
+}
+
+export const ROOM_TYPE_META: Readonly<Record<RoomType, RoomTypeMeta>> = {
+  start: {
+    label: "引灵台",
+    shortGlyph: "引",
+    spriteCol: 0,
+    borderColor: "#38BDF8",
+    fillColor: "#142736",
+  },
+  combat: {
+    label: "妖阵试炼",
+    shortGlyph: "战",
+    spriteCol: 1,
+    borderColor: "#64748B",
+    fillColor: "#1F2432",
+  },
+  treasure: {
+    label: "藏宝阁",
+    shortGlyph: "宝",
+    spriteCol: 2,
+    borderColor: "#F5D042",
+    fillColor: "#332610",
+  },
+  shop: {
+    label: "秘境坊市",
+    shortGlyph: "市",
+    spriteCol: 3,
+    borderColor: "#34D399",
+    fillColor: "#102E26",
+  },
+  special: {
+    label: "悟道房",
+    shortGlyph: "悟",
+    spriteCol: 4,
+    borderColor: "#C084FC",
+    fillColor: "#281938",
+  },
+  secret: {
+    label: "灵脉隐藏房",
+    shortGlyph: "秘",
+    spriteCol: 5,
+    borderColor: "#7DD3FC",
+    fillColor: "#132C3C",
+  },
+  boss: {
+    label: "镇殿妖尊",
+    shortGlyph: "尊",
+    spriteCol: 6,
+    borderColor: "#FF3B30",
+    fillColor: "#3B1316",
+  },
+};
+
+export interface ReactionVisualMeta {
+  readonly color: string;
+  readonly darkColor: string;
+  readonly glyph: string;
+  readonly pairLabel: string;
+}
+
+export const REACTION_VISUALS: Readonly<Record<string, ReactionVisualMeta>> = {
+  react_fenlin: {
+    color: "#FF6B35",
+    darkColor: "#7C2D12",
+    glyph: "焚",
+    pairLabel: "火×木",
+  },
+  react_hanfeng: {
+    color: "#7DD3FC",
+    darkColor: "#0C4A6E",
+    glyph: "寒",
+    pairLabel: "金×水",
+  },
+  react_rongyan: {
+    color: "#EA580C",
+    darkColor: "#7C2D12",
+    glyph: "熔",
+    pairLabel: "火×土",
+  },
+  react_lingze: {
+    color: "#4ADE80",
+    darkColor: "#14532D",
+    glyph: "泽",
+    pairLabel: "水×木",
+  },
+  react_zhenyue: {
+    color: "#EAB308",
+    darkColor: "#713F12",
+    glyph: "岳",
+    pairLabel: "土×金",
+  },
+};
+
+export const DEFAULT_REACTION_VISUAL: ReactionVisualMeta = {
+  color: "#F5D042",
+  darkColor: "#57410A",
+  glyph: "灵",
+  pairLabel: "五行",
+};
+
+export function resolveReactionVisual(reactionId: string, name: string): ReactionVisualMeta {
+  const direct = REACTION_VISUALS[reactionId];
+  if (direct) {
+    return direct;
+  }
+  if (name.includes("焚林")) return REACTION_VISUALS.react_fenlin!;
+  if (name.includes("寒锋")) return REACTION_VISUALS.react_hanfeng!;
+  if (name.includes("熔岩")) return REACTION_VISUALS.react_rongyan!;
+  if (name.includes("灵泽")) return REACTION_VISUALS.react_lingze!;
+  if (name.includes("镇岳")) return REACTION_VISUALS.react_zhenyue!;
+  return {
+    ...DEFAULT_REACTION_VISUAL,
+    glyph: name.length > 0 ? name.slice(0, 1) : "灵",
+  };
+}
+
+export function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+export function formatElapsedTime(elapsedSec: number): string {
+  const safeSec = Math.max(0, Math.floor(Number.isFinite(elapsedSec) ? elapsedSec : 0));
+  const mins = Math.floor(safeSec / 60);
+  const secs = safeSec % 60;
+  const mm = mins < 10 ? `0${mins}` : String(mins);
+  const ss = secs < 10 ? `0${secs}` : String(secs);
+  return `${mm}:${ss}`;
+}
+
+export function toChineseFloorLabel(floor: number): string {
+  const safe = Math.max(1, Math.floor(Number.isFinite(floor) ? floor : 1));
+  const numerals = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  const text = safe <= 10 ? numerals[safe] ?? String(safe) : String(safe);
+  return `第${text}重秘境`;
+}

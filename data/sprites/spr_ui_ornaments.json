@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_ui_ornaments",
+  "imagePath": "sprites/ui/ui_ornaments.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "ui",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#F5D042",
+    "outlineColor": "#FFFDF0",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "corner_tl": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "pause_glyph": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "boss_crest": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
+    "active_ready_spark": { "row": 0, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false },
+    "dao_fruit_seal": { "row": 0, "startCol": 4, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}

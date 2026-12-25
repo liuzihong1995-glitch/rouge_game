@@ -152,10 +152,20 @@ assets/
     ├── tiles/          # 24x24 秘境地板、石墙与地形机关瓦片（tile_dungeon_floor.png 等）
     ├── props/          # 24x24 石案、符屏、丹炉、灵宝匣、秘境设施（prop_stone_table.png 等）
     ├── items/          # 16x16 丹药、法宝、道果、拾取物图标（item_sword_ward.png 等）
-    └── ui/             # 16x16 古风 HUD 图标与五行元素徽标（ui_hud_hearts.png、ui_wuxing_emblems.png 等）
+    └── ui/             # 16x16 古风 HUD 图标、五行徽标、秘境小地图房标与古风纹饰（ui_hud_hearts.png、ui_wuxing_emblems.png、ui_minimap_icons.png、ui_ornaments.png 等）
 ```
 
-### 5.3 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.3 古风 HUD 精灵图集清单（`assets/sprites/ui/` · ART-04 细化版）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 帧序列映射（`row: 0`, `startCol` 0 起） | 用途 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_ui_hud_hearts` | `sprites/ui/ui_hud_hearts.png` | `64×16` | `16×16` | `0: heart_full`, `1: heart_half`, `2: heart_empty`, `3: qi_armor` | 左上角修士气血灵心与护体罡气图标 |
+| `spr_ui_hud_resources` | `sprites/ui/ui_hud_resources.png` | `48×16` | `16×16` | `0: blank_talisman`, `1: jade_key`, `2: spirit_stone` | 破阵符、秘境玉钥与灵石资源计数图标 |
+| `spr_ui_wuxing_emblems` | `sprites/ui/ui_wuxing_emblems.png` | `80×16` | `16×16` | `0: metal`, `1: wood`, `2: water`, `3: fire`, `4: earth` | 修士先天灵根、法器属性、Boss 五行及护盾徽标 |
+| `spr_ui_minimap_icons` | `sprites/ui/ui_minimap_icons.png` | `112×16` | `16×16` | `0: start`, `1: combat`, `2: treasure`, `3: shop`, `4: special`, `5: secret`, `6: boss` | 右上角秘境小地图 7 类房间专属像素图标 |
+| `spr_ui_ornaments` | `sprites/ui/ui_ornaments.png` | `80×16` | `16×16` | `0: corner_tl`, `1: pause_glyph`, `2: boss_crest`, `3: active_ready_spark`, `4: dao_fruit_seal` | 古风面板金边云纹角饰、暂停玉印、Boss 烈焰兽首徽、法宝就绪星芒与无伤道果金印 |
+
+### 5.4 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

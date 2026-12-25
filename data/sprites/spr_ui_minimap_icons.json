@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_ui_minimap_icons",
+  "imagePath": "sprites/ui/ui_minimap_icons.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "ui",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#F5D042",
+    "outlineColor": "#0F121A",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "start": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "combat": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "treasure": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
+    "shop": { "row": 0, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false },
+    "special": { "row": 0, "startCol": 4, "frameCount": 1, "fps": 1, "loop": false },
+    "secret": { "row": 0, "startCol": 5, "frameCount": 1, "fps": 1, "loop": false },
+    "boss": { "row": 0, "startCol": 6, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}
