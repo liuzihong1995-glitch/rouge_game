@@ -10,7 +10,7 @@ import { loadGameDataFromDirectory } from "../src/engine/nodeDataLoader.js";
 const REPO_DATA_DIR = path.resolve(process.cwd(), "data");
 
 describe("Runtime DataLoader & Schema Checks (ENG-03)", () => {
-  it("loads all 80 real JSON files from data/ cleanly with zero warnings", () => {
+  it("loads all 82 real JSON files from data/ cleanly with zero warnings", () => {
     const bundle = loadGameDataFromDirectory(REPO_DATA_DIR);
 
     expect(bundle.source).toBe("fs");
@@ -35,9 +35,9 @@ describe("Runtime DataLoader & Schema Checks (ENG-03)", () => {
     expect(bundle.items.has("item_dao_fruit_floor1")).toBe(true);
 
     expect(bundle.rooms.size).toBe(8);
-    expect(bundle.sprites.size).toBe(45);
+    expect(bundle.sprites.size).toBe(47);
 
-    // Required tile & prop sprite manifests mapped in RoomWorld & FloorRunSimulation
+    // Required tile, prop, actor & UI sprite manifests mapped in RoomWorld, FloorRunSimulation & UI
     for (const reqSprite of [
       "spr_tile_dungeon_floor",
       "spr_tile_dungeon_wall",
@@ -49,6 +49,8 @@ describe("Runtime DataLoader & Schema Checks (ENG-03)", () => {
       "spr_prop_realm_fixtures",
       "spr_char_metal_sword",
       "spr_boss_chisha_demon",
+      "spr_ui_minimap_icons",
+      "spr_ui_ornaments",
     ]) {
       expect(bundle.sprites.has(reqSprite)).toBe(true);
     }
