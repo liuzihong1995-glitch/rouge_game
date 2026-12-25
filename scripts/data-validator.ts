@@ -6,6 +6,7 @@ import addFormats from "ajv-formats";
 
 export type SchemaName =
   | "character"
+  | "element-reaction"
   | "weapon"
   | "projectile"
   | "enemy"
@@ -21,6 +22,10 @@ export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   items: "item",
   rooms: "room-template",
   sprites: "sprite-manifest",
+};
+
+export const SINGLETON_FILE_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
+  "element-reactions.json": "element-reaction",
 };
 
 export interface ValidationIssue {
@@ -65,7 +70,7 @@ function formatAjvError(err: ErrorObject): string {
 
 /**
  * Dynamically loads and compiles every `*.schema.json` file in `schemasDir`
- * using JSON Schema Draft 2020-12. No schema field definitions are hardcoded.
+ * using JSON Schema Draft 2020-12. No schema field structures are hardcoded.
  */
 export function createSchemaValidator(
   schemasDir: string = DEFAULT_SCHEMAS_DIR,
@@ -163,10 +168,27 @@ function resolveSchemaForDataFile(
   relPath: string,
   availableSchemas: readonly string[],
 ): string | null {
-  const segments = relPath.split(path.sep);
-  if (segments.length < 2) {
+  const normalized = relPath.split(path.sep).join("/");
+  const segments = normalized.split("/");
+
+  // Root-level singleton files (e.g. data/element-reactions.json)
+  if (segments.length === 1) {
+    const fileName = segments[0]!;
+    const explicitSingleton = SINGLETON_FILE_TO_SCHEMA[fileName];
+    if (explicitSingleton && availableSchemas.includes(explicitSingleton)) {
+      return explicitSingleton;
+    }
+    const stem = fileName.replace(/\.json$/, "");
+    if (availableSchemas.includes(stem)) {
+      return stem;
+    }
+    const singularStem = stem.endsWith("s") ? stem.slice(0, -1) : stem;
+    if (availableSchemas.includes(singularStem)) {
+      return singularStem;
+    }
     return null;
   }
+
   const topDir = segments[0];
   if (!topDir) {
     return null;
@@ -189,6 +211,83 @@ function resolveSchemaForDataFile(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Validates WuXing counterMatrix (no self-loops, bijection across 5 elements) and
+ * reaction uniqueness (unique reaction IDs and unique unordered triggerElements pairs).
+ */
+export function validateElementReactionRules(
+  filePath: string,
+  data: unknown,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return issues;
+  }
+
+  if (isRecord(data.counterMatrix)) {
+    const matrix = data.counterMatrix;
+    const seenTargets = new Set<string>();
+    for (const [attacker, target] of Object.entries(matrix)) {
+      if (typeof target !== "string") continue;
+      if (attacker === target) {
+        issues.push({
+          filePath,
+          schemaName: "element-reaction",
+          code: "WUXING_COUNTER_SELF_LOOP",
+          message: `counterMatrix["${attacker}"] cannot counter itself ("${target}")`,
+        });
+      }
+      if (seenTargets.has(target)) {
+        issues.push({
+          filePath,
+          schemaName: "element-reaction",
+          code: "WUXING_COUNTER_DUPLICATE_TARGET",
+          message: `counterMatrix has duplicate countered target "${target}"`,
+        });
+      }
+      seenTargets.add(target);
+    }
+  }
+
+  if (Array.isArray(data.reactions)) {
+    const seenIds = new Set<string>();
+    const seenPairs = new Map<string, string>();
+    for (let i = 0; i < data.reactions.length; i++) {
+      const r = data.reactions[i];
+      if (!isRecord(r)) continue;
+      const rid = typeof r.id === "string" ? r.id : `reactions[${i}]`;
+      if (typeof r.id === "string") {
+        if (seenIds.has(r.id)) {
+          issues.push({
+            filePath,
+            schemaName: "element-reaction",
+            code: "DUPLICATE_REACTION_ID",
+            message: `Duplicate reaction id "${r.id}" in reactions array`,
+          });
+        }
+        seenIds.add(r.id);
+      }
+
+      if (Array.isArray(r.triggerElements) && r.triggerElements.length === 2) {
+        const pairKey = [...r.triggerElements].map(String).sort().join("+");
+        const prev = seenPairs.get(pairKey);
+        if (prev) {
+          issues.push({
+            filePath,
+            schemaName: "element-reaction",
+            code: "DUPLICATE_REACTION_TRIGGER_PAIR",
+            message: `Reaction "${rid}" duplicates unordered triggerElements pair [${pairKey}] already used by "${prev}"`,
+          });
+        } else {
+          seenPairs.set(pairKey, rid);
+        }
+      }
+    }
+  }
+
+  return issues;
 }
 
 export function validateRoomGeometry(filePath: string, data: unknown): ValidationIssue[] {
@@ -467,6 +566,9 @@ export function validateDataDirectory(options?: {
         });
       }
 
+      if (schemaName === "element-reaction") {
+        errors.push(...validateElementReactionRules(relPath, parsed));
+      }
       if (schemaName === "room-template") {
         errors.push(...validateRoomGeometry(relPath, parsed));
       }
@@ -486,29 +588,37 @@ export function validateDataDirectory(options?: {
     }
   }
 
-  // Duplicate ID check across all parsed files
+  // Duplicate ID check across all parsed files + collect known reaction IDs
   const idOwner = new Map<string, string>();
   const idsBySchema = new Map<string, Set<string>>();
+  const reactionIds = new Set<string>();
   for (const name of registry.schemaNames) {
     idsBySchema.set(name, new Set());
   }
 
   for (const rec of validRecords) {
     const id = rec.data.id;
-    if (typeof id !== "string") {
-      continue;
+    if (typeof id === "string") {
+      const existing = idOwner.get(id);
+      if (existing) {
+        errors.push({
+          filePath: rec.relPath,
+          schemaName: rec.schemaName,
+          code: "DUPLICATE_ID",
+          message: `Duplicate entity id "${id}" (already defined in ${existing})`,
+        });
+      } else {
+        idOwner.set(id, rec.relPath);
+        idsBySchema.get(rec.schemaName)?.add(id);
+      }
     }
-    const existing = idOwner.get(id);
-    if (existing) {
-      errors.push({
-        filePath: rec.relPath,
-        schemaName: rec.schemaName,
-        code: "DUPLICATE_ID",
-        message: `Duplicate entity id "${id}" (already defined in ${existing})`,
-      });
-    } else {
-      idOwner.set(id, rec.relPath);
-      idsBySchema.get(rec.schemaName)?.add(id);
+
+    if (rec.schemaName === "element-reaction" && Array.isArray(rec.data.reactions)) {
+      for (const r of rec.data.reactions) {
+        if (isRecord(r) && typeof r.id === "string") {
+          reactionIds.add(r.id);
+        }
+      }
     }
   }
 
@@ -541,6 +651,14 @@ export function validateDataDirectory(options?: {
         requireRef(rec, "sprite-manifest", "spriteId", d.spriteId);
       }
 
+      if (rec.schemaName === "element-reaction" && Array.isArray(d.reactions)) {
+        d.reactions.forEach((r, i) => {
+          if (isRecord(r) && typeof r.vfxSpriteId === "string") {
+            requireRef(rec, "sprite-manifest", `reactions[${i}].vfxSpriteId`, r.vfxSpriteId);
+          }
+        });
+      }
+
       if (rec.schemaName === "character" && isRecord(d.loadout)) {
         requireRef(rec, "weapon", "loadout.primaryWeaponId", d.loadout.primaryWeaponId);
         if (typeof d.loadout.secondaryWeaponId === "string") {
@@ -563,6 +681,20 @@ export function validateDataDirectory(options?: {
         if (isRecord(d.muzzleFlash) && typeof d.muzzleFlash.spriteId === "string") {
           requireRef(rec, "sprite-manifest", "muzzleFlash.spriteId", d.muzzleFlash.spriteId);
         }
+      }
+
+      if (rec.schemaName === "item" && Array.isArray(d.reactionModifiers)) {
+        d.reactionModifiers.forEach((mod, i) => {
+          if (!isRecord(mod) || typeof mod.reactionId !== "string") return;
+          if (mod.reactionId !== "all" && !reactionIds.has(mod.reactionId)) {
+            errors.push({
+              filePath: rec.relPath,
+              schemaName: rec.schemaName,
+              code: "BROKEN_REACTION_REFERENCE",
+              message: `reactionModifiers[${i}].reactionId references missing reaction id "${mod.reactionId}"`,
+            });
+          }
+        });
       }
 
       if (rec.schemaName === "enemy") {

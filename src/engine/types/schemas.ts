@@ -1,4 +1,7 @@
-export type SchemaVersion = "1.0.0";
+export type SchemaVersion = "1.1.0";
+
+export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth";
+export type ElementType = WuXingElement | "none";
 
 export type Direction4 = "north" | "south" | "east" | "west";
 
@@ -21,9 +24,51 @@ export type PaletteLayer =
   | "actor"
   | "player_projectile"
   | "enemy_projectile"
+  | "element_vfx"
   | "ui";
 
 export type FallbackShape = "rect" | "circle" | "diamond" | "capsule" | "bar";
+
+export type ElementReactionEffectType =
+  | "dot_burn"
+  | "slow_pierce"
+  | "lava_zone"
+  | "root_regen"
+  | "knockback_armor"
+  | "vapor_burst"
+  | "temper_shatter";
+
+export interface ElementReactionRule {
+  id: string;
+  name: string;
+  description?: string;
+  triggerElements: [WuXingElement, WuXingElement];
+  effectType: ElementReactionEffectType;
+  durationMs: number;
+  damageMultiplier: number;
+  areaRadiusPx: number;
+  vfxSpriteId: string;
+  tickIntervalMs?: number;
+  slowMultiplier?: number;
+  knockbackPxPerSec?: number;
+  armorGrantAmount?: number;
+  healHalfHearts?: number;
+  internalCooldownMs?: number;
+  hitstopMs?: number;
+  color?: string;
+}
+
+export interface ElementReactionConfig {
+  schemaVersion: SchemaVersion;
+  id: string;
+  counterMatrix: Record<WuXingElement, WuXingElement>;
+  counterMultiplier: number;
+  resistedMultiplier: number;
+  shieldBreakBonus: number;
+  defaultMarkDurationMs?: number;
+  reactionInternalCooldownMs?: number;
+  reactions: ElementReactionRule[];
+}
 
 export interface SpriteAnimationSpec {
   row: number;
@@ -42,6 +87,7 @@ export interface SpriteManifestConfig {
   frameWidthPx: number;
   frameHeightPx: number;
   anchor: Vec2;
+  element?: ElementType;
   paletteLayer: PaletteLayer;
   fallback: {
     shape: FallbackShape;
@@ -53,10 +99,21 @@ export interface SpriteManifestConfig {
   animations: Record<string, SpriteAnimationSpec>;
 }
 
+export interface CharacterElementalBonuses {
+  damageBonusByElement?: Partial<Record<WuXingElement, number>>;
+  counterMultiplierBonus?: number;
+  reactionDamageBonus?: number;
+  shieldBreakBonus?: number;
+}
+
 export interface CharacterConfig {
   schemaVersion: SchemaVersion;
   id: string;
   name: string;
+  sectTitle: string;
+  spiritRoot: ElementType;
+  secondarySpiritRoot?: ElementType;
+  elementalBonuses: CharacterElementalBonuses;
   description?: string;
   spriteId: string;
   hitbox: {
@@ -92,18 +149,27 @@ export interface CharacterConfig {
   };
 }
 
+export type ArtifactForm =
+  | "flying_sword"
+  | "talisman"
+  | "staff"
+  | "fan"
+  | "formation_disc"
+  | "spirit_bow"
+  | "bell";
+
 export type WeaponArchetype =
   | "rapid"
   | "spread"
   | "precision"
-  | "beam_elemental"
+  | "beam"
   | "gimmick";
 
 export type WeaponFireMode = "semi" | "auto" | "burst" | "charge" | "beam";
 
 export type WeaponReloadEffect =
   | "none"
-  | "throw_gun"
+  | "throw_artifact"
   | "clear_bullets"
   | "crit_followup";
 
@@ -112,6 +178,8 @@ export interface WeaponConfig {
   id: string;
   name: string;
   description?: string;
+  element: ElementType;
+  artifactForm: ArtifactForm;
   spriteId: string;
   rarity: Rarity;
   archetype: WeaponArchetype;
@@ -155,10 +223,18 @@ export type ProjectileFaction = "player" | "enemy" | "neutral";
 
 export type StatusEffectType = "burn" | "freeze" | "poison" | "shock";
 
+export interface ApplyElementStatusConfig {
+  element: WuXingElement;
+  durationMs: number;
+  stacks: number;
+}
+
 export interface ProjectileConfig {
   schemaVersion: SchemaVersion;
   id: string;
   faction: ProjectileFaction;
+  element: ElementType;
+  applyElementStatus?: ApplyElementStatusConfig | null;
   spriteId?: string | null;
   speedPxPerSec: number;
   radiusPx: number;
@@ -202,6 +278,14 @@ export type AttackPatternType =
   | "hazard_zone"
   | "summon";
 
+export interface ElementalShieldConfig {
+  element: WuXingElement;
+  maxShieldHp: number;
+  counterBreakMultiplier: number;
+  regenDelayMs?: number;
+  staggerOnBreakMs?: number;
+}
+
 export interface EnemyAttackPattern {
   id: string;
   name?: string;
@@ -229,6 +313,8 @@ export interface EnemyConfig {
   id: string;
   name: string;
   description?: string;
+  element: ElementType;
+  elementalShield?: ElementalShieldConfig | null;
   role: EnemyRole;
   isBoss: boolean;
   spriteId: string;
@@ -263,11 +349,27 @@ export interface EnemyConfig {
   };
 }
 
+export type CultivationCategory =
+  | "talisman"
+  | "pill"
+  | "treasure"
+  | "dao_fruit"
+  | "pickup";
+
+export interface ReactionModifierConfig {
+  reactionId: string;
+  damageMultiplierAdd?: number;
+  areaRadiusBonusPx?: number;
+  durationBonusMs?: number;
+}
+
 export interface ItemConfig {
   schemaVersion: SchemaVersion;
   id: string;
   name: string;
   description?: string;
+  element: ElementType;
+  cultivationCategory: CultivationCategory;
   itemType: "active" | "passive" | "pickup" | "relic";
   category:
     | "bullet_mod"
@@ -284,6 +386,7 @@ export interface ItemConfig {
     cooldownType: "damage" | "time" | "rooms" | "single_use";
     cooldownValue: number;
     effectType:
+      | "sword_ward"
       | "refill_current_weapon_ammo"
       | "lockpick_chest"
       | "time_slow_field"
@@ -317,10 +420,13 @@ export interface ItemConfig {
       | "activeItemSlots"
       | "projectileBounce"
       | "projectilePierce"
-      | "projectileSpeedMultiplier";
+      | "projectileSpeedMultiplier"
+      | "counterMultiplierBonus"
+      | "reactionDamageBonus";
     op: "add" | "multiply" | "set";
     value: number;
   }>;
+  reactionModifiers?: ReactionModifierConfig[];
   synergyTags: string[];
 }
 
@@ -334,15 +440,21 @@ export type RoomType =
   | "boss";
 
 export type RoomPropType =
-  | "flippable_table"
-  | "explosive_barrel"
-  | "chest_weapon"
-  | "chest_item"
+  | "stone_table"
+  | "talisman_screen"
+  | "alchemy_furnace"
+  | "spirit_oil"
+  | "spirit_pool"
+  | "poison_mist"
+  | "abyss"
+  | "spike_array"
+  | "chest_artifact"
+  | "chest_treasure"
   | "shop_pedestal"
-  | "shrine"
+  | "dao_altar"
   | "pillar"
-  | "rolling_log"
-  | "exit_portal";
+  | "rolling_boulder"
+  | "exit_formation";
 
 export interface RoomPropPlacement {
   propType: RoomPropType;
@@ -392,6 +504,7 @@ export interface RoomTemplateConfig {
  */
 export interface ReadonlyHudSnapshot {
   readonly tick: number;
+  readonly spiritRoot: ElementType;
   readonly halfHearts: number;
   readonly maxHalfHearts: number;
   readonly armor: number;
@@ -400,6 +513,7 @@ export interface ReadonlyHudSnapshot {
   readonly weapons: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
+    readonly element: ElementType;
     readonly infiniteAmmo: boolean;
     readonly magazineAmmo: number;
     readonly magazineSize: number;
@@ -413,4 +527,5 @@ export interface ReadonlyHudSnapshot {
   readonly activeProjectiles: number;
   readonly nearFlippableTable: boolean;
   readonly playerDead: boolean;
+  readonly lastReactionLabel: string | null;
 }

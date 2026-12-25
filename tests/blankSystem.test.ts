@@ -10,9 +10,9 @@ import {
 } from "../src/world/sandboxData.js";
 
 describe("BlankSystem (清弹技)", () => {
-  const playerProj = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_pistol")!;
-  const enemyProj = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_orb")!;
-  const sniperCfg = SANDBOX_ENEMIES.find((e) => e.id === "enemy_sniper_kin")!;
+  const playerProj = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_qingfeng")!;
+  const enemyProj = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_wood_orb")!;
+  const sniperCfg = SANDBOX_ENEMIES.find((e) => e.id === "enemy_earth_sniper_golem")!;
 
   it("consumes 1 blank, clears enemy bullets while keeping player bullets, knocks back & interrupts sniper telegraph", () => {
     const blanks = new BlankSystem(2, 2);

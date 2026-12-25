@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 import {
   createSchemaValidator,
   validateDataDirectory,
+  validateElementReactionRules,
   validateEnemyLootRanges,
   validateRoomGeometry,
   type SchemaName,
 } from "../scripts/data-validator.js";
 import {
   SANDBOX_CHARACTER,
+  SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
   SANDBOX_PROJECTILES,
   SANDBOX_ROOM,
@@ -21,6 +23,7 @@ import {
 const FIXTURES_DIR = path.resolve(process.cwd(), "tests", "fixtures");
 const ALL_SCHEMAS: readonly SchemaName[] = [
   "character",
+  "element-reaction",
   "weapon",
   "projectile",
   "enemy",
@@ -33,14 +36,14 @@ function readJson(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, "utf-8"));
 }
 
-describe("JSON Schema Draft 2020-12 data validator", () => {
+describe("JSON Schema Draft 2020-12 data validator (v1.1.0 — 8 schemas)", () => {
   const registry = createSchemaValidator();
 
-  it("dynamically loads all 7 frozen schemas from docs/schemas", () => {
+  it("dynamically loads all 8 frozen v1.1 schemas from docs/schemas", () => {
     for (const schema of ALL_SCHEMAS) {
       expect(registry.schemaNames).toContain(schema);
     }
-    expect(registry.schemaNames.length).toBeGreaterThanOrEqual(7);
+    expect(registry.schemaNames.length).toBe(8);
   });
 
   for (const schema of ALL_SCHEMAS) {
@@ -59,22 +62,36 @@ describe("JSON Schema Draft 2020-12 data validator", () => {
     });
   }
 
-  it("validates all built-in sandboxData configs against frozen schemas", () => {
-    expect(registry.validate("character", SANDBOX_CHARACTER).valid).toBe(true);
+  it("validates all built-in v1.1 sandboxData configs & reaction table against frozen schemas", () => {
+    const reactRes = registry.validate("element-reaction", SANDBOX_ELEMENT_REACTIONS);
+    expect(reactRes.valid, reactRes.errors.join("\n")).toBe(true);
+    expect(
+      validateElementReactionRules("element-reactions.json", SANDBOX_ELEMENT_REACTIONS),
+    ).toHaveLength(0);
+
+    const charRes = registry.validate("character", SANDBOX_CHARACTER);
+    expect(charRes.valid, charRes.errors.join("\n")).toBe(true);
+
     for (const wpn of SANDBOX_WEAPONS) {
-      expect(registry.validate("weapon", wpn).valid, wpn.id).toBe(true);
+      const res = registry.validate("weapon", wpn);
+      expect(res.valid, `${wpn.id}: ${res.errors.join("\n")}`).toBe(true);
     }
     for (const proj of SANDBOX_PROJECTILES) {
-      expect(registry.validate("projectile", proj).valid, proj.id).toBe(true);
+      const res = registry.validate("projectile", proj);
+      expect(res.valid, `${proj.id}: ${res.errors.join("\n")}`).toBe(true);
     }
     for (const enemy of SANDBOX_ENEMIES) {
-      expect(registry.validate("enemy", enemy).valid, enemy.id).toBe(true);
+      const res = registry.validate("enemy", enemy);
+      expect(res.valid, `${enemy.id}: ${res.errors.join("\n")}`).toBe(true);
       expect(validateEnemyLootRanges(enemy.id, enemy)).toHaveLength(0);
     }
-    expect(registry.validate("room-template", SANDBOX_ROOM).valid).toBe(true);
+    const roomRes = registry.validate("room-template", SANDBOX_ROOM);
+    expect(roomRes.valid, roomRes.errors.join("\n")).toBe(true);
     expect(validateRoomGeometry(SANDBOX_ROOM.id, SANDBOX_ROOM)).toHaveLength(0);
+
     for (const spr of SANDBOX_SPRITE_MANIFESTS) {
-      expect(registry.validate("sprite-manifest", spr).valid, spr.id).toBe(true);
+      const res = registry.validate("sprite-manifest", spr);
+      expect(res.valid, `${spr.id}: ${res.errors.join("\n")}`).toBe(true);
     }
   });
 
@@ -98,8 +115,8 @@ describe("JSON Schema Draft 2020-12 data validator", () => {
     }
   });
 
-  it("validates a complete linked dataset and catches broken cross-references & geometry bugs", () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-"));
+  it("validates a complete linked v1.1 dataset (including data/element-reactions.json) and catches cross-reference & WuXing consistency bugs", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-v11-"));
     try {
       const write = (rel: string, obj: unknown) => {
         const full = path.join(tmpDir, rel);
@@ -107,48 +124,54 @@ describe("JSON Schema Draft 2020-12 data validator", () => {
         fs.writeFileSync(full, JSON.stringify(obj, null, 2), "utf-8");
       };
 
-      // Write coherent linked dataset
-      write("sprites/spr_char_veteran_marine.json", readJson(path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json")));
-      write("sprites/spr_wpn_service_pistol.json", {
-        ...(readJson(path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json")) as Record<string, unknown>),
-        id: "spr_wpn_service_pistol",
-      });
-      write("sprites/spr_enemy_bullet_kin.json", {
-        ...(readJson(path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json")) as Record<string, unknown>),
-        id: "spr_enemy_bullet_kin",
-      });
-      write("sprites/spr_item_ammo_drop.json", {
-        ...(readJson(path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json")) as Record<string, unknown>),
-        id: "spr_item_ammo_drop",
-      });
-      write("projectiles/proj_player_pistol.json", readJson(path.join(FIXTURES_DIR, "valid", "projectile.valid.json")));
-      write("weapons/wpn_service_pistol.json", readJson(path.join(FIXTURES_DIR, "valid", "weapon.valid.json")));
-      write("items/item_ammo_drop.json", readJson(path.join(FIXTURES_DIR, "valid", "item.valid.json")));
-      write("characters/char_veteran_marine.json", readJson(path.join(FIXTURES_DIR, "valid", "character.valid.json")));
-      write("enemies/enemy_bullet_kin.json", readJson(path.join(FIXTURES_DIR, "valid", "enemy.valid.json")));
+      const baseSprite = readJson(
+        path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json"),
+      ) as Record<string, unknown>;
+
+      write("sprites/spr_char_metal_sword.json", baseSprite);
+      write("sprites/spr_wpn_qingfeng_sword.json", { ...baseSprite, id: "spr_wpn_qingfeng_sword" });
+      write("sprites/spr_enemy_wood_puppet.json", { ...baseSprite, id: "spr_enemy_wood_puppet" });
+      write("sprites/spr_item_sword_ward.json", { ...baseSprite, id: "spr_item_sword_ward" });
+      write("sprites/spr_vfx_react_fenlin.json", { ...baseSprite, id: "spr_vfx_react_fenlin", paletteLayer: "element_vfx" });
+      write("sprites/spr_vfx_react_hanfeng.json", { ...baseSprite, id: "spr_vfx_react_hanfeng", paletteLayer: "element_vfx" });
+
+      write("element-reactions.json", readJson(path.join(FIXTURES_DIR, "valid", "element-reaction.valid.json")));
+      write("projectiles/proj_player_qingfeng.json", readJson(path.join(FIXTURES_DIR, "valid", "projectile.valid.json")));
+      write("weapons/wpn_qingfeng_sword.json", readJson(path.join(FIXTURES_DIR, "valid", "weapon.valid.json")));
+      write("items/item_sword_ward.json", readJson(path.join(FIXTURES_DIR, "valid", "item.valid.json")));
+      write("characters/char_metal_sword.json", readJson(path.join(FIXTURES_DIR, "valid", "character.valid.json")));
+      write("enemies/enemy_wood_puppet.json", readJson(path.join(FIXTURES_DIR, "valid", "enemy.valid.json")));
       write("rooms/room_combat_test_01.json", readJson(path.join(FIXTURES_DIR, "valid", "room-template.valid.json")));
 
       const okRes = validateDataDirectory({ dataDir: tmpDir });
       expect(okRes.ok, okRes.errors.map((e) => e.message).join("\n")).toBe(true);
-      expect(okRes.filesChecked).toBe(10);
+      expect(okRes.filesChecked).toBe(13);
 
-      // Break cross-reference & room geometry
+      // Inject self-loop counterMatrix, broken reaction reference, and room geometry mismatch
+      write("element-reactions.json", {
+        ...(readJson(path.join(FIXTURES_DIR, "valid", "element-reaction.valid.json")) as Record<string, unknown>),
+        counterMatrix: {
+          metal: "metal",
+          wood: "earth",
+          earth: "water",
+          water: "fire",
+          fire: "metal",
+        },
+      });
+      write("items/item_sword_ward.json", {
+        ...(readJson(path.join(FIXTURES_DIR, "valid", "item.valid.json")) as Record<string, unknown>),
+        reactionModifiers: [{ reactionId: "react_missing_one", damageMultiplierAdd: 0.2 }],
+      });
       write("rooms/room_combat_test_01.json", {
         ...(readJson(path.join(FIXTURES_DIR, "valid", "room-template.valid.json")) as Record<string, unknown>),
-        widthTiles: 10, // mismatches 9-char grid rows
-        waves: [
-          {
-            waveIndex: 0,
-            trigger: "on_enter",
-            spawns: [{ enemyId: "enemy_nonexistent", tileX: 6, tileY: 3 }],
-          },
-        ],
+        widthTiles: 10,
       });
 
       const badRes = validateDataDirectory({ dataDir: tmpDir });
       expect(badRes.ok).toBe(false);
+      expect(badRes.errors.some((e) => e.code === "WUXING_COUNTER_SELF_LOOP")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REACTION_REFERENCE")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "ROOM_GRID_WIDTH_MISMATCH")).toBe(true);
-      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE")).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

@@ -12,9 +12,9 @@ function makeProjectileMap(): Map<string, ProjectileConfig> {
 }
 
 describe("WeaponSystem (有限弹药、换弹与切枪)", () => {
-  it("handles infinite-ammo starter pistol without consuming reserve ammo", () => {
+  it("handles infinite-ammo starter flying sword without consuming reserve ammo", () => {
     const ws = new WeaponSystem(SANDBOX_WEAPONS, makeProjectileMap(), () => 0.5);
-    expect(ws.activeSlot.config.id).toBe("wpn_service_pistol");
+    expect(ws.activeSlot.config.id).toBe("wpn_qingfeng_sword");
     expect(ws.activeSlot.magazineAmmo).toBe(10);
 
     // Fire 3 shots

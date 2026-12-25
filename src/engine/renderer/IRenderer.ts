@@ -1,5 +1,7 @@
 import type {
+  ElementType,
   FallbackShape,
+  ProjectileFaction,
   SpriteManifestConfig,
   WeaponConfig,
 } from "../types/schemas.js";
@@ -103,6 +105,8 @@ export interface ProjectileDrawCommand {
   x: number;
   y: number;
   radiusPx: number;
+  faction: ProjectileFaction;
+  element: ElementType;
   coreColor: string;
   outlineColor: string;
   spriteId?: string | null;

@@ -81,7 +81,7 @@ describe("Dodge Roll integration in CombatSandboxSimulation", () => {
     expect(sim.dodgeRoll.state).toBe("ROLL_INVULNERABLE");
 
     // Spawn enemy bullet directly on top of player while invulnerable
-    const enemyOrb = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_orb")!;
+    const enemyOrb = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_wood_orb")!;
     sim.projectilePool.acquire({
       config: enemyOrb,
       ownerId: "enemy_test",

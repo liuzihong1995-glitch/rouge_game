@@ -1,10 +1,12 @@
-import { PALETTE, TILE_SIZE } from "../engine/constants.js";
+import { PALETTE, TILE_SIZE, WUXING_PALETTE } from "../engine/constants.js";
 import type { InputSnapshot } from "../engine/input.js";
 import type { CameraTransform, IRenderer } from "../engine/renderer/IRenderer.js";
 import type {
   CharacterConfig,
+  ElementReactionConfig,
   EnemyConfig,
   ProjectileConfig,
+  ReactionModifierConfig,
   ReadonlyHudSnapshot,
   RoomTemplateConfig,
   SpriteManifestConfig,
@@ -14,6 +16,11 @@ import type {
 import { BlankSystem } from "../systems/blankSystem.js";
 import { DamagePipeline } from "../systems/damagePipeline.js";
 import { DodgeRollMachine } from "../systems/dodgeRoll.js";
+import {
+  ElementReactionEngine,
+  type ActiveHazardZone,
+  type TriggeredReactionOutput,
+} from "../systems/elementReactionSystem.js";
 import { EnemySystem, type EnemyEntity } from "../systems/enemySystem.js";
 import { GameFeelSystem } from "../systems/gameFeel.js";
 import { ProjectilePool } from "../systems/projectilePool.js";
@@ -27,6 +34,7 @@ import { WeaponSystem, type RngFn } from "../systems/weaponSystem.js";
 import { RoomWorld } from "./room.js";
 import {
   SANDBOX_CHARACTER,
+  SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
   SANDBOX_PROJECTILES,
   SANDBOX_ROOM,
@@ -41,6 +49,8 @@ export interface SandboxSimulationConfig {
   enemies?: readonly EnemyConfig[];
   room?: RoomTemplateConfig;
   spriteManifests?: readonly SpriteManifestConfig[];
+  elementReactions?: ElementReactionConfig;
+  reactionModifiers?: readonly ReactionModifierConfig[];
   projectilePoolCapacity?: number;
   rng?: RngFn;
 }
@@ -61,8 +71,19 @@ export interface PlayerRuntimeState {
   dead: boolean;
 }
 
+export interface ElementReactionEventRecord {
+  tick: number;
+  targetId: string;
+  reactionId: string;
+  name: string;
+  effectType: TriggeredReactionOutput["effectType"];
+  x: number;
+  y: number;
+  damage: number;
+}
+
 /**
- * Deterministic, DOM-free single-room combat feel sandbox simulation.
+ * Deterministic, DOM-free single-room WuXing Xianxia combat sandbox simulation.
  * Runs identically in browser 60Hz loop and Node/Vitest automated tests.
  */
 export class CombatSandboxSimulation {
@@ -81,10 +102,18 @@ export class CombatSandboxSimulation {
   public readonly projectilePool: ProjectilePool;
   public readonly gameFeel: GameFeelSystem;
   public readonly damagePipeline: DamagePipeline;
+  public readonly elementEngine: ElementReactionEngine;
 
+  public readonly activeHazardZones: ActiveHazardZone[] = [];
+  public readonly reactionEvents: ElementReactionEventRecord[] = [];
+
+  private readonly reactionModifiers: readonly ReactionModifierConfig[];
   private readonly rng: RngFn;
   private tickCounter = 0;
+  private nextZoneId = 1;
   private aimWorldPos: Vec2 = { x: 240, y: 192 };
+  private lastReactionLabel: string | null = null;
+  private lastReactionBannerMs = 0;
 
   constructor(options?: SandboxSimulationConfig) {
     this.characterConfig = options?.character ?? SANDBOX_CHARACTER;
@@ -93,6 +122,7 @@ export class CombatSandboxSimulation {
     const enemies = options?.enemies ?? SANDBOX_ENEMIES;
     const roomTemplate = options?.room ?? SANDBOX_ROOM;
     this.spriteManifests = options?.spriteManifests ?? SANDBOX_SPRITE_MANIFESTS;
+    this.reactionModifiers = options?.reactionModifiers ?? [];
     this.rng = options?.rng ?? Math.random;
 
     const projMap = new Map<string, ProjectileConfig>();
@@ -119,6 +149,9 @@ export class CombatSandboxSimulation {
     this.projectilePool = new ProjectilePool(options?.projectilePoolCapacity ?? 512);
     this.gameFeel = new GameFeelSystem();
     this.damagePipeline = new DamagePipeline();
+    this.elementEngine = new ElementReactionEngine(
+      options?.elementReactions ?? SANDBOX_ELEMENT_REACTIONS,
+    );
 
     const spawnX = 3 * this.room.tileSize + this.room.tileSize / 2;
     const spawnY = 7 * this.room.tileSize + this.room.tileSize / 2;
@@ -170,6 +203,11 @@ export class CombatSandboxSimulation {
     this.player.recoilVy = 0;
     this.player.dead = false;
 
+    this.activeHazardZones.length = 0;
+    this.reactionEvents.length = 0;
+    this.lastReactionLabel = null;
+    this.lastReactionBannerMs = 0;
+
     this.dodgeRoll.reset();
     this.weaponSystem.refillAllAmmo();
     this.weaponSystem.switchToSlot(0);
@@ -190,6 +228,13 @@ export class CombatSandboxSimulation {
     }
 
     this.gameFeel.step(dtSec);
+    if (this.lastReactionBannerMs > 0) {
+      this.lastReactionBannerMs = Math.max(0, this.lastReactionBannerMs - dtMs);
+      if (this.lastReactionBannerMs <= 0) {
+        this.lastReactionLabel = null;
+      }
+    }
+
     if (this.gameFeel.consumeHitstop(dtMs)) {
       return;
     }
@@ -198,7 +243,6 @@ export class CombatSandboxSimulation {
       return;
     }
 
-    // Decrement transient player timers
     if (this.player.hurtInvulnMs > 0) {
       this.player.hurtInvulnMs = Math.max(0, this.player.hurtInvulnMs - dtMs);
     }
@@ -235,7 +279,7 @@ export class CombatSandboxSimulation {
       }
     }
 
-    // Table flip interaction (E)
+    // Stone table / talisman screen flip interaction (E)
     if (input.interactPressed && !this.dodgeRoll.isRolling) {
       const flip = this.tableSystem.tryFlipNearest(
         { x: this.player.x, y: this.player.y },
@@ -247,7 +291,7 @@ export class CombatSandboxSimulation {
           flip.table.x,
           flip.table.y,
           flip.table.flipClearRadiusPx,
-          "#F5B82E",
+          PALETTE.ui.accent,
           160,
         );
         this.gameFeel.spawnDebris(
@@ -286,15 +330,15 @@ export class CombatSandboxSimulation {
       const rollDirX = moveLen > 0 ? moveDirX : Math.cos(aimAngle);
       const rollDirY = moveLen > 0 ? moveDirY : Math.sin(aimAngle);
       if (this.dodgeRoll.tryStart(rollDirX, rollDirY)) {
-        // Rolling interrupts active reload deterministically
         this.weaponSystem.cancelReload();
       }
     }
 
-    // Step dodge roll and weapon cooldowns/reload
+    // Step dodge roll, weapons, tables, and hazard zones
     this.dodgeRoll.step(dtMs);
     this.weaponSystem.step(dtMs);
     this.tableSystem.step(dtMs);
+    this.stepHazardZones(dtMs);
 
     // Compute player displacement
     const baseSpeed = this.characterConfig.stats.moveSpeedPxPerSec;
@@ -336,7 +380,7 @@ export class CombatSandboxSimulation {
     this.player.x = moved.x;
     this.player.y = moved.y;
 
-    // Safe floor tracking & pit fall handling
+    // Safe floor tracking & abyss pit fall handling
     if (!this.dodgeRoll.isAirborne) {
       if (this.room.isOverPit(this.player.x, this.player.y)) {
         this.handlePlayerPitFall();
@@ -345,7 +389,7 @@ export class CombatSandboxSimulation {
       }
     }
 
-    // Separated weapon transform & shooting
+    // Separated artifact transform & firing
     const activeSlot = this.weaponSystem.activeSlot;
     const wpnTransform = computeWeaponTransform(
       { x: this.player.x, y: this.player.y },
@@ -380,13 +424,13 @@ export class CombatSandboxSimulation {
         });
       }
 
-      // Game feel: muzzle flash, shell casing, recoil pushback, directional opposite camera shake
       const flashCfg = shot.weapon.muzzleFlash;
+      const elemPal = WUXING_PALETTE[shot.weapon.element];
       this.gameFeel.spawnMuzzleFlash(
         muzzle.muzzleWorldX,
         muzzle.muzzleWorldY,
         flashCfg?.durationMs ?? 28,
-        flashCfg?.color ?? "#FFF8C4",
+        flashCfg?.color ?? elemPal.core,
         shot.weapon.archetype === "spread" ? 8 : 6,
       );
 
@@ -395,7 +439,7 @@ export class CombatSandboxSimulation {
           muzzle.mountX,
           muzzle.mountY,
           muzzle.aimAngleRad,
-          shot.weapon.shellCasing.color ?? "#EAB308",
+          shot.weapon.shellCasing.color ?? elemPal.outline,
           this.rng,
         );
       }
@@ -414,7 +458,7 @@ export class CombatSandboxSimulation {
       );
     }
 
-    // Step enemies
+    // Step enemies (including WuXing mark/DoT/slow ticking)
     const enemyTableBlockers = this.tableSystem.getMovementBlockers(false);
     this.enemySystem.step(
       dtSec,
@@ -433,9 +477,10 @@ export class CombatSandboxSimulation {
             !allowPits,
           ),
       },
+      this.elementEngine,
     );
 
-    // Step projectiles & resolve collisions
+    // Step projectiles & resolve collisions + WuXing counter/reaction pipeline
     this.stepProjectiles(dtSec, dtMs);
 
     // Enemy contact damage check against player
@@ -456,6 +501,7 @@ export class CombatSandboxSimulation {
   public getHudSnapshot(): ReadonlyHudSnapshot {
     return {
       tick: this.tickCounter,
+      spiritRoot: this.characterConfig.spiritRoot,
       halfHearts: this.player.halfHearts,
       maxHalfHearts: this.player.maxHalfHearts,
       armor: this.player.armor,
@@ -464,6 +510,7 @@ export class CombatSandboxSimulation {
       weapons: this.weaponSystem.allSlots.map((slot) => ({
         id: slot.config.id,
         name: slot.config.name,
+        element: slot.config.element,
         infiniteAmmo: slot.config.infiniteAmmo,
         magazineAmmo: slot.magazineAmmo,
         magazineSize: slot.config.magazineSize,
@@ -478,6 +525,7 @@ export class CombatSandboxSimulation {
       nearFlippableTable:
         this.tableSystem.findNearestFlippable({ x: this.player.x, y: this.player.y }) !== null,
       playerDead: this.player.dead,
+      lastReactionLabel: this.lastReactionLabel,
     };
   }
 
@@ -488,24 +536,27 @@ export class CombatSandboxSimulation {
     // 1. Background tiles
     this.room.render(renderer);
 
-    // 2. Floor decals (settled shell casings)
+    // 2. Floor decals (settled casings + active elemental hazard zones like lava_zone)
     this.gameFeel.renderFloorLayer(renderer);
+    this.renderHazardZones(renderer);
 
-    // 3. Flippable wooden tables
+    // 3. Flippable stone tables / talisman screens
     this.renderTables(renderer);
 
-    // 4. Enemies + sniper red laser telegraph
+    // 4. Enemies + sniper red laser telegraph + WuXing shield + element mark diamond
     this.renderEnemies(renderer);
 
-    // 5. Player + separated 360-degree weapon layer
+    // 5. Player + separated 360-degree rotating artifact layer
     this.renderPlayer(renderer);
 
-    // 6. High-contrast projectiles (player & enemy)
+    // 6. High-contrast projectiles (WuXing player vs warm-bordered enemy)
     this.projectilePool.forEachActive((proj) => {
       renderer.drawProjectile({
         x: proj.x,
         y: proj.y,
         radiusPx: proj.radiusPx,
+        faction: proj.faction,
+        element: proj.config.element,
         coreColor: proj.config.coreColor,
         outlineColor: proj.config.outlineColor,
         spriteId: proj.config.spriteId,
@@ -534,6 +585,29 @@ export class CombatSandboxSimulation {
         const wx = spawn.tileX * this.room.tileSize + this.room.tileSize / 2;
         const wy = spawn.tileY * this.room.tileSize + this.room.tileSize / 2;
         this.enemySystem.spawn(`${spawn.enemyId}_${spawnIdx++}`, cfg, wx, wy);
+      }
+    }
+  }
+
+  private stepHazardZones(dtMs: number): void {
+    for (let i = this.activeHazardZones.length - 1; i >= 0; i--) {
+      const zone = this.activeHazardZones[i]!;
+      zone.remainingMs -= dtMs;
+      zone.tickAccumulatorMs += dtMs;
+
+      while (zone.tickAccumulatorMs >= zone.tickIntervalMs) {
+        zone.tickAccumulatorMs -= zone.tickIntervalMs;
+        for (const enemy of this.enemySystem.allEnemies) {
+          if (!enemy.alive) continue;
+          const dist = Math.hypot(enemy.x - zone.x, enemy.y - zone.y);
+          if (dist <= zone.radiusPx + Math.max(enemy.halfW, enemy.halfH)) {
+            enemy.takeDamage(zone.damagePerTick);
+          }
+        }
+      }
+
+      if (zone.remainingMs <= 0) {
+        this.activeHazardZones.splice(i, 1);
       }
     }
   }
@@ -632,7 +706,9 @@ export class CombatSandboxSimulation {
     }
   }
 
-  private resolvePlayerProjectileVsEnemies(p: ReturnType<ProjectilePool["getActiveList"]>[number]): void {
+  private resolvePlayerProjectileVsEnemies(
+    p: ReturnType<ProjectilePool["getActiveList"]>[number],
+  ): void {
     for (const enemy of this.enemySystem.allEnemies) {
       if (!enemy.alive || !p.active) continue;
       if (p.hitEntityIds.has(enemy.id)) continue;
@@ -649,7 +725,7 @@ export class CombatSandboxSimulation {
 
       p.hitEntityIds.add(enemy.id);
 
-      const resolution = this.damagePipeline.resolve({
+      const pipelineRes = this.damagePipeline.resolve({
         sourceType: "projectile",
         sourceFaction: p.faction,
         targetId: enemy.id,
@@ -658,14 +734,74 @@ export class CombatSandboxSimulation {
         projectile: p.config,
       });
 
-      if (!resolution.cancelled && resolution.finalDamage > 0) {
+      if (!pipelineRes.cancelled && pipelineRes.finalDamage > 0) {
+        const shieldCfg = enemy.config.elementalShield;
+        const elemDamage = this.elementEngine.computeElementalDamage({
+          baseDamage: pipelineRes.finalDamage,
+          attackElement: p.config.element,
+          targetElement: enemy.element,
+          attackerBonuses: this.characterConfig.elementalBonuses,
+          shield:
+            shieldCfg && enemy.shieldHp > 0
+              ? {
+                  element: shieldCfg.element,
+                  currentHp: enemy.shieldHp,
+                  counterBreakMultiplier: shieldCfg.counterBreakMultiplier,
+                  staggerOnBreakMs: shieldCfg.staggerOnBreakMs,
+                }
+              : null,
+        });
+
+        // Apply shield absorption & break stagger
+        if (elemDamage.shieldDamage > 0) {
+          enemy.shieldHp = elemDamage.remainingShieldHp;
+          enemy.hitFlashMs = 42;
+          if (elemDamage.shieldBroken) {
+            enemy.shieldRegenTimerMs = 0;
+            enemy.interruptAttack(elemDamage.staggerOnBreakMs);
+            this.gameFeel.triggerHitstop(30);
+            this.gameFeel.spawnShockwave(
+              enemy.x,
+              enemy.y,
+              44,
+              WUXING_PALETTE[p.config.element].outline,
+              180,
+            );
+            this.setReactionBanner(`破盾! (${WUXING_PALETTE[p.config.element].label}克${shieldCfg ? WUXING_PALETTE[shieldCfg.element].label : ""})`);
+          }
+        }
+
+        // Apply body damage + knockback
         const vLen = Math.hypot(p.vx, p.vy) || 1;
         const kb = p.config.knockbackPxPerSec ?? 0;
-        const killed = enemy.takeDamage(
-          resolution.finalDamage,
-          (p.vx / vLen) * kb,
-          (p.vy / vLen) * kb,
-        );
+        let killed = false;
+        if (elemDamage.bodyDamage > 0) {
+          killed = enemy.takeDamage(
+            elemDamage.bodyDamage,
+            (p.vx / vLen) * kb,
+            (p.vy / vLen) * kb,
+          );
+        }
+
+        // Process WuXing element mark & dual-element reaction
+        if (enemy.alive && p.config.applyElementStatus) {
+          const triggerBase =
+            elemDamage.bodyDamage > 0 ? elemDamage.bodyDamage : elemDamage.rawDamage;
+          const statusRes = this.elementEngine.processElementStatus({
+            targetState: enemy.elementState,
+            incoming: p.config.applyElementStatus,
+            triggerDamage: triggerBase,
+            attackerBonuses: this.characterConfig.elementalBonuses,
+            reactionModifiers: this.reactionModifiers,
+          });
+
+          if (statusRes.action === "reacted" && statusRes.reaction) {
+            const reactKilled = this.executeReactionEffect(enemy, statusRes.reaction);
+            if (reactKilled) {
+              killed = true;
+            }
+          }
+        }
 
         this.gameFeel.spawnDebris(
           p.x,
@@ -679,7 +815,6 @@ export class CombatSandboxSimulation {
 
         const activeWeaponHitstop = this.weaponSystem.activeSlot.config.hitstopMs ?? 0;
         if (killed) {
-          // Standard ~30ms (~2 frames) kill hitstop
           this.gameFeel.triggerHitstop(Math.max(30, activeWeaponHitstop));
           this.gameFeel.triggerDirectionalShake(p.vx, p.vy, 3.5, 95);
         } else if (activeWeaponHitstop > 0) {
@@ -694,6 +829,125 @@ export class CombatSandboxSimulation {
         break;
       }
     }
+  }
+
+  private executeReactionEffect(
+    primaryTarget: EnemyEntity,
+    reaction: TriggeredReactionOutput,
+  ): boolean {
+    let primaryKilled = false;
+
+    this.reactionEvents.push({
+      tick: this.tickCounter,
+      targetId: primaryTarget.id,
+      reactionId: reaction.reactionId,
+      name: reaction.name,
+      effectType: reaction.effectType,
+      x: primaryTarget.x,
+      y: primaryTarget.y,
+      damage: reaction.reactionDamage,
+    });
+
+    this.setReactionBanner(
+      `${reaction.name} (${WUXING_PALETTE[reaction.elements[0]].label}+${WUXING_PALETTE[reaction.elements[1]].label})`,
+    );
+
+    this.gameFeel.spawnShockwave(
+      primaryTarget.x,
+      primaryTarget.y,
+      Math.max(32, reaction.areaRadiusPx),
+      reaction.color,
+      240,
+    );
+    if (reaction.hitstopMs > 0) {
+      this.gameFeel.triggerHitstop(reaction.hitstopMs);
+    }
+
+    const targetsInArea = this.enemySystem.allEnemies.filter(
+      (e) =>
+        e.alive &&
+        (e.id === primaryTarget.id ||
+          (reaction.areaRadiusPx > 0 &&
+            Math.hypot(e.x - primaryTarget.x, e.y - primaryTarget.y) <=
+              reaction.areaRadiusPx)),
+    );
+
+    if (reaction.effectType === "dot_burn") {
+      for (const t of targetsInArea) {
+        this.elementEngine.applyDotBurn(t.elementState, reaction);
+      }
+    } else if (
+      reaction.effectType === "slow_pierce" ||
+      reaction.effectType === "vapor_burst" ||
+      reaction.effectType === "temper_shatter"
+    ) {
+      for (const t of targetsInArea) {
+        this.elementEngine.applySlow(
+          t.elementState,
+          reaction.slowMultiplier,
+          reaction.durationMs,
+        );
+        const died = t.takeDamage(reaction.reactionDamage);
+        if (t.id === primaryTarget.id && died) {
+          primaryKilled = true;
+        }
+      }
+    } else if (reaction.effectType === "lava_zone") {
+      const tickInterval = Math.max(50, reaction.tickIntervalMs);
+      const totalTicks = Math.max(1, Math.floor(reaction.durationMs / tickInterval));
+      this.activeHazardZones.push({
+        id: `zone_${this.nextZoneId++}`,
+        reactionId: reaction.reactionId,
+        x: primaryTarget.x,
+        y: primaryTarget.y,
+        radiusPx: Math.max(24, reaction.areaRadiusPx),
+        damagePerTick: reaction.reactionDamage / totalTicks,
+        tickIntervalMs: tickInterval,
+        tickAccumulatorMs: 0,
+        remainingMs: Math.max(500, reaction.durationMs),
+        color: reaction.color,
+      });
+    } else if (reaction.effectType === "root_regen") {
+      for (const t of targetsInArea) {
+        this.elementEngine.applySlow(t.elementState, reaction.slowMultiplier, reaction.durationMs);
+        const died = t.takeDamage(reaction.reactionDamage);
+        if (t.id === primaryTarget.id && died) {
+          primaryKilled = true;
+        }
+      }
+      if (reaction.healHalfHearts > 0) {
+        this.player.halfHearts = Math.min(
+          this.player.maxHalfHearts,
+          this.player.halfHearts + reaction.healHalfHearts,
+        );
+      }
+    } else if (reaction.effectType === "knockback_armor") {
+      for (const t of targetsInArea) {
+        const dx = t.x - primaryTarget.x;
+        const dy = t.y - primaryTarget.y;
+        const dist = Math.hypot(dx, dy);
+        const nx = dist > 1e-4 ? dx / dist : Math.cos(this.player.facingAngleRad);
+        const ny = dist > 1e-4 ? dy / dist : Math.sin(this.player.facingAngleRad);
+        const died = t.takeDamage(
+          reaction.reactionDamage,
+          nx * reaction.knockbackPxPerSec,
+          ny * reaction.knockbackPxPerSec,
+        );
+        if (t.id === primaryTarget.id && died) {
+          primaryKilled = true;
+        }
+      }
+      if (reaction.armorGrantAmount > 0) {
+        this.player.armor += reaction.armorGrantAmount;
+      }
+    }
+
+    return primaryKilled;
+  }
+
+  private setReactionBanner(label: string): void {
+    this.lastReactionLabel = label;
+    this.lastReactionBannerMs = 1800;
   }
 
   private checkEnemyContactDamage(): void {
@@ -756,6 +1010,20 @@ export class CombatSandboxSimulation {
     }
   }
 
+  private renderHazardZones(renderer: IRenderer): void {
+    for (const zone of this.activeHazardZones) {
+      renderer.drawCircle({
+        x: zone.x,
+        y: zone.y,
+        radius: zone.radiusPx,
+        fillColor: zone.color,
+        strokeColor: "#FDE047",
+        lineWidth: 1,
+        alpha: 0.28,
+      });
+    }
+  }
+
   private renderTables(renderer: IRenderer): void {
     const nearest = this.tableSystem.findNearestFlippable({
       x: this.player.x,
@@ -764,7 +1032,6 @@ export class CombatSandboxSimulation {
 
     for (const table of this.tableSystem.allTables) {
       if (table.state === "DESTROYED") {
-        // Subtle splinter remnant on floor
         renderer.drawRect({
           x: table.x - 6,
           y: table.y - 3,
@@ -789,7 +1056,6 @@ export class CombatSandboxSimulation {
           strokeColor: nearest?.id === table.id ? PALETTE.ui.accent : PALETTE.actor.tableOutline,
           lineWidth: nearest?.id === table.id ? 2 : 1,
         });
-        // Table legs / plank trim
         renderer.drawRect({
           x: rect.x + 3,
           y: rect.y + 3,
@@ -799,7 +1065,6 @@ export class CombatSandboxSimulation {
           alpha: 0.5,
         });
       } else {
-        // FLIPPED_COVER: darkened wood by remaining durability + bright thick cover plank edge
         const ratio = table.durability / Math.max(1, table.maxDurability);
         const bodyColor = flash
           ? "#FFFFFF"
@@ -816,7 +1081,6 @@ export class CombatSandboxSimulation {
           strokeColor: PALETTE.actor.tableOutline,
         });
 
-        // Thick highlight edge on flipped side
         const dir = table.flipDirection;
         if (dir === "north") {
           renderer.drawRect({ x: rect.x, y: rect.y, width: rect.width, height: 5, fillColor: "#FDE68A" });
@@ -828,7 +1092,6 @@ export class CombatSandboxSimulation {
           renderer.drawRect({ x: rect.x + rect.width - 5, y: rect.y, width: 5, height: rect.height, fillColor: "#FDE68A" });
         }
 
-        // Durability bar above flipped table
         const barW = Math.max(16, rect.width - 4);
         const barX = table.x - barW / 2;
         const barY = rect.y - 5;
@@ -838,7 +1101,7 @@ export class CombatSandboxSimulation {
           y: barY,
           width: Math.max(1, Math.round(barW * ratio)),
           height: 3,
-          fillColor: ratio > 0.4 ? "#F5B82E" : "#EF4444",
+          fillColor: ratio > 0.4 ? PALETTE.ui.accent : "#EF4444",
         });
       }
     }
@@ -864,6 +1127,19 @@ export class CombatSandboxSimulation {
         });
       }
 
+      // Active WuXing elemental shield ring (§5.3)
+      if (enemy.shieldHp > 0 && enemy.shieldElement) {
+        const shieldColor = WUXING_PALETTE[enemy.shieldElement].mark;
+        renderer.drawRing({
+          x: enemy.x,
+          y: enemy.y,
+          radius: Math.max(enemy.halfW, enemy.halfH) + 5,
+          strokeColor: shieldColor,
+          lineWidth: 2,
+          alpha: 0.85,
+        });
+      }
+
       const isTelegraphFlash =
         enemy.aiState === "TELEGRAPH" &&
         enemy.activePattern?.telegraphStyle === "flash" &&
@@ -883,25 +1159,52 @@ export class CombatSandboxSimulation {
               : undefined,
       });
 
-      // Tiny overhead HP bar for readability
-      this.renderEnemyHpBar(renderer, enemy);
+      // Overhead attached WuXing element mark diamond (§5.3)
+      const mark = enemy.elementState.activeMark;
+      if (mark) {
+        const markColor = WUXING_PALETTE[mark.element].mark;
+        renderer.drawCircle({
+          x: enemy.x,
+          y: enemy.y - enemy.halfH - 12,
+          radius: 3.5,
+          fillColor: markColor,
+          strokeColor: "#0F172A",
+          lineWidth: 1,
+        });
+      }
+
+      this.renderEnemyBars(renderer, enemy);
     }
   }
 
-  private renderEnemyHpBar(renderer: IRenderer, enemy: EnemyEntity): void {
-    const ratio = enemy.hp / Math.max(1, enemy.config.stats.maxHp);
-    if (ratio >= 1) return;
-    const barW = 20;
+  private renderEnemyBars(renderer: IRenderer, enemy: EnemyEntity): void {
+    const barW = 22;
     const x = enemy.x - barW / 2;
     const y = enemy.y - enemy.halfH - 7;
-    renderer.drawRect({ x, y, width: barW, height: 3, fillColor: "#0F172A" });
-    renderer.drawRect({
-      x,
-      y,
-      width: Math.max(1, Math.round(barW * ratio)),
-      height: 3,
-      fillColor: "#EF4444",
-    });
+
+    if (enemy.hp < enemy.config.stats.maxHp || enemy.shieldHp > 0) {
+      const hpRatio = enemy.hp / Math.max(1, enemy.config.stats.maxHp);
+      renderer.drawRect({ x, y, width: barW, height: 3, fillColor: "#0F172A" });
+      renderer.drawRect({
+        x,
+        y,
+        width: Math.max(1, Math.round(barW * hpRatio)),
+        height: 3,
+        fillColor: "#EF4444",
+      });
+    }
+
+    if (enemy.shieldHp > 0 && enemy.maxShieldHp > 0 && enemy.shieldElement) {
+      const shRatio = enemy.shieldHp / enemy.maxShieldHp;
+      renderer.drawRect({ x, y: y - 4, width: barW, height: 2, fillColor: "#0F172A" });
+      renderer.drawRect({
+        x,
+        y: y - 4,
+        width: Math.max(1, Math.round(barW * shRatio)),
+        height: 2,
+        fillColor: WUXING_PALETTE[enemy.shieldElement].mark,
+      });
+    }
   }
 
   private renderPlayer(renderer: IRenderer): void {
@@ -910,7 +1213,6 @@ export class CombatSandboxSimulation {
     const hurtBlink =
       this.player.hurtInvulnMs > 0 && Math.floor(this.tickCounter / 4) % 2 === 0;
 
-    // Shadow under player
     renderer.drawCircle({
       x: this.player.x,
       y: this.player.y + 9,
@@ -934,12 +1236,9 @@ export class CombatSandboxSimulation {
       flashWhite: this.player.hitFlashMs > 0,
       facingAngleRad: this.player.facingAngleRad,
       outlineOverride,
-      fallbackOverride: isRecoveryRoll
-        ? { fillColor: "#2C7A7B" }
-        : undefined,
+      fallbackOverride: isRecoveryRoll ? { fillColor: "#2C7A7B" } : undefined,
     });
 
-    // Separated 360-degree rotating weapon layer (hidden slightly faded while rolling)
     const activeSlot = this.weaponSystem.activeSlot;
     const wt = computeWeaponTransform(
       { x: this.player.x, y: this.player.y },
@@ -960,7 +1259,6 @@ export class CombatSandboxSimulation {
       flashWhite: this.player.hitFlashMs > 0,
     });
 
-    // Overhead reload progress bar
     if (this.weaponSystem.isReloading) {
       const barW = TILE_SIZE;
       const bx = this.player.x - barW / 2;
@@ -980,75 +1278,81 @@ export class CombatSandboxSimulation {
     const snap = this.getHudSnapshot();
     const { width, height } = renderer.getViewportSize();
     const activeWpn = snap.weapons[snap.activeWeaponSlot]!;
+    const rootLabel = WUXING_PALETTE[snap.spiritRoot].label;
+    const wpnElemPal = WUXING_PALETTE[activeWpn.element];
 
     renderer.beginScreenSpace();
 
-    // Top-left status bar
+    // Top-left status panel
     renderer.drawScreenRect({
       x: 6,
       y: 6,
-      width: 248,
+      width: 262,
       height: 34,
       fillColor: PALETTE.ui.panelBg,
       strokeColor: PALETTE.ui.panelBorder,
-      alpha: 0.84,
+      alpha: 0.86,
     });
 
-    const heartsStr = `HP ${snap.halfHearts}/${snap.maxHalfHearts}  ARMOR ${snap.armor}  BLANK ${snap.blanks}`;
     renderer.drawScreenText({
       x: 12,
       y: 10,
-      text: heartsStr,
+      text: `[${rootLabel}] 气血 ${snap.halfHearts}/${snap.maxHalfHearts}  罡气 ${snap.armor}  破阵符 ${snap.blanks}`,
       color: PALETTE.ui.white,
     });
 
     const rollTag =
       snap.dodgeState === "ROLL_INVULNERABLE"
-        ? "ROLL[I-FRAME]"
+        ? "身法[无敌]"
         : snap.dodgeState === "ROLL_RECOVERY"
-          ? "ROLL[RECOVER]"
-          : "READY";
+          ? "身法[硬直]"
+          : "就绪";
+    const secondLine = snap.lastReactionLabel
+      ? `反应: ${snap.lastReactionLabel}`
+      : `状态: ${rollTag}  妖傀: ${snap.aliveEnemies}`;
     renderer.drawScreenText({
       x: 12,
       y: 24,
-      text: `STATE: ${rollTag}  ENEMIES: ${snap.aliveEnemies}`,
-      color:
-        snap.dodgeState === "ROLL_INVULNERABLE"
+      text: secondLine,
+      color: snap.lastReactionLabel
+        ? PALETTE.ui.accent
+        : snap.dodgeState === "ROLL_INVULNERABLE"
           ? PALETTE.ui.blank
           : PALETTE.ui.muted,
     });
 
-    // Top-right weapon & ammo panel
+    // Top-right artifact & ammo panel
     renderer.drawScreenRect({
-      x: width - 226,
+      x: width - 246,
       y: 6,
-      width: 220,
+      width: 240,
       height: 34,
       fillColor: PALETTE.ui.panelBg,
-      strokeColor: PALETTE.ui.panelBorder,
-      alpha: 0.84,
+      strokeColor: wpnElemPal.outline,
+      alpha: 0.86,
     });
 
     const ammoText = activeWpn.infiniteAmmo
-      ? `${activeWpn.magazineAmmo}/${activeWpn.magazineSize} [INF]`
+      ? `${activeWpn.magazineAmmo}/${activeWpn.magazineSize} [无限]`
       : `${activeWpn.magazineAmmo}/${activeWpn.magazineSize} | ${activeWpn.reserveAmmo}`;
     renderer.drawScreenText({
-      x: width - 220,
+      x: width - 240,
       y: 10,
-      text: `[${snap.activeWeaponSlot + 1}] ${activeWpn.name}  ${ammoText}`,
+      text: `[${snap.activeWeaponSlot + 1}][${wpnElemPal.label}] ${activeWpn.name}  ${ammoText}`,
       color: PALETTE.ui.white,
     });
 
     const statusLine = snap.isReloading
-      ? `RELOADING ${Math.round(snap.reloadProgress * 100)}%`
+      ? `调息换弹 ${Math.round(snap.reloadProgress * 100)}%`
       : snap.nearFlippableTable
-        ? "Press [E] to Flip Table"
-        : "1:Pistol  2:Shotgun  3:Rail";
+        ? "按 [E] 掀翻石案/符屏"
+        : "1:青锋剑(金)  2:离火扇(火)  3:玄霜杖(水)";
     renderer.drawScreenText({
-      x: width - 220,
+      x: width - 240,
       y: 24,
       text: statusLine,
       color: snap.isReloading || snap.nearFlippableTable ? PALETTE.ui.accent : PALETTE.ui.muted,
+      font: "10px ui-monospace, Menlo, Consolas, monospace",
     });
 
     // Bottom control legend
@@ -1058,21 +1362,21 @@ export class CombatSandboxSimulation {
       width: width - 12,
       height: 16,
       fillColor: PALETTE.ui.panelBg,
-      alpha: 0.78,
+      alpha: 0.8,
     });
     renderer.drawScreenText({
       x: 12,
       y: height - 19,
-      text: "WASD:Move  LMB:Shoot  1-3/Wheel:Gun  R:Reload  Space/RMB:Roll  Q:Blank  E:FlipTable  F1:Reset",
+      text: "WASD:移动  左键:施法  1-3/滚轮:切宝  R:调息  Space/右键:身法翻滚  Q:破阵符  E:掀石案  F1:重置",
       color: PALETTE.ui.muted,
       font: "10px ui-monospace, Menlo, Consolas, monospace",
     });
 
     if (snap.playerDead || snap.aliveEnemies === 0) {
       renderer.drawScreenRect({
-        x: width / 2 - 120,
+        x: width / 2 - 126,
         y: height / 2 - 22,
-        width: 240,
+        width: 252,
         height: 44,
         fillColor: PALETTE.ui.panelBg,
         strokeColor: snap.playerDead ? PALETTE.ui.heart : PALETTE.actor.player,
@@ -1082,14 +1386,14 @@ export class CombatSandboxSimulation {
       renderer.drawScreenText({
         x: width / 2,
         y: height / 2 - 14,
-        text: snap.playerDead ? "DEFEATED — Press F1 to Reset" : "ROOM CLEARED — Press F1 to Reset",
+        text: snap.playerDead ? "道消身陨 — 按 F1 重置沙盒" : "妖阵已清 — 按 F1 重置沙盒",
         color: snap.playerDead ? PALETTE.ui.heart : PALETTE.actor.player,
         align: "center",
       });
       renderer.drawScreenText({
         x: width / 2,
         y: height / 2 + 4,
-        text: "Sandbox Combat Feel Verification",
+        text: "v1.1 五行修仙战斗手感沙盒",
         color: PALETTE.ui.muted,
         align: "center",
         font: "10px ui-monospace, Menlo, Consolas, monospace",

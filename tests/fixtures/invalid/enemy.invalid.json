@@ -1,10 +1,12 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "id": "mob_invalid_enemy",
-  "name": "非法怪",
+  "name": "非法妖傀",
+  "element": "wood",
+  "elementalShield": { "element": "none", "maxShieldHp": 0, "counterBreakMultiplier": 0.5 },
   "role": "grunt",
   "isBoss": false,
-  "spriteId": "spr_enemy_bullet_kin",
+  "spriteId": "spr_enemy_wood_puppet",
   "hitbox": { "widthPx": 16, "heightPx": 18 },
   "stats": {
     "maxHp": 0,

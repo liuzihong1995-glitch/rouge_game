@@ -1,8 +1,11 @@
 {
-  "schemaVersion": "1.0.0",
-  "id": "invalid_prefix_marine",
-  "name": "非法前缀角色",
-  "spriteId": "spr_char_veteran_marine",
+  "schemaVersion": "1.1.0",
+  "id": "invalid_prefix_sword",
+  "name": "非法前缀修士",
+  "sectTitle": "青锋剑宗",
+  "spiritRoot": "lightning",
+  "elementalBonuses": {},
+  "spriteId": "spr_char_metal_sword",
   "hitbox": { "widthPx": 14, "heightPx": 14 },
   "weaponMountOffset": { "x": 4, "y": 2 },
   "stats": {
@@ -23,7 +26,7 @@
     "recoverySpeedMultiplier": 0.45
   },
   "loadout": {
-    "primaryWeaponId": "wpn_service_pistol",
+    "primaryWeaponId": "wpn_qingfeng_sword",
     "activeItemIds": [],
     "passiveItemIds": []
   }

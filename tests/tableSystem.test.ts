@@ -4,9 +4,9 @@ import { TableSystem, resolveFlipDirection } from "../src/systems/tableSystem.js
 import { SANDBOX_PROJECTILES } from "../src/world/sandboxData.js";
 
 describe("TableSystem (可掀翻木桌掩体)", () => {
-  const enemyOrb = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_orb")!;
-  const playerPistol = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_pistol")!;
-  const playerRail = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_rail")!;
+  const enemyOrb = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_wood_orb")!;
+  const playerPistol = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_qingfeng")!;
+  const playerRail = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_guishui")!;
 
   it("resolves cardinal flip direction away from player", () => {
     expect(resolveFlipDirection({ x: 100, y: 130 }, { x: 100, y: 100 })).toBe("north");

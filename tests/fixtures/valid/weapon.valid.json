@@ -1,14 +1,16 @@
 {
-  "schemaVersion": "1.0.0",
-  "id": "wpn_service_pistol",
-  "name": "制式手枪",
-  "spriteId": "spr_wpn_service_pistol",
+  "schemaVersion": "1.1.0",
+  "id": "wpn_qingfeng_sword",
+  "name": "青锋灵剑",
+  "element": "metal",
+  "artifactForm": "flying_sword",
+  "spriteId": "spr_wpn_qingfeng_sword",
   "rarity": "white",
   "archetype": "rapid",
   "fireMode": "auto",
   "gripAnchor": { "x": 4, "y": 7 },
-  "muzzleOffset": { "x": 11, "y": -2 },
-  "projectileId": "proj_player_pistol",
+  "muzzleOffset": { "x": 12, "y": -2 },
+  "projectileId": "proj_player_qingfeng",
   "infiniteAmmo": true,
   "magazineSize": 10,
   "maxReserveAmmo": 0,
@@ -19,5 +21,5 @@
   "spreadDeg": 3.5,
   "recoil": { "kickPx": 2.5, "knockbackPxPerSec": 15, "spreadIncreaseDeg": 0.5 },
   "screenShake": { "intensityPx": 1.5, "durationMs": 60 },
-  "synergyTags": ["pistol"]
+  "synergyTags": ["metal", "sword"]
 }

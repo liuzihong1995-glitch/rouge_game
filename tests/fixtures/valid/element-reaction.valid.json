@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "element-reactions",
+  "counterMatrix": {
+    "metal": "wood",
+    "wood": "earth",
+    "earth": "water",
+    "water": "fire",
+    "fire": "metal"
+  },
+  "counterMultiplier": 1.35,
+  "resistedMultiplier": 0.85,
+  "shieldBreakBonus": 2,
+  "defaultMarkDurationMs": 4000,
+  "reactionInternalCooldownMs": 250,
+  "reactions": [
+    {
+      "id": "react_fenlin",
+      "name": "焚林",
+      "description": "火与木触发大范围持续灼烧",
+      "triggerElements": ["fire", "wood"],
+      "effectType": "dot_burn",
+      "durationMs": 3000,
+      "damageMultiplier": 0.6,
+      "areaRadiusPx": 64,
+      "vfxSpriteId": "spr_vfx_react_fenlin",
+      "tickIntervalMs": 500,
+      "hitstopMs": 16,
+      "color": "#FF6B35"
+    },
+    {
+      "id": "react_hanfeng",
+      "name": "寒锋",
+      "description": "水与金触发减速并爆发穿透破甲伤害",
+      "triggerElements": ["water", "metal"],
+      "effectType": "slow_pierce",
+      "durationMs": 2400,
+      "damageMultiplier": 1.5,
+      "areaRadiusPx": 36,
+      "vfxSpriteId": "spr_vfx_react_hanfeng",
+      "slowMultiplier": 0.5,
+      "hitstopMs": 30,
+      "color": "#7DD3FC"
+    }
+  ]
+}

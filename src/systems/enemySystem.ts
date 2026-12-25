@@ -1,10 +1,17 @@
 import type {
+  ElementType,
   EnemyAttackPattern,
   EnemyConfig,
   ProjectileConfig,
   Vec2,
+  WuXingElement,
 } from "../engine/types/schemas.js";
 import type { BlankAffectableEnemy } from "./blankSystem.js";
+import {
+  createTargetElementState,
+  type ElementReactionEngine,
+  type TargetElementState,
+} from "./elementReactionSystem.js";
 import type { ProjectilePool } from "./projectilePool.js";
 
 export type EnemyAiState = "MOVE" | "TELEGRAPH" | "BURST" | "RECOVERY" | "STUNNED";
@@ -27,6 +34,13 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public facingAngleRad = Math.PI;
   public hitFlashMs = 0;
 
+  // WuXing elemental shield & status mark state
+  public shieldHp: number;
+  public readonly maxShieldHp: number;
+  public readonly shieldElement: WuXingElement | null;
+  public shieldRegenTimerMs = 0;
+  public readonly elementState: TargetElementState;
+
   public aiState: EnemyAiState = "MOVE";
   public stateTimerMs = 0;
   public attackCooldownMs = 450;
@@ -45,6 +59,16 @@ export class EnemyEntity implements BlankAffectableEnemy {
     this.x = x;
     this.y = y;
     this.hp = config.stats.maxHp;
+
+    const shieldCfg = config.elementalShield ?? null;
+    this.maxShieldHp = shieldCfg ? shieldCfg.maxShieldHp : 0;
+    this.shieldHp = this.maxShieldHp;
+    this.shieldElement = shieldCfg ? shieldCfg.element : null;
+    this.elementState = createTargetElementState();
+  }
+
+  public get element(): ElementType {
+    return this.config.element;
   }
 
   public get knockbackResistance(): number {
@@ -132,7 +156,7 @@ export interface EnemyMoveResolver {
 }
 
 /**
- * Data-driven AI controller for EnemyConfig entities (grunt, shotgunner, sniper, etc.).
+ * Data-driven AI controller for EnemyConfig entities (wood puppet, flame cultivator, earth sniper, etc.).
  */
 export class EnemySystem {
   private readonly enemies: EnemyEntity[] = [];
@@ -169,6 +193,7 @@ export class EnemySystem {
     playerPos: Vec2,
     projectilePool: ProjectilePool,
     moveResolver: EnemyMoveResolver,
+    elementEngine?: ElementReactionEngine,
   ): void {
     const dtMs = dtSec * 1000;
 
@@ -179,6 +204,27 @@ export class EnemySystem {
 
       if (enemy.hitFlashMs > 0) {
         enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
+      }
+
+      // Tick deterministic WuXing element mark, reaction cooldowns, slow, and burn DoTs
+      if (elementEngine) {
+        const dotDamage = elementEngine.tickTargetState(enemy.elementState, dtMs);
+        if (dotDamage > 0) {
+          enemy.takeDamage(dotDamage);
+          if (!enemy.alive) {
+            continue;
+          }
+        }
+      }
+
+      // Optional elemental shield regeneration after break delay
+      const shieldCfg = enemy.config.elementalShield;
+      if (shieldCfg && enemy.shieldHp <= 0 && (shieldCfg.regenDelayMs ?? 0) > 0) {
+        enemy.shieldRegenTimerMs += dtMs;
+        if (enemy.shieldRegenTimerMs >= (shieldCfg.regenDelayMs ?? 0)) {
+          enemy.shieldHp = enemy.maxShieldHp;
+          enemy.shieldRegenTimerMs = 0;
+        }
       }
 
       // Apply knockback decay
@@ -211,7 +257,6 @@ export class EnemySystem {
           enemy.stateTimerMs = 0;
         }
       } else if (enemy.aiState === "TELEGRAPH") {
-        // Track player smoothly during sniper laser telegraph until last 20% lock-on
         const progress =
           enemy.telegraphTotalMs > 0
             ? 1 - enemy.stateTimerMs / enemy.telegraphTotalMs
@@ -238,13 +283,13 @@ export class EnemySystem {
           }
         }
       } else {
-        // MOVE state
         enemy.facingAngleRad = angleToPlayer;
         enemy.attackCooldownMs = Math.max(0, enemy.attackCooldownMs - dtMs);
 
         const aggroRange = enemy.config.stats.aggroRangePx ?? 480;
         const preferredRange = enemy.config.stats.preferredRangePx ?? 140;
-        const speed = enemy.config.stats.moveSpeedPxPerSec;
+        const speed =
+          enemy.config.stats.moveSpeedPxPerSec * enemy.elementState.slowMultiplier;
 
         if (distToPlayer <= aggroRange && speed > 0) {
           if (distToPlayer > preferredRange + 18) {

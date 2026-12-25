@@ -3,8 +3,8 @@ import { ProjectilePool } from "../src/systems/projectilePool.js";
 import { SANDBOX_PROJECTILES } from "../src/world/sandboxData.js";
 
 describe("ProjectilePool (弹幕对象池)", () => {
-  const playerCfg = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_pistol")!;
-  const enemyCfg = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_orb")!;
+  const playerCfg = SANDBOX_PROJECTILES.find((p) => p.id === "proj_player_qingfeng")!;
+  const enemyCfg = SANDBOX_PROJECTILES.find((p) => p.id === "proj_enemy_wood_orb")!;
 
   it("pre-allocates slots, reuses released instances, handles capacity limits safely, and has zero leaks", () => {
     const pool = new ProjectilePool(4);

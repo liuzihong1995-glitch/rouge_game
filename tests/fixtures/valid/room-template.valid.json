@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "id": "room_combat_test_01",
-  "name": "最小合法测试房",
+  "name": "最小合法秘境测试房",
   "roomType": "combat",
   "tileSizePx": 24,
   "widthTiles": 9,
@@ -18,7 +18,7 @@
   ],
   "props": [
     {
-      "propType": "flippable_table",
+      "propType": "stone_table",
       "tileX": 4,
       "tileY": 3,
       "widthTiles": 2,
@@ -32,7 +32,7 @@
     {
       "waveIndex": 0,
       "trigger": "on_enter",
-      "spawns": [{ "enemyId": "enemy_bullet_kin", "tileX": 6, "tileY": 3 }]
+      "spawns": [{ "enemyId": "enemy_wood_puppet", "tileX": 6, "tileY": 3 }]
     }
   ]
 }

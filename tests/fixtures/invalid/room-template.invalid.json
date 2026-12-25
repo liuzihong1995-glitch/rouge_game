@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "id": "room_bad_tilesize",
-  "name": "非法瓦片尺寸房",
+  "name": "非法瓦片尺寸秘境房",
   "roomType": "combat",
   "tileSizePx": 32,
   "widthTiles": 9,
@@ -12,6 +12,6 @@
     "#...X...#",
     "#########"
   ],
-  "props": [],
+  "props": [{ "propType": "legacy_wooden_crate", "tileX": 2, "tileY": 2 }],
   "waves": []
 }

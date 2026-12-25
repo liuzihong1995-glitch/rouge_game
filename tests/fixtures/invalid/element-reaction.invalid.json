@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "element-reactions",
+  "counterMatrix": {
+    "metal": "wood",
+    "wood": "earth",
+    "earth": "water",
+    "water": "fire",
+    "fire": "lightning"
+  },
+  "counterMultiplier": 0.9,
+  "resistedMultiplier": 1.2,
+  "shieldBreakBonus": 0.5,
+  "reactions": [
+    {
+      "id": "bad_react_id",
+      "name": "非法反应",
+      "triggerElements": ["fire", "fire"],
+      "effectType": "unknown_effect",
+      "durationMs": -100,
+      "damageMultiplier": -1,
+      "areaRadiusPx": -5,
+      "vfxSpriteId": "bad_vfx"
+    }
+  ]
+}

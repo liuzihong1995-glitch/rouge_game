@@ -109,7 +109,7 @@ export class TableSystem {
     this.clear();
     let idx = 0;
     for (const prop of props) {
-      if (prop.propType !== "flippable_table") {
+      if (prop.propType !== "stone_table" && prop.propType !== "talisman_screen") {
         continue;
       }
       const wTiles = prop.widthTiles ?? (prop.orientation === "vertical" ? 1 : 2);

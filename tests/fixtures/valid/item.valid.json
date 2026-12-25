@@ -1,16 +1,21 @@
 {
-  "schemaVersion": "1.0.0",
-  "id": "item_ammo_drop",
-  "name": "空投补给箱",
+  "schemaVersion": "1.1.0",
+  "id": "item_sword_ward",
+  "name": "护身剑罡",
+  "element": "metal",
+  "cultivationCategory": "talisman",
   "itemType": "active",
-  "category": "consumable",
+  "category": "defense",
   "rarity": "green",
-  "spriteId": "spr_item_ammo_drop",
+  "spriteId": "spr_item_sword_ward",
   "activeConfig": {
-    "cooldownType": "single_use",
-    "cooldownValue": 0,
-    "effectType": "refill_current_weapon_ammo"
+    "cooldownType": "rooms",
+    "cooldownValue": 2,
+    "effectType": "sword_ward"
   },
   "statModifiers": [],
-  "synergyTags": ["ammo"]
+  "reactionModifiers": [
+    { "reactionId": "react_hanfeng", "damageMultiplierAdd": 0.2 }
+  ],
+  "synergyTags": ["metal", "sword"]
 }

@@ -1,4 +1,4 @@
-import { PALETTE, TILE_SIZE } from "../constants.js";
+import { PALETTE, TILE_SIZE, WUXING_PALETTE } from "../constants.js";
 import type { FallbackShape, SpriteManifestConfig } from "../types/schemas.js";
 import type {
   CameraTransform,
@@ -15,11 +15,11 @@ import type {
 import { SpriteRegistry } from "./SpriteRegistry.js";
 
 /**
- * Pixel-crisp HTML5 Canvas 2D implementation of IRenderer.
+ * Pixel-crisp HTML5 Canvas 2D implementation of IRenderer (v1.1 WuXing Xianxia).
  * - Forces `imageSmoothingEnabled = false` every frame
- * - Rounds coordinates to integer pixels to avoid subpixel shimmer
- * - Renders PNG sprites when loaded and seamlessly falls back to three-layer
- *   24x24 high-contrast geometric silhouettes when PNG assets are absent.
+ * - Rounds coordinates to integer pixels to eliminate subpixel jitter
+ * - Renders PNG sprites when loaded and seamlessly falls back to 24x24 WuXing
+ *   geometric silhouettes (with warm danger rings on enemy projectiles).
  */
 export class Canvas2DRenderer implements IRenderer {
   private readonly canvas: HTMLCanvasElement;
@@ -222,7 +222,6 @@ export class Canvas2DRenderer implements IRenderer {
 
     this.drawFallbackShape(shape, widthPx, heightPx, fillColor, outlineColor);
 
-    // Draw directional indicator pip for actor readability
     if (cmd.facingAngleRad !== undefined && !cmd.flashWhite) {
       const dist = Math.min(widthPx, heightPx) * 0.28;
       const px = Math.round(Math.cos(cmd.facingAngleRad) * dist);
@@ -271,41 +270,59 @@ export class Canvas2DRenderer implements IRenderer {
       this.sprites.warnMissingOnce(weapon.spriteId, `unregistered:${weapon.spriteId}`);
     }
 
-    // Fallback separated weapon silhouette: grip + receiver + barrel + muzzle tip marker
+    const elemColors = WUXING_PALETTE[weapon.element];
     const fallback = entry?.manifest.fallback;
-    const barrelLen = Math.max(8, Math.round(weapon.muzzleOffset.x));
-    const barrelY = Math.round(weapon.muzzleOffset.y);
-    const barrelThickness =
-      weapon.archetype === "spread"
-        ? 5
-        : weapon.archetype === "precision"
-          ? 3
-          : 4;
-    const bodyColor = cmd.flashWhite
+    const len = Math.max(10, Math.round(weapon.muzzleOffset.x));
+    const tipY = Math.round(weapon.muzzleOffset.y);
+    const mainColor = cmd.flashWhite
       ? "#FFFFFF"
-      : (fallback?.fillColor ?? PALETTE.actor.weaponBody);
+      : (fallback?.fillColor ?? elemColors.outline);
     const outlineColor = fallback?.outlineColor ?? "#0F172A";
 
-    // Handle / grip
-    ctx.fillStyle = PALETTE.actor.weaponAccent;
-    ctx.fillRect(kickOffset - 2, 0, 4, 5);
+    if (weapon.artifactForm === "fan") {
+      // Folding elemental fan silhouette
+      ctx.beginPath();
+      ctx.moveTo(kickOffset - 1, tipY);
+      ctx.lineTo(kickOffset + len, tipY - 6);
+      ctx.lineTo(kickOffset + len + 1, tipY + 6);
+      ctx.closePath();
+      ctx.fillStyle = mainColor;
+      ctx.fill();
+      ctx.strokeStyle = outlineColor;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else if (weapon.artifactForm === "staff") {
+      // Elemental cultivator staff with glowing spirit orb at muzzle tip
+      ctx.fillStyle = "#78716C";
+      ctx.fillRect(kickOffset - 4, tipY - 1, len + 2, 3);
+      ctx.beginPath();
+      ctx.arc(kickOffset + len - 1, tipY, 3, 0, Math.PI * 2);
+      ctx.fillStyle = mainColor;
+      ctx.fill();
+      ctx.strokeStyle = outlineColor;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      // Flying sword / default artifact blade silhouette with crossguard
+      ctx.fillStyle = PALETTE.actor.weaponAccent;
+      ctx.fillRect(kickOffset - 3, tipY - 1, 4, 2);
+      ctx.fillStyle = elemColors.outline;
+      ctx.fillRect(kickOffset + 1, tipY - 3, 2, 6);
+      ctx.beginPath();
+      ctx.moveTo(kickOffset + 3, tipY - 2);
+      ctx.lineTo(kickOffset + len + 1, tipY);
+      ctx.lineTo(kickOffset + 3, tipY + 2);
+      ctx.closePath();
+      ctx.fillStyle = mainColor;
+      ctx.fill();
+      ctx.strokeStyle = outlineColor;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
 
-    // Barrel + receiver aligned toward muzzleOffset
-    const rectY = Math.round(barrelY - barrelThickness / 2);
-    ctx.fillStyle = bodyColor;
-    ctx.fillRect(kickOffset - 3, rectY, barrelLen + 3, barrelThickness);
-    ctx.strokeStyle = outlineColor;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(
-      kickOffset - 3 + 0.5,
-      rectY + 0.5,
-      barrelLen + 2,
-      Math.max(1, barrelThickness - 1),
-    );
-
-    // Muzzle tip highlight marker
-    ctx.fillStyle = PALETTE.actor.weaponMuzzle;
-    ctx.fillRect(kickOffset + barrelLen - 1, barrelY - 1, 2, 2);
+    // Emit point highlight marker (aligned with muzzleOffset)
+    ctx.fillStyle = elemColors.core;
+    ctx.fillRect(kickOffset + len - 1, tipY - 1, 2, 2);
 
     ctx.restore();
   }
@@ -315,21 +332,41 @@ export class Canvas2DRenderer implements IRenderer {
     const cx = Math.round(cmd.x);
     const cy = Math.round(cmd.y);
     const r = Math.max(2, cmd.radiusPx);
+    const elemPal = WUXING_PALETTE[cmd.element];
 
     ctx.save();
     ctx.globalAlpha = cmd.alpha ?? 1;
 
-    // Outer high-contrast outline circle (readable over dark background)
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
-    ctx.fillStyle = cmd.outlineColor;
-    ctx.fill();
+    if (cmd.faction === "enemy") {
+      // Mandatory 3-layer high-contrast warm danger outline for enemy bullets (§5.2)
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = cmd.outlineColor || elemPal.enemyOutline;
+      ctx.fill();
 
-    // Bright glowing inner core
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(1.5, r * 0.58), 0, Math.PI * 2);
-    ctx.fillStyle = cmd.coreColor;
-    ctx.fill();
+      if (cmd.element !== "none") {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, r * 0.78), 0, Math.PI * 2);
+        ctx.fillStyle = elemPal.outline;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1.4, r * 0.48), 0, Math.PI * 2);
+      ctx.fillStyle = cmd.coreColor || elemPal.enemyCore;
+      ctx.fill();
+    } else {
+      // Player projectile: crisp WuXing outline + glowing bright core
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
+      ctx.fillStyle = cmd.outlineColor || elemPal.outline;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1.5, r * 0.58), 0, Math.PI * 2);
+      ctx.fillStyle = cmd.coreColor || elemPal.core;
+      ctx.fill();
+    }
 
     ctx.restore();
   }
@@ -410,8 +447,12 @@ export class Canvas2DRenderer implements IRenderer {
       return;
     }
 
-    // "rect" and "bar"
     ctx.fillRect(-hw, -hh, Math.round(w), Math.round(h));
-    ctx.strokeRect(-hw + 0.5, -hh + 0.5, Math.max(1, Math.round(w) - 1), Math.max(1, Math.round(h) - 1));
+    ctx.strokeRect(
+      -hw + 0.5,
+      -hh + 0.5,
+      Math.max(1, Math.round(w) - 1),
+      Math.max(1, Math.round(h) - 1),
+    );
   }
 }

@@ -1,8 +1,17 @@
 {
-  "schemaVersion": "1.0.0",
-  "id": "char_veteran_marine",
-  "name": "老兵 / 陆战队",
-  "spriteId": "spr_char_veteran_marine",
+  "schemaVersion": "1.1.0",
+  "id": "char_metal_sword",
+  "name": "金灵根·剑修",
+  "sectTitle": "青锋剑宗传人",
+  "spiritRoot": "metal",
+  "secondarySpiritRoot": "none",
+  "elementalBonuses": {
+    "damageBonusByElement": { "metal": 0.1 },
+    "counterMultiplierBonus": 0.05,
+    "reactionDamageBonus": 0.1,
+    "shieldBreakBonus": 0.2
+  },
+  "spriteId": "spr_char_metal_sword",
   "hitbox": { "widthPx": 14, "heightPx": 14, "offsetX": 0, "offsetY": 2 },
   "weaponMountOffset": { "x": 4, "y": 2 },
   "stats": {
@@ -20,13 +29,13 @@
     "invulnerableMs": 320,
     "recoveryMs": 180,
     "cooldownMs": 120,
-    "speedMultiplier": 1.8,
+    "speedMultiplier": 1.85,
     "recoverySpeedMultiplier": 0.45
   },
   "loadout": {
-    "primaryWeaponId": "wpn_service_pistol",
+    "primaryWeaponId": "wpn_qingfeng_sword",
     "secondaryWeaponId": null,
-    "activeItemIds": ["item_ammo_drop"],
+    "activeItemIds": ["item_sword_ward"],
     "passiveItemIds": []
   }
 }

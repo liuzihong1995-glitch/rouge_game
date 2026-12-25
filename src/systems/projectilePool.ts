@@ -30,9 +30,10 @@ export interface ProjectileSpawnParams {
 }
 
 const PLACEHOLDER_CONFIG: ProjectileConfig = {
-  schemaVersion: "1.0.0",
+  schemaVersion: "1.1.0",
   id: "proj_placeholder",
   faction: "neutral",
+  element: "none",
   speedPxPerSec: 1,
   radiusPx: 2,
   damage: 0,

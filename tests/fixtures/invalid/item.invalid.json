@@ -1,11 +1,14 @@
 {
-  "schemaVersion": "2.0.0",
-  "id": "item_bad_version",
-  "name": "非法版本道具",
+  "schemaVersion": "1.1.0",
+  "id": "item_bad_cultivation",
+  "name": "非法修仙法宝",
+  "element": "fire",
+  "cultivationCategory": "gun_part",
   "itemType": "passive",
   "category": "invalid_cat",
   "rarity": "blue",
   "spriteId": "spr_item_test",
   "statModifiers": [{ "stat": "moveSpeed", "op": "divide", "value": 2 }],
+  "reactionModifiers": [{ "reactionId": "invalid_reaction_id" }],
   "synergyTags": ["InvalidTag"]
 }

@@ -1,10 +1,12 @@
 {
-  "schemaVersion": "1.0.0",
-  "id": "enemy_bullet_kin",
-  "name": "弹壳杂兵",
+  "schemaVersion": "1.1.0",
+  "id": "enemy_wood_puppet",
+  "name": "木傀小卒",
+  "element": "wood",
+  "elementalShield": null,
   "role": "grunt",
   "isBoss": false,
-  "spriteId": "spr_enemy_bullet_kin",
+  "spriteId": "spr_enemy_wood_puppet",
   "hitbox": { "widthPx": 16, "heightPx": 18 },
   "stats": {
     "maxHp": 28,
@@ -15,9 +17,9 @@
   "telegraphMs": 280,
   "attackPatterns": [
     {
-      "id": "single_shot",
+      "id": "wood_orb",
       "patternType": "aimed_single",
-      "projectileId": "proj_player_pistol",
+      "projectileId": "proj_player_qingfeng",
       "cooldownMs": 1200,
       "recoveryWindowMs": 450
     }
@@ -25,6 +27,6 @@
   "lootTable": {
     "coinMin": 1,
     "coinMax": 3,
-    "drops": [{ "itemId": "item_ammo_drop", "chance": 0.1, "minCount": 1, "maxCount": 1 }]
+    "drops": [{ "itemId": "item_sword_ward", "chance": 0.1, "minCount": 1, "maxCount": 1 }]
   }
 }
