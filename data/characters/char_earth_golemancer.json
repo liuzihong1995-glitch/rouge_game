@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "char_earth_golemancer",
+  "name": "土灵根·阵傀师",
+  "sectTitle": "厚土玄宗传人",
+  "spiritRoot": "earth",
+  "secondarySpiritRoot": "none",
+  "elementalBonuses": {
+    "damageBonusByElement": {
+      "metal": 0,
+      "wood": 0,
+      "water": 0,
+      "fire": 0,
+      "earth": 0.12
+    },
+    "counterMultiplierBonus": 0.05,
+    "reactionDamageBonus": 0.08,
+    "shieldBreakBonus": 0.25
+  },
+  "description": "厚土玄宗纯罡气体修阵傀师，以六层护体罡气替代肉身气血，碎罡即清弹。手持无限本命厚土玄灵钟镇压妖群，借厚土重罡印与玄土傀心强化「镇岳」击退与破盾。",
+  "spriteId": "spr_char_earth_golemancer",
+  "hitbox": {
+    "widthPx": 15,
+    "heightPx": 17,
+    "offsetX": 0,
+    "offsetY": 3
+  },
+  "weaponMountOffset": {
+    "x": 5,
+    "y": 2
+  },
+  "stats": {
+    "maxHalfHearts": 0,
+    "startingArmor": 6,
+    "armorOnly": true,
+    "moveSpeedPxPerSec": 124,
+    "startingBlanks": 2,
+    "minBlanksPerFloor": 2,
+    "startingKeys": 1,
+    "startingCoins": 10,
+    "activeItemSlots": 1
+  },
+  "dodgeRoll": {
+    "invulnerableMs": 300,
+    "recoveryMs": 200,
+    "cooldownMs": 140,
+    "speedMultiplier": 1.75,
+    "recoverySpeedMultiplier": 0.4
+  },
+  "loadout": {
+    "primaryWeaponId": "wpn_houtu_bell",
+    "secondaryWeaponId": null,
+    "activeItemIds": [
+      "item_earth_bastion_seal"
+    ],
+    "passiveItemIds": [
+      "item_earth_golem_core"
+    ]
+  }
+}

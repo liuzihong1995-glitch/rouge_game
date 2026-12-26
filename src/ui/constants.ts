@@ -1,4 +1,24 @@
-import type { ArtifactForm, RoomType, WuXingElement } from "./contract.js";
+import type {
+  ArtifactForm,
+  MetaUnlockCategory,
+  RoomType,
+  WuXingElement,
+} from "./contract.js";
+
+export interface MetaUnlockCategoryMeta {
+  readonly label: string;
+  readonly glyph: string;
+  readonly color: string;
+}
+
+export const META_UNLOCK_CATEGORY_META: Readonly<
+  Record<MetaUnlockCategory, MetaUnlockCategoryMeta>
+> = {
+  character: { label: "修士", glyph: "修", color: "#F5D042" },
+  weapon: { label: "法器", glyph: "器", color: "#FB7128" },
+  item: { label: "法宝", glyph: "宝", color: "#38BDF8" },
+  blessing: { label: "祝福", glyph: "福", color: "#34D399" },
+};
 
 export interface ElementTheme {
   readonly element: WuXingElement;

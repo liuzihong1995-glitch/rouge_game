@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_xumi_slow_array",
+  "name": "须弥减速阵",
+  "description": "青莲散修专属主动法宝：展开水木须弥结界，大幅迟缓全场敌方妖傀与妖弹流速，为精妙走位与「灵泽」连招创造窗口。",
+  "element": "water",
+  "cultivationCategory": "treasure",
+  "itemType": "active",
+  "category": "dodge_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_xumi_slow_array",
+  "shopPriceCoins": 58,
+  "curseDelta": 0,
+  "activeConfig": {
+    "cooldownType": "damage",
+    "cooldownValue": 190,
+    "effectType": "time_slow_field",
+    "params": {
+      "durationMs": 4200,
+      "enemyTimeScale": 0.42,
+      "projectileTimeScale": 0.38
+    }
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": [
+    "water_arts",
+    "wood_arts",
+    "formation_arts"
+  ]
+}

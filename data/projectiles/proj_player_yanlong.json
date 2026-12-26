@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_yanlong",
+  "faction": "player",
+  "element": "fire",
+  "applyElementStatus": {
+    "element": "fire",
+    "durationMs": 4500,
+    "stacks": 2
+  },
+  "spriteId": "spr_proj_player_yanlong",
+  "speedPxPerSec": 590,
+  "radiusPx": 5.0,
+  "damage": 38,
+  "lifetimeMs": 1450,
+  "pierceCount": 3,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 140,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFF0E5",
+  "outlineColor": "#FB7128",
+  "statusEffect": {
+    "type": "burn",
+    "durationMs": 2600,
+    "dps": 6,
+    "slowMultiplier": 1
+  }
+}

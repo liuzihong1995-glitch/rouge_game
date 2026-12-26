@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_phantom_step_boots",
+  "name": "缩地流云履",
+  "description": "玄水轻功身法法宝：大幅提升步法移速与身法翻滚无敌时长，令修士在密集弹幕与虚空深渊间游刃有余。",
+  "element": "water",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "dodge_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_phantom_step_boots",
+  "shopPriceCoins": 48,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "moveSpeed",
+      "op": "multiply",
+      "value": 1.12
+    },
+    {
+      "stat": "dodgeInvulnerableMs",
+      "op": "add",
+      "value": 50
+    }
+  ],
+  "reactionModifiers": [],
+  "synergyTags": [
+    "mobility_arts",
+    "water_arts"
+  ]
+}

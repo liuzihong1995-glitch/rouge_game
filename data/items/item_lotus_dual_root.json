@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_lotus_dual_root",
+  "name": "青莲双灵韵",
+  "description": "木水灵根御灵散修专属被动道法：步法轻盈、延长身法翻滚无敌帧，并强化「灵泽」与「寒锋」双元素反应收益。",
+  "element": "wood",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "dodge_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_lotus_dual_root",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "moveSpeed",
+      "op": "multiply",
+      "value": 1.08
+    },
+    {
+      "stat": "dodgeInvulnerableMs",
+      "op": "add",
+      "value": 40
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_lingze",
+      "damageMultiplierAdd": 0.2,
+      "areaRadiusBonusPx": 12,
+      "durationBonusMs": 400
+    },
+    {
+      "reactionId": "react_hanfeng",
+      "damageMultiplierAdd": 0.15,
+      "areaRadiusBonusPx": 8,
+      "durationBonusMs": 300
+    }
+  ],
+  "synergyTags": [
+    "wood_arts",
+    "water_arts",
+    "starter_passive"
+  ]
+}

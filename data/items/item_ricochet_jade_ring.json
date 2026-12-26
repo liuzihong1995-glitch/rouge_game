@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_ricochet_jade_ring",
+  "name": "回灵玉环",
+  "description": "翠玉炼制的弹道改造法宝：赋予我方全部灵弹额外一次撞墙折返能力并提升弹速，在狭室石案间威力倍增。",
+  "element": "wood",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "bullet_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_ricochet_jade_ring",
+  "shopPriceCoins": 54,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "projectileBounce",
+      "op": "add",
+      "value": 1
+    },
+    {
+      "stat": "projectileSpeedMultiplier",
+      "op": "multiply",
+      "value": 1.12
+    }
+  ],
+  "reactionModifiers": [],
+  "synergyTags": [
+    "bullet_craft",
+    "wood_arts",
+    "formation_arts"
+  ]
+}

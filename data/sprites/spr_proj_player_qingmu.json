@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_qingmu",
+  "imagePath": "sprites/projectiles/proj_player_qingmu.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 18,
+  "frameHeightPx": 10,
+  "anchor": {
+    "x": 9,
+    "y": 5
+  },
+  "element": "wood",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "capsule",
+    "fillColor": "#E8FFF1",
+    "outlineColor": "#34D399",
+    "widthPx": 16,
+    "heightPx": 8
+  },
+  "animations": {
+    "fly": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

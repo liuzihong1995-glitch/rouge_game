@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_houtu_bell",
+  "name": "厚土玄灵钟",
+  "description": "厚土玄宗本命无限法钟，鸣钟击发沉重玄土震波，强力击退妖傀并可在调息换弹瞬间震散贴身妖弹。",
+  "element": "earth",
+  "artifactForm": "bell",
+  "spriteId": "spr_wpn_houtu_bell",
+  "rarity": "white",
+  "archetype": "gimmick",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 5,
+    "y": 8
+  },
+  "muzzleOffset": {
+    "x": 16,
+    "y": 0
+  },
+  "projectileId": "proj_player_houtu",
+  "infiniteAmmo": true,
+  "magazineSize": 6,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 1150,
+  "fireIntervalMs": 380,
+  "projectilesPerShot": 1,
+  "spreadDeg": 3.0,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 4.0,
+    "knockbackPxPerSec": 48,
+    "spreadIncreaseDeg": 0.5
+  },
+  "screenShake": {
+    "intensityPx": 2.4,
+    "durationMs": 70
+  },
+  "hitstopMs": 18,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#D99B38"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_earth",
+    "durationMs": 42,
+    "color": "#FFF4DE"
+  },
+  "reloadEffect": "clear_bullets",
+  "synergyTags": [
+    "earth_arts",
+    "armor_guard",
+    "starter_artifact",
+    "golem_craft"
+  ]
+}

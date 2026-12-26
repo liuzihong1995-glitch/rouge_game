@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_blood_demon_seal",
+  "imagePath": "sprites/items/item_blood_demon_seal.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 8,
+    "y": 8
+  },
+  "element": "fire",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#DC2626",
+    "outlineColor": "#C026D3",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

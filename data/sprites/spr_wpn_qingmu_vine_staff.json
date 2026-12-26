@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_qingmu_vine_staff",
+  "imagePath": "sprites/weapons/wpn_qingmu_vine_staff.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 30,
+  "frameHeightPx": 12,
+  "anchor": {
+    "x": 6,
+    "y": 6
+  },
+  "element": "wood",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#E8FFF1",
+    "outlineColor": "#34D399",
+    "widthPx": 26,
+    "heightPx": 6
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "cast": {
+      "row": 0,
+      "startCol": 2,
+      "frameCount": 2,
+      "fps": 16,
+      "loop": false
+    },
+    "reload": {
+      "row": 1,
+      "startCol": 0,
+      "frameCount": 4,
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_cuishui",
+  "imagePath": "sprites/projectiles/proj_player_cuishui.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 8,
+  "anchor": {
+    "x": 8,
+    "y": 4
+  },
+  "element": "water",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "capsule",
+    "fillColor": "#E8F8FF",
+    "outlineColor": "#38BDF8",
+    "widthPx": 14,
+    "heightPx": 6
+  },
+  "animations": {
+    "fly": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_chiyan_talisman",
+  "imagePath": "sprites/weapons/wpn_chiyan_talisman.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 22,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 4,
+    "y": 8
+  },
+  "element": "fire",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#FFF0E5",
+    "outlineColor": "#FB7128",
+    "widthPx": 18,
+    "heightPx": 10
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "cast": {
+      "row": 0,
+      "startCol": 2,
+      "frameCount": 2,
+      "fps": 16,
+      "loop": false
+    },
+    "reload": {
+      "row": 1,
+      "startCol": 0,
+      "frameCount": 4,
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_taiji_disc",
+  "name": "太极反剑阵盘",
+  "description": "玄品奇门八卦阵盘，施放可多次撞墙折返并轻度追敌的太极剑轮；调息换弹时更可掷出阵盘残影重创前排妖傀。",
+  "element": "metal",
+  "artifactForm": "formation_disc",
+  "spriteId": "spr_wpn_taiji_disc",
+  "rarity": "purple",
+  "archetype": "gimmick",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 6,
+    "y": 11
+  },
+  "muzzleOffset": {
+    "x": 14,
+    "y": 0
+  },
+  "projectileId": "proj_player_taiji",
+  "infiniteAmmo": false,
+  "magazineSize": 6,
+  "maxReserveAmmo": 48,
+  "ammoPerShot": 1,
+  "reloadMs": 1200,
+  "fireIntervalMs": 340,
+  "projectilesPerShot": 2,
+  "spreadDeg": 16,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 3.2,
+    "knockbackPxPerSec": 28,
+    "spreadIncreaseDeg": 0.8
+  },
+  "screenShake": {
+    "intensityPx": 1.8,
+    "durationMs": 60
+  },
+  "hitstopMs": 14,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#F5D042"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_metal",
+    "durationMs": 38,
+    "color": "#FFFDF0"
+  },
+  "reloadEffect": "throw_artifact",
+  "synergyTags": [
+    "metal_arts",
+    "formation_arts",
+    "bullet_craft",
+    "flying_sword"
+  ]
+}

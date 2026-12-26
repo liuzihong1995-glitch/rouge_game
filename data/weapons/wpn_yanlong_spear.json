@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_yanlong_spear",
+  "name": "炎龙穿透枪",
+  "description": "赤炎龙骨锻造的地品穿甲灵枪，蓄势贯出超高速穿透炎龙枪芒，可连续洞穿三尊妖傀并附带高额灼烧与强微顿帧。",
+  "element": "fire",
+  "artifactForm": "flying_sword",
+  "spriteId": "spr_wpn_yanlong_spear",
+  "rarity": "purple",
+  "archetype": "precision",
+  "fireMode": "charge",
+  "gripAnchor": {
+    "x": 7,
+    "y": 6
+  },
+  "muzzleOffset": {
+    "x": 23,
+    "y": 0
+  },
+  "projectileId": "proj_player_yanlong",
+  "infiniteAmmo": false,
+  "magazineSize": 4,
+  "maxReserveAmmo": 32,
+  "ammoPerShot": 1,
+  "reloadMs": 1450,
+  "fireIntervalMs": 620,
+  "projectilesPerShot": 1,
+  "spreadDeg": 1.0,
+  "chargeMs": 320,
+  "recoil": {
+    "kickPx": 5.2,
+    "knockbackPxPerSec": 72,
+    "spreadIncreaseDeg": 0.4
+  },
+  "screenShake": {
+    "intensityPx": 3.4,
+    "durationMs": 100
+  },
+  "hitstopMs": 34,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#FB7128"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_fire",
+    "durationMs": 50,
+    "color": "#FFF0E5"
+  },
+  "reloadEffect": "crit_followup",
+  "synergyTags": [
+    "fire_arts",
+    "flying_sword",
+    "pierce_lance"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_yanlong",
+  "imagePath": "sprites/projectiles/proj_player_yanlong.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 22,
+  "frameHeightPx": 10,
+  "anchor": {
+    "x": 11,
+    "y": 5
+  },
+  "element": "fire",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "capsule",
+    "fillColor": "#FFF0E5",
+    "outlineColor": "#FB7128",
+    "widthPx": 20,
+    "heightPx": 8
+  },
+  "animations": {
+    "fly": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

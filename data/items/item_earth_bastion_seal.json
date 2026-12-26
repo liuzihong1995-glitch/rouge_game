@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_earth_bastion_seal",
+  "name": "厚土重罡印",
+  "description": "厚土玄宗专属主动法宝：以厚土灵力重击地面触发大范围清弹震波，强力击退近身妖傀并稳固护体罡气。",
+  "element": "earth",
+  "cultivationCategory": "treasure",
+  "itemType": "active",
+  "category": "defense",
+  "rarity": "blue",
+  "spriteId": "spr_item_earth_bastion_seal",
+  "shopPriceCoins": 60,
+  "curseDelta": 0,
+  "activeConfig": {
+    "cooldownType": "rooms",
+    "cooldownValue": 2,
+    "effectType": "trigger_blank",
+    "params": {
+      "clearRadiusPx": 140,
+      "knockbackPxPerSec": 260,
+      "shockDamage": 24
+    }
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": [
+    "earth_arts",
+    "golem_craft",
+    "armor_guard"
+  ]
+}

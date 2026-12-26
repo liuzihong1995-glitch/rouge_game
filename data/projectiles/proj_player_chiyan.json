@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_chiyan",
+  "faction": "player",
+  "element": "fire",
+  "applyElementStatus": {
+    "element": "fire",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_chiyan",
+  "speedPxPerSec": 360,
+  "radiusPx": 4.5,
+  "damage": 8.5,
+  "lifetimeMs": 980,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 75,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFF0E5",
+  "outlineColor": "#FB7128",
+  "statusEffect": {
+    "type": "burn",
+    "durationMs": 1800,
+    "dps": 4,
+    "slowMultiplier": 1
+  }
+}

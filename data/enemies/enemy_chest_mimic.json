@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_chest_mimic",
+  "name": "噬宝幻匣傀",
+  "description": "伪装成秘境灵宝匣的贪婪妖傀，平日闭口静置，受试探攻击或修士贴近开启时瞬间显形扑咬；斩杀后回报丰厚。",
+  "element": "earth",
+  "elementalShield": {
+    "element": "earth",
+    "maxShieldHp": 40,
+    "counterBreakMultiplier": 2,
+    "regenDelayMs": 0,
+    "staggerOnBreakMs": 800
+  },
+  "role": "mimic",
+  "isBoss": false,
+  "spriteId": "spr_enemy_chest_mimic",
+  "hitbox": {
+    "widthPx": 18,
+    "heightPx": 18
+  },
+  "stats": {
+    "maxHp": 95,
+    "moveSpeedPxPerSec": 76,
+    "contactDamage": 1,
+    "knockbackResistance": 0.45,
+    "preferredRangePx": 88,
+    "aggroRangePx": 280
+  },
+  "telegraphMs": 550,
+  "attackPatterns": [
+    {
+      "id": "mimic_fang_spread",
+      "name": "噬宝裂牙扇",
+      "patternType": "fan_spread",
+      "projectileId": "proj_enemy_mimic_fang",
+      "telegraphMs": 520,
+      "telegraphStyle": "flash",
+      "bulletCount": 5,
+      "spreadDeg": 52,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 2200,
+      "recoveryWindowMs": 650,
+      "weight": 1.1,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "mimic_ambush_lunge",
+      "name": "暴起噬扑",
+      "patternType": "dash_charge",
+      "projectileId": "proj_enemy_mimic_fang",
+      "telegraphMs": 650,
+      "telegraphStyle": "flash",
+      "bulletCount": 4,
+      "spreadDeg": 42,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "dashSpeedPxPerSec": 230,
+      "dashDurationMs": 380,
+      "cooldownMs": 3100,
+      "recoveryWindowMs": 750,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "lootTable": {
+    "coinMin": 8,
+    "coinMax": 15,
+    "drops": [
+      {
+        "itemId": "item_jade_key",
+        "chance": 0.5,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_qi_armor",
+        "chance": 0.35,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_spirit_heart_full",
+        "chance": 0.35,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}

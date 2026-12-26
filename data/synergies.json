@@ -1,0 +1,143 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "synergies",
+  "synergies": [
+    {
+      "id": "syn_hanfeng_sword_intent",
+      "name": "寒锋剑意",
+      "description": "同时持有青锋灵剑与癸水玄霜杖：金水交鸣，伤害 +18%、弹幕穿透 +1、「寒锋」反应伤害 +25%。",
+      "requiredWeaponIds": [
+        "wpn_qingfeng_sword",
+        "wpn_guishui_staff"
+      ],
+      "elements": [
+        "metal",
+        "water"
+      ],
+      "effects": {
+        "damageMultiplier": 1.18,
+        "projectilePierceBonus": 1,
+        "reactionDamageBonus": 0.25
+      }
+    },
+    {
+      "id": "syn_frost_tassel_blade",
+      "name": "霜丝飞剑",
+      "description": "青锋灵剑配玄冰剑穗：施法攻速 +15%、调息加速 15%，剑气命中额外附着水印记，单法器亦可连爆「寒锋」。",
+      "requiredWeaponIds": [
+        "wpn_qingfeng_sword"
+      ],
+      "requiredItemIds": [
+        "item_xuanbing_tassel"
+      ],
+      "elements": [
+        "metal",
+        "water"
+      ],
+      "effects": {
+        "fireRateMultiplier": 1.15,
+        "reloadTimeMultiplier": 0.85,
+        "bonusElementMark": "water",
+        "bonusElementMarkDurationMs": 2800
+      }
+    },
+    {
+      "id": "syn_blazing_forest_fan",
+      "name": "烈焰焚林",
+      "description": "同时持有离火扇与青木缠藤杖：火木相生，伤害 +15%、反应伤害 +30%，弹幕额外附着火印记点燃全场。",
+      "requiredWeaponIds": [
+        "wpn_lihuo_fan",
+        "wpn_qingmu_vine_staff"
+      ],
+      "elements": [
+        "fire",
+        "wood"
+      ],
+      "effects": {
+        "damageMultiplier": 1.15,
+        "reactionDamageBonus": 0.3,
+        "bonusElementMark": "fire",
+        "bonusElementMarkDurationMs": 3200
+      }
+    },
+    {
+      "id": "syn_lingze_lotus_flow",
+      "name": "青莲灵泽韵",
+      "description": "翠水连珠针配青莲双灵韵：攻速 +15%、身法冷却缩减 18%，灵针额外附着木印记高频触发「灵泽」回血定身。",
+      "requiredWeaponIds": [
+        "wpn_cuishui_needle"
+      ],
+      "requiredItemIds": [
+        "item_lotus_dual_root"
+      ],
+      "elements": [
+        "water",
+        "wood"
+      ],
+      "effects": {
+        "fireRateMultiplier": 1.15,
+        "dodgeCooldownReductionRatio": 0.18,
+        "bonusElementMark": "wood",
+        "bonusElementMarkDurationMs": 3000
+      }
+    },
+    {
+      "id": "syn_crimson_dragon_talisman",
+      "name": "赤龙焚符",
+      "description": "兼具火系道法与符箓词条（≥2 项）：火符威力 +20%、主动法宝冷却缩减 20%、双元素反应伤害 +20%。",
+      "requiredTags": [
+        "fire_arts",
+        "talisman_craft"
+      ],
+      "minMatchingTags": 2,
+      "elements": [
+        "fire"
+      ],
+      "effects": {
+        "damageMultiplier": 1.2,
+        "activeCooldownReductionRatio": 0.2,
+        "reactionDamageBonus": 0.2
+      }
+    },
+    {
+      "id": "syn_zhenyue_bastion_array",
+      "name": "镇岳金罡阵",
+      "description": "兼具厚土与护体罡气词条（≥2 项）：破盾额外 +35%、破阵符清弹范围 +40px 且附带震伤、清房概率回复罡气。",
+      "requiredTags": [
+        "earth_arts",
+        "armor_guard"
+      ],
+      "minMatchingTags": 2,
+      "elements": [
+        "earth",
+        "metal"
+      ],
+      "effects": {
+        "shieldBreakBonus": 0.35,
+        "blankRadiusBonusPx": 40,
+        "blankDamage": 25,
+        "armorOnRoomClearChance": 0.35
+      }
+    },
+    {
+      "id": "syn_demon_blood_pact",
+      "name": "心魔玄煞契",
+      "description": "身负两件以上魔道煞气遗宝：法器伤害 +30%、全弹幕额外反弹 +1、翻滚冷却缩减 20%，但再增 1 层心魔煞气。",
+      "requiredTags": [
+        "cursed_relic",
+        "demon_pact"
+      ],
+      "minMatchingTags": 2,
+      "elements": [
+        "fire",
+        "earth"
+      ],
+      "effects": {
+        "damageMultiplier": 1.3,
+        "projectileBounceBonus": 1,
+        "dodgeCooldownReductionRatio": 0.2,
+        "curseDelta": 1
+      }
+    }
+  ]
+}

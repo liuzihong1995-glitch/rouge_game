@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_houtu_bell",
+  "imagePath": "sprites/weapons/wpn_houtu_bell.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 5,
+    "y": 8
+  },
+  "element": "earth",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#FFF4DE",
+    "outlineColor": "#D99B38",
+    "widthPx": 20,
+    "heightPx": 10
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "cast": {
+      "row": 0,
+      "startCol": 2,
+      "frameCount": 2,
+      "fps": 16,
+      "loop": false
+    },
+    "reload": {
+      "row": 1,
+      "startCol": 0,
+      "frameCount": 4,
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

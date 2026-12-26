@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "char_fire_talisman",
+  "name": "火灵根·符修",
+  "sectTitle": "离火符宗传人",
+  "spiritRoot": "fire",
+  "secondarySpiritRoot": "none",
+  "elementalBonuses": {
+    "damageBonusByElement": {
+      "metal": 0,
+      "wood": 0,
+      "water": 0,
+      "fire": 0.12,
+      "earth": 0
+    },
+    "counterMultiplierBonus": 0.05,
+    "reactionDamageBonus": 0.15,
+    "shieldBreakBonus": 0.1
+  },
+  "description": "先天纯火灵根符修，擅长高爆发火符连射与双元素反应引爆。以无限本命赤炎爆裂符挥洒离火符阵，催动赤鸦聚炎印引爆周遭火印，极易触发大范围「焚林」与「熔岩」。",
+  "spriteId": "spr_char_fire_talisman",
+  "hitbox": {
+    "widthPx": 14,
+    "heightPx": 16,
+    "offsetX": 0,
+    "offsetY": 3
+  },
+  "weaponMountOffset": {
+    "x": 4,
+    "y": 2
+  },
+  "stats": {
+    "maxHalfHearts": 6,
+    "startingArmor": 0,
+    "armorOnly": false,
+    "moveSpeedPxPerSec": 130,
+    "startingBlanks": 2,
+    "minBlanksPerFloor": 2,
+    "startingKeys": 1,
+    "startingCoins": 10,
+    "activeItemSlots": 1
+  },
+  "dodgeRoll": {
+    "invulnerableMs": 310,
+    "recoveryMs": 185,
+    "cooldownMs": 120,
+    "speedMultiplier": 1.85,
+    "recoverySpeedMultiplier": 0.45
+  },
+  "loadout": {
+    "primaryWeaponId": "wpn_chiyan_talisman",
+    "secondaryWeaponId": null,
+    "activeItemIds": [
+      "item_fire_crow_seal"
+    ],
+    "passiveItemIds": [
+      "item_fire_talisman_core"
+    ]
+  }
+}

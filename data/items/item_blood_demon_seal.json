@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_blood_demon_seal",
+  "name": "血煞心魔印",
+  "description": "禁忌魔道遗宝：暴增 28% 法器伤害与 12% 施法攻速，但会引动 2 层心魔煞气，令秘境更易现出煞化妖傀。",
+  "element": "fire",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "economy_risk",
+  "rarity": "purple",
+  "spriteId": "spr_item_blood_demon_seal",
+  "shopPriceCoins": 62,
+  "curseDelta": 2,
+  "statModifiers": [
+    {
+      "stat": "damageMultiplier",
+      "op": "multiply",
+      "value": 1.28
+    },
+    {
+      "stat": "fireRateMultiplier",
+      "op": "multiply",
+      "value": 1.12
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "all",
+      "damageMultiplierAdd": 0.15
+    }
+  ],
+  "synergyTags": [
+    "cursed_relic",
+    "fire_arts",
+    "demon_pact"
+  ]
+}

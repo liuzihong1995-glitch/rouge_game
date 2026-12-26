@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_taiji",
+  "faction": "player",
+  "element": "metal",
+  "applyElementStatus": {
+    "element": "metal",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_taiji",
+  "speedPxPerSec": 340,
+  "radiusPx": 5.5,
+  "damage": 15,
+  "lifetimeMs": 2400,
+  "pierceCount": 0,
+  "bounceCount": 2,
+  "homingStrengthDegPerSec": 85,
+  "knockbackPxPerSec": 80,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFFDF0",
+  "outlineColor": "#F5D042"
+}

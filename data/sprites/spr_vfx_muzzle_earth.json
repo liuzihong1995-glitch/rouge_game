@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_vfx_muzzle_earth",
+  "imagePath": "sprites/vfx/vfx_muzzle_earth.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 8,
+    "y": 8
+  },
+  "element": "earth",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#FFF4DE",
+    "outlineColor": "#D99B38",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "vfx_play": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 20,
+      "loop": false
+    }
+  }
+}

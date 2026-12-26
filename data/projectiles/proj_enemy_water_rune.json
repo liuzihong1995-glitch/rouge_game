@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_water_rune",
+  "faction": "enemy",
+  "element": "water",
+  "applyElementStatus": {
+    "element": "water",
+    "durationMs": 3500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_enemy_water_rune",
+  "speedPxPerSec": 135,
+  "radiusPx": 4.5,
+  "damage": 1,
+  "lifetimeMs": 3400,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 45,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": false,
+  "coreColor": "#FFF3D6",
+  "outlineColor": "#FF3B30",
+  "statusEffect": {
+    "type": "freeze",
+    "durationMs": 1200,
+    "dps": 0,
+    "slowMultiplier": 0.72
+  }
+}

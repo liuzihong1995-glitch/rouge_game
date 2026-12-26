@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_taiji_disc",
+  "imagePath": "sprites/weapons/wpn_taiji_disc.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 22,
+  "frameHeightPx": 22,
+  "anchor": {
+    "x": 6,
+    "y": 11
+  },
+  "element": "metal",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#FFFDF0",
+    "outlineColor": "#F5D042",
+    "widthPx": 18,
+    "heightPx": 16
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "cast": {
+      "row": 0,
+      "startCol": 2,
+      "frameCount": 2,
+      "fps": 16,
+      "loop": false
+    },
+    "reload": {
+      "row": 1,
+      "startCol": 0,
+      "frameCount": 4,
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

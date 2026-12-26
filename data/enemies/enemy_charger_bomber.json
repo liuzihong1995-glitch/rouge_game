@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_charger_bomber",
+  "name": "炎爆冲锋傀",
+  "description": "体内封存狂暴丹火的高机动冲锋妖傀，预警闪光后高速直冲修士，陨落瞬间向八方迸发环形爆炎妖弹。",
+  "element": "fire",
+  "elementalShield": null,
+  "role": "charger",
+  "isBoss": false,
+  "spriteId": "spr_enemy_charger_bomber",
+  "hitbox": {
+    "widthPx": 16,
+    "heightPx": 18
+  },
+  "stats": {
+    "maxHp": 42,
+    "moveSpeedPxPerSec": 94,
+    "contactDamage": 1,
+    "knockbackResistance": 0.15,
+    "preferredRangePx": 56,
+    "aggroRangePx": 340
+  },
+  "telegraphMs": 600,
+  "attackPatterns": [
+    {
+      "id": "ember_dash_rush",
+      "name": "烈焰疾冲",
+      "patternType": "dash_charge",
+      "projectileId": "proj_enemy_bomber_spark",
+      "telegraphMs": 600,
+      "telegraphStyle": "flash",
+      "bulletCount": 4,
+      "spreadDeg": 360,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "dashSpeedPxPerSec": 265,
+      "dashDurationMs": 420,
+      "cooldownMs": 2300,
+      "recoveryWindowMs": 700,
+      "weight": 1.3,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "deathProjectile": {
+    "projectileId": "proj_enemy_bomber_spark",
+    "bulletCount": 8
+  },
+  "lootTable": {
+    "coinMin": 2,
+    "coinMax": 4,
+    "drops": [
+      {
+        "itemId": "item_spirit_heart_half",
+        "chance": 0.14,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_xumi_slow_array",
+  "imagePath": "sprites/items/item_xumi_slow_array.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 8,
+    "y": 8
+  },
+  "element": "water",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#38BDF8",
+    "outlineColor": "#E8F8FF",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

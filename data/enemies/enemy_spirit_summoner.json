@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_spirit_summoner",
+  "name": "青木唤灵傀",
+  "description": "居于阵后的木系祭傀，自带可再生木灵护盾，远距离游走唤出木傀小卒护阵，须优先切金系法器破盾击杀。",
+  "element": "wood",
+  "elementalShield": {
+    "element": "wood",
+    "maxShieldHp": 45,
+    "counterBreakMultiplier": 2,
+    "regenDelayMs": 12000,
+    "staggerOnBreakMs": 900
+  },
+  "role": "support",
+  "isBoss": false,
+  "spriteId": "spr_enemy_spirit_summoner",
+  "hitbox": {
+    "widthPx": 16,
+    "heightPx": 19
+  },
+  "stats": {
+    "maxHp": 68,
+    "moveSpeedPxPerSec": 52,
+    "contactDamage": 1,
+    "knockbackResistance": 0.3,
+    "preferredRangePx": 185,
+    "aggroRangePx": 380
+  },
+  "telegraphMs": 800,
+  "attackPatterns": [
+    {
+      "id": "summon_wood_minion",
+      "name": "唤木成傀",
+      "patternType": "summon",
+      "projectileId": null,
+      "telegraphMs": 900,
+      "telegraphStyle": "ground_marker",
+      "bulletCount": 1,
+      "spreadDeg": 0,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 7200,
+      "recoveryWindowMs": 850,
+      "weight": 1.1,
+      "minHpRatio": 0,
+      "maxHpRatio": 1,
+      "summonEnemyId": "enemy_wood_puppet",
+      "summonCount": 1
+    },
+    {
+      "id": "summoner_guard_burst",
+      "name": "灵藤护身弹",
+      "patternType": "aimed_burst",
+      "projectileId": "proj_enemy_wood_orb",
+      "telegraphMs": 500,
+      "telegraphStyle": "flash",
+      "bulletCount": 1,
+      "spreadDeg": 8,
+      "burstCount": 2,
+      "burstIntervalMs": 220,
+      "cooldownMs": 2400,
+      "recoveryWindowMs": 520,
+      "weight": 0.9,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "lootTable": {
+    "coinMin": 3,
+    "coinMax": 6,
+    "drops": [
+      {
+        "itemId": "item_blank_talisman",
+        "chance": 0.12,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}
