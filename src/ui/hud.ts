@@ -1,6 +1,7 @@
 import type {
   ActiveItemSnapshot,
   BossHudSnapshot,
+  GamePhase,
   GameUiHandle,
   HudStateSnapshot,
   ReactionBadgeSnapshot,
@@ -24,6 +25,7 @@ import {
   UI_SPRITE_SHEETS,
 } from "./sprites.js";
 import { acquireHudStyles } from "./styles.js";
+import { TouchControlsController } from "./touchControls.js";
 
 type HeartVisualState = "full" | "half" | "empty";
 
@@ -79,6 +81,7 @@ const MAX_VISIBLE_ARMOR_ICONS = 8;
 
 export class GameHudController implements GameUiHandle {
   private readonly doc: Document;
+  private readonly win: Window | null;
   private readonly callbacks: UiCallbacks;
   private readonly releaseStyles: () => void;
   private readonly preloader: HudSpritePreloader;
@@ -142,16 +145,27 @@ export class GameHudController implements GameUiHandle {
   private readonly weaponsBarEl: HTMLDivElement;
   private readonly weaponPool: WeaponSlotNode[] = [];
 
-  // 4. Top-Right Minimap & Pause Button
+  // 4. Top-Right Minimap, Utility Buttons & Pause Button
   private readonly floorLabelEl: HTMLSpanElement;
   private readonly floorRoomsEl: HTMLSpanElement;
+  private readonly autoAimBtnEl: HTMLButtonElement;
+  private readonly autoAimIconEl: HTMLSpanElement;
+  private readonly autoAimFallbackEl: HTMLSpanElement;
+  private readonly autoAimLabelEl: HTMLSpanElement;
+  private readonly muteBtnEl: HTMLButtonElement;
+  private readonly muteIconEl: HTMLSpanElement;
+  private readonly muteFallbackEl: HTMLSpanElement;
   private readonly pauseBtnEl: HTMLButtonElement;
   private readonly onPauseClick: () => void;
+  private readonly onMuteClick: () => void;
+  private readonly onAutoAimClick: () => void;
   private readonly minimap: MinimapController;
 
   private lastTopFloor = -1;
   private lastTopRoomsCleared = -1;
   private lastTopTotalRooms = -1;
+  private lastAudioMuted: boolean | null = null;
+  private lastAutoAimEnabled: boolean | null = null;
 
   // 5. Top-Center Boss Bar & Banner
   private readonly bossPanelEl: HTMLElement;
@@ -182,13 +196,21 @@ export class GameHudController implements GameUiHandle {
   private lastBossTotalPhases = -1;
   private lastBannerText: string | null | undefined = undefined;
 
-  // 6. Modals
+  // 6. Modals, Touch Controls & Portrait Guide Overlay
   private readonly modals: ModalController;
+  private readonly touchControls: TouchControlsController;
+  private readonly portraitOverlayEl: HTMLDivElement;
+  private readonly onViewportOrientationChange: () => void;
 
+  private lastGamePhase: GamePhase = "playing";
+  private lastIsTouchLayout: boolean | null = null;
+  private isPortraitViewport = false;
+  private lastPortraitOverlayVisible: boolean | null = null;
   private unmounted = false;
 
   public constructor(rootEl: HTMLElement, callbacks: UiCallbacks) {
     this.doc = rootEl.ownerDocument;
+    this.win = this.doc.defaultView;
     this.callbacks = callbacks;
     this.releaseStyles = acquireHudStyles(this.doc);
     this.preloader = new HudSpritePreloader();
@@ -196,6 +218,7 @@ export class GameHudController implements GameUiHandle {
     this.rootWrapper = this.doc.createElement("div");
     this.rootWrapper.className = "rg-hud-root";
     this.rootWrapper.dataset.phase = "playing";
+    this.rootWrapper.dataset.touchLayout = "false";
 
     const attachCorners = (panel: HTMLElement): void => {
       const positions = ["tl", "tr", "bl", "br"] as const;
@@ -376,6 +399,55 @@ export class GameHudController implements GameUiHandle {
 
     floorPill.append(this.floorLabelEl, this.floorRoomsEl);
 
+    // Auto-aim toggle button (touch layout exclusive)
+    this.autoAimBtnEl = this.doc.createElement("button");
+    this.autoAimBtnEl.type = "button";
+    this.autoAimBtnEl.className = "rg-util-btn rg-autoaim-btn";
+    this.autoAimBtnEl.dataset.visible = "false";
+    this.autoAimBtnEl.dataset.enabled = "true";
+    this.autoAimBtnEl.setAttribute("aria-pressed", "true");
+    this.autoAimBtnEl.setAttribute("aria-label", "自动锁敌：开");
+    this.autoAimBtnEl.title = "自动锁敌开关";
+
+    this.autoAimIconEl = this.doc.createElement("span");
+    this.autoAimIconEl.className = "rg-spr rg-util-icon";
+    applySpriteSlice(this.autoAimIconEl, UI_SPRITE_SHEETS.ornaments, 7, 0);
+    this.autoAimFallbackEl = this.doc.createElement("span");
+    this.autoAimFallbackEl.className = "rg-spr-fallback";
+    this.autoAimFallbackEl.textContent = "锁";
+    this.autoAimIconEl.appendChild(this.autoAimFallbackEl);
+    this.ornamentIconEls.push(this.autoAimIconEl);
+
+    this.autoAimLabelEl = this.doc.createElement("span");
+    this.autoAimLabelEl.className = "rg-util-text";
+    this.autoAimLabelEl.textContent = "锁敌";
+
+    this.autoAimBtnEl.append(this.autoAimIconEl, this.autoAimLabelEl);
+    this.onAutoAimClick = () => this.callbacks.onToggleAutoAim?.();
+    this.autoAimBtnEl.addEventListener("click", this.onAutoAimClick);
+
+    // Mute toggle button (available on both PC & mobile)
+    this.muteBtnEl = this.doc.createElement("button");
+    this.muteBtnEl.type = "button";
+    this.muteBtnEl.className = "rg-util-btn rg-mute-btn";
+    this.muteBtnEl.dataset.muted = "false";
+    this.muteBtnEl.setAttribute("aria-pressed", "false");
+    this.muteBtnEl.setAttribute("aria-label", "静音");
+    this.muteBtnEl.title = "静音切换";
+
+    this.muteIconEl = this.doc.createElement("span");
+    this.muteIconEl.className = "rg-spr rg-util-icon";
+    applySpriteSlice(this.muteIconEl, UI_SPRITE_SHEETS.ornaments, 5, 0);
+    this.muteFallbackEl = this.doc.createElement("span");
+    this.muteFallbackEl.className = "rg-spr-fallback";
+    this.muteFallbackEl.textContent = "音";
+    this.muteIconEl.appendChild(this.muteFallbackEl);
+    this.ornamentIconEls.push(this.muteIconEl);
+
+    this.muteBtnEl.appendChild(this.muteIconEl);
+    this.onMuteClick = () => this.callbacks.onToggleMute?.();
+    this.muteBtnEl.addEventListener("click", this.onMuteClick);
+
     this.pauseBtnEl = this.doc.createElement("button");
     this.pauseBtnEl.type = "button";
     this.pauseBtnEl.className = "rg-pause-btn";
@@ -392,6 +464,7 @@ export class GameHudController implements GameUiHandle {
     this.ornamentIconEls.push(pauseIcon);
 
     const pauseText = this.doc.createElement("span");
+    pauseText.className = "rg-pause-text";
     pauseText.textContent = "暂停";
 
     const pauseHotkey = this.doc.createElement("span");
@@ -402,7 +475,7 @@ export class GameHudController implements GameUiHandle {
     this.onPauseClick = () => this.callbacks.onTogglePause();
     this.pauseBtnEl.addEventListener("click", this.onPauseClick);
 
-    topRightBar.append(floorPill, this.pauseBtnEl);
+    topRightBar.append(floorPill, this.autoAimBtnEl, this.muteBtnEl, this.pauseBtnEl);
 
     const minimapPanel = this.doc.createElement("section");
     minimapPanel.className = "rg-panel rg-minimap-panel";
@@ -539,13 +612,38 @@ export class GameHudController implements GameUiHandle {
       attachCorners,
     );
 
+    // ==================== 7. Mobile Touch Controls ====================
+    this.touchControls = new TouchControlsController(
+      this.doc,
+      callbacks,
+      this.preloader,
+    );
+
+    // ==================== 8. Portrait Orientation Rotation Guide ====================
+    this.portraitOverlayEl = this.createPortraitOverlay(attachCorners);
+
+    this.isPortraitViewport = this.evaluatePortraitViewport();
+    this.onViewportOrientationChange = () => {
+      if (this.unmounted) {
+        return;
+      }
+      this.isPortraitViewport = this.evaluatePortraitViewport();
+      this.syncOrientationAndTouchEnv();
+    };
+    if (this.win) {
+      this.win.addEventListener("resize", this.onViewportOrientationChange);
+      this.win.addEventListener("orientationchange", this.onViewportOrientationChange);
+    }
+
     this.rootWrapper.append(
       topLeft,
       topCenter,
       topRight,
       bottomLeft,
       bottomRight,
+      this.touchControls.layerEl,
       this.modals.backdropEl,
+      this.portraitOverlayEl,
     );
     rootEl.appendChild(this.rootWrapper);
 
@@ -558,7 +656,22 @@ export class GameHudController implements GameUiHandle {
       return;
     }
 
-    this.rootWrapper.dataset.phase = snapshot.gamePhase;
+    if (snapshot.gamePhase !== this.lastGamePhase) {
+      this.lastGamePhase = snapshot.gamePhase;
+      this.rootWrapper.dataset.phase = snapshot.gamePhase;
+    }
+
+    const isTouchLayout = Boolean(snapshot.isTouchLayout);
+    if (isTouchLayout !== this.lastIsTouchLayout) {
+      this.lastIsTouchLayout = isTouchLayout;
+      this.rootWrapper.classList.toggle("rg-touch-layout", isTouchLayout);
+      this.rootWrapper.dataset.touchLayout = isTouchLayout ? "true" : "false";
+      this.autoAimBtnEl.dataset.visible = isTouchLayout ? "true" : "false";
+      this.isPortraitViewport = this.evaluatePortraitViewport();
+    }
+
+    this.syncOrientationAndTouchEnv();
+    this.updateUtilityButtons(snapshot, isTouchLayout);
     this.updateCultivatorStatus(snapshot);
     this.updateActiveItem(snapshot.activeItem);
     this.updateReactions(snapshot.activeReactions);
@@ -567,7 +680,8 @@ export class GameHudController implements GameUiHandle {
     this.minimap.update(snapshot.minimap.rooms, snapshot.minimap.currentRoomId);
     this.updateBoss(snapshot.boss);
     this.updateBanner(snapshot.bannerText);
-    this.modals.update(snapshot.gamePhase, snapshot.runStats);
+    this.touchControls.updateSnapshot(snapshot);
+    this.modals.update(snapshot.gamePhase, snapshot.runStats, isTouchLayout);
   }
 
   public unmount(): void {
@@ -577,6 +691,13 @@ export class GameHudController implements GameUiHandle {
     this.unmounted = true;
 
     this.pauseBtnEl.removeEventListener("click", this.onPauseClick);
+    this.muteBtnEl.removeEventListener("click", this.onMuteClick);
+    this.autoAimBtnEl.removeEventListener("click", this.onAutoAimClick);
+    if (this.win) {
+      this.win.removeEventListener("resize", this.onViewportOrientationChange);
+      this.win.removeEventListener("orientationchange", this.onViewportOrientationChange);
+    }
+
     if (this.unwatchActiveSprite) {
       this.unwatchActiveSprite();
       this.unwatchActiveSprite = null;
@@ -597,6 +718,7 @@ export class GameHudController implements GameUiHandle {
     this.armorIconEls.clear();
     this.wuxingIconEls.clear();
 
+    this.touchControls.dispose();
     this.minimap.dispose();
     this.modals.dispose();
     this.preloader.dispose();
@@ -638,6 +760,132 @@ export class GameHudController implements GameUiHandle {
         for (const el of this.cornerEls) el.classList.add("rg-spr-loaded");
       }
     });
+  }
+
+  private createPortraitOverlay(
+    attachCorners: (panel: HTMLElement) => void,
+  ): HTMLDivElement {
+    const overlay = this.doc.createElement("div");
+    overlay.className = "rg-portrait-overlay";
+    overlay.dataset.visible = "false";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "请横屏执剑游历秘境");
+
+    const card = this.doc.createElement("div");
+    card.className = "rg-panel rg-portrait-card";
+    attachCorners(card);
+
+    const diagram = this.doc.createElement("div");
+    diagram.className = "rg-rotate-diagram";
+    diagram.setAttribute("aria-hidden", "true");
+
+    const devicePortrait = this.doc.createElement("span");
+    devicePortrait.className = "rg-rotate-device rg-rotate-device-v";
+
+    const rotateArc = this.doc.createElement("span");
+    rotateArc.className = "rg-rotate-arc";
+    rotateArc.textContent = "↻";
+
+    const deviceLandscape = this.doc.createElement("span");
+    deviceLandscape.className = "rg-rotate-device rg-rotate-device-h";
+    const screenGlyph = this.doc.createElement("span");
+    screenGlyph.className = "rg-rotate-glyph";
+    screenGlyph.textContent = "剑";
+    deviceLandscape.appendChild(screenGlyph);
+
+    diagram.append(devicePortrait, rotateArc, deviceLandscape);
+
+    const subtitle = this.doc.createElement("div");
+    subtitle.className = "rg-portrait-subtitle";
+    subtitle.textContent = "LANDSCAPE REALM · 灵镜横置";
+
+    const title = this.doc.createElement("div");
+    title.className = "rg-portrait-title";
+    title.textContent = "请横屏执剑游历秘境";
+
+    const hint = this.doc.createElement("div");
+    hint.className = "rg-portrait-hint";
+    hint.textContent = "旋转设备至横屏即可开启双摇杆御器战斗";
+
+    card.append(diagram, subtitle, title, hint);
+    overlay.appendChild(card);
+    return overlay;
+  }
+
+  private evaluatePortraitViewport(): boolean {
+    if (!this.win) {
+      return false;
+    }
+    const width = this.win.innerWidth;
+    const height = this.win.innerHeight;
+    return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > width;
+  }
+
+  private syncOrientationAndTouchEnv(): void {
+    const isTouch = Boolean(this.lastIsTouchLayout);
+    if (isTouch) {
+      this.isPortraitViewport = this.evaluatePortraitViewport();
+    }
+    const portraitBlocked = isTouch && this.isPortraitViewport;
+
+    if (portraitBlocked !== this.lastPortraitOverlayVisible) {
+      this.lastPortraitOverlayVisible = portraitBlocked;
+      this.portraitOverlayEl.dataset.visible = portraitBlocked ? "true" : "false";
+    }
+
+    this.touchControls.setEnvironment(isTouch, this.lastGamePhase, portraitBlocked);
+  }
+
+  private updateUtilityButtons(
+    snapshot: HudStateSnapshot,
+    isTouchLayout: boolean,
+  ): void {
+    const muted = Boolean(snapshot.audioMuted);
+    if (muted !== this.lastAudioMuted) {
+      this.lastAudioMuted = muted;
+      this.muteBtnEl.dataset.muted = muted ? "true" : "false";
+      this.muteBtnEl.setAttribute("aria-pressed", muted ? "true" : "false");
+      this.muteBtnEl.setAttribute("aria-label", muted ? "取消静音" : "静音");
+      this.muteBtnEl.title = muted ? "音效已静音（点击开启）" : "静音切换";
+      applySpriteSlice(
+        this.muteIconEl,
+        UI_SPRITE_SHEETS.ornaments,
+        muted ? 6 : 5,
+        0,
+      );
+      if (this.ornamentsLoaded) {
+        this.muteIconEl.classList.add("rg-spr-loaded");
+      }
+      this.muteFallbackEl.textContent = muted ? "静" : "音";
+    }
+
+    if (isTouchLayout) {
+      const autoAimEnabled = snapshot.autoAimEnabled ?? true;
+      if (autoAimEnabled !== this.lastAutoAimEnabled) {
+        this.lastAutoAimEnabled = autoAimEnabled;
+        this.autoAimBtnEl.dataset.enabled = autoAimEnabled ? "true" : "false";
+        this.autoAimBtnEl.setAttribute("aria-pressed", autoAimEnabled ? "true" : "false");
+        this.autoAimBtnEl.setAttribute(
+          "aria-label",
+          autoAimEnabled ? "自动锁敌：开" : "自动锁敌：关",
+        );
+        this.autoAimBtnEl.title = autoAimEnabled
+          ? "自动锁敌已开启（点击关闭）"
+          : "自动锁敌已关闭（点击开启）";
+        applySpriteSlice(
+          this.autoAimIconEl,
+          UI_SPRITE_SHEETS.ornaments,
+          autoAimEnabled ? 7 : 8,
+          0,
+        );
+        if (this.ornamentsLoaded) {
+          this.autoAimIconEl.classList.add("rg-spr-loaded");
+        }
+        this.autoAimFallbackEl.textContent = autoAimEnabled ? "锁" : "手";
+        this.autoAimLabelEl.textContent = autoAimEnabled ? "锁敌" : "手瞄";
+      }
+    }
   }
 
   private createResourceChip(
@@ -1233,7 +1481,8 @@ export class GameHudController implements GameUiHandle {
 
     if (hasShield) {
       const shieldEl: WuXingElement = boss.shieldElement ?? "none";
-      if (shieldEl !== this.lastBossShieldElement) {
+      const shieldElChanged = shieldEl !== this.lastBossShieldElement;
+      if (shieldElChanged) {
         this.lastBossShieldElement = shieldEl;
         const theme = WUXING_THEMES[shieldEl];
         this.bossShieldRowEl.style.setProperty("--rg-shield-outline", theme.outlineColor);
@@ -1247,14 +1496,16 @@ export class GameHudController implements GameUiHandle {
 
       const safeShieldMax = Math.max(1, boss.shieldMaxHp);
       const safeShieldHp = Math.max(0, Math.min(safeShieldMax, boss.shieldHp));
-      if (
+      const shieldValueChanged =
         safeShieldHp !== this.lastBossShieldHp ||
-        safeShieldMax !== this.lastBossShieldMaxHp
-      ) {
+        safeShieldMax !== this.lastBossShieldMaxHp;
+      if (shieldValueChanged) {
         this.lastBossShieldHp = safeShieldHp;
         this.lastBossShieldMaxHp = safeShieldMax;
         const pct = clamp01(safeShieldHp / safeShieldMax) * 100;
         this.bossShieldFillEl.style.width = `${pct.toFixed(2)}%`;
+      }
+      if (shieldElChanged || shieldValueChanged) {
         const theme = WUXING_THEMES[shieldEl];
         this.bossShieldTextEl.textContent = `${theme.shortLabel}灵障 ${Math.ceil(safeShieldHp)}/${Math.ceil(safeShieldMax)}`;
       }

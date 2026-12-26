@@ -45,7 +45,7 @@ export const UI_SPRITE_SHEETS = {
   },
   ornaments: {
     relativePath: "assets/sprites/ui/ui_ornaments.png",
-    cols: 5,
+    cols: 13,
     rows: 1,
     frameWidthPx: 16,
     frameHeightPx: 16,

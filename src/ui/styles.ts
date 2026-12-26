@@ -2,6 +2,10 @@ const STYLE_ELEMENT_ATTR = "data-rouge-xianxia-hud-style";
 
 const HUD_CSS = /* css */ `
 .rg-hud-root {
+  --rg-safe-top: env(safe-area-inset-top, 0px);
+  --rg-safe-right: env(safe-area-inset-right, 0px);
+  --rg-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --rg-safe-left: env(safe-area-inset-left, 0px);
   position: fixed;
   inset: 0;
   width: 100%;
@@ -10,6 +14,9 @@ const HUD_CSS = /* css */ `
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overscroll-behavior: none;
   font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", ui-monospace, monospace;
   color: #f8fafc;
   box-sizing: border-box;
@@ -94,8 +101,8 @@ const HUD_CSS = /* css */ `
 /* ==================== 1. Top-Left: Cultivator Status ==================== */
 .rg-top-left {
   position: absolute;
-  top: 14px;
-  left: 14px;
+  top: calc(14px + var(--rg-safe-top));
+  left: calc(14px + var(--rg-safe-left));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -293,8 +300,8 @@ const HUD_CSS = /* css */ `
 /* ==================== 2. Bottom-Left: Active Treasure & WuXing Reactions ==================== */
 .rg-bottom-left {
   position: absolute;
-  bottom: 14px;
-  left: 14px;
+  bottom: calc(14px + var(--rg-safe-bottom));
+  left: calc(14px + var(--rg-safe-left));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -527,8 +534,8 @@ const HUD_CSS = /* css */ `
 /* ==================== 3. Bottom-Right: Artifact Weapon Bar ==================== */
 .rg-bottom-right {
   position: absolute;
-  bottom: 14px;
-  right: 14px;
+  bottom: calc(14px + var(--rg-safe-bottom));
+  right: calc(14px + var(--rg-safe-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -718,8 +725,8 @@ const HUD_CSS = /* css */ `
 /* ==================== 4. Top-Right: Minimap & Pause Button ==================== */
 .rg-top-right {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: calc(14px + var(--rg-safe-top));
+  right: calc(14px + var(--rg-safe-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -729,7 +736,73 @@ const HUD_CSS = /* css */ `
 .rg-top-right-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.rg-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  min-height: 30px;
+  padding: 5px 8px;
+  background: linear-gradient(180deg, rgba(28, 33, 47, 0.94) 0%, rgba(15, 18, 26, 0.96) 100%);
+  border: 2px solid #9a7420;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 0 2px #0f121a, 0 4px 10px rgba(0, 0, 0, 0.5);
+  color: #fffdf0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  outline: none;
+}
+
+.rg-util-btn:hover {
+  border-color: #f5d042;
+  background: linear-gradient(180deg, rgba(45, 50, 68, 0.96) 0%, rgba(20, 24, 35, 0.98) 100%);
+}
+
+.rg-util-btn:focus-visible {
+  outline: 2px solid #fffdf0;
+  outline-offset: 2px;
+}
+
+.rg-util-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-util-text {
+  line-height: 1;
+}
+
+.rg-mute-btn[data-muted="true"] {
+  border-color: #64748b;
+  color: #94a3b8;
+  opacity: 0.88;
+}
+
+.rg-autoaim-btn[data-visible="false"] {
+  display: none;
+}
+
+.rg-autoaim-btn[data-enabled="true"] {
+  border-color: #f5d042;
+  color: #fffdf0;
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.3),
+    0 0 0 2px #0f121a,
+    0 0 10px rgba(245, 208, 66, 0.25);
+}
+
+.rg-autoaim-btn[data-enabled="false"] {
+  border-color: #475569;
+  color: #94a3b8;
+  opacity: 0.85;
 }
 
 .rg-floor-pill {
@@ -900,14 +973,14 @@ const HUD_CSS = /* css */ `
 /* ==================== 5. Top-Center: Boss Bar & Combat Banner ==================== */
 .rg-top-center {
   position: absolute;
-  top: 14px;
+  top: calc(14px + var(--rg-safe-top));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: min(500px, calc(100vw - 440px));
+  width: min(500px, calc(100vw - 440px - var(--rg-safe-left) - var(--rg-safe-right)));
   min-width: 280px;
 }
 
@@ -1096,7 +1169,11 @@ const HUD_CSS = /* css */ `
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding:
+    calc(14px + var(--rg-safe-top))
+    calc(16px + var(--rg-safe-right))
+    calc(14px + var(--rg-safe-bottom))
+    calc(16px + var(--rg-safe-left));
   background: rgba(7, 9, 14, 0.78);
   pointer-events: none;
   z-index: 200;
@@ -1109,11 +1186,17 @@ const HUD_CSS = /* css */ `
 
 .rg-modal-card {
   width: min(490px, 94vw);
+  max-height: calc(100vh - 28px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  max-height: calc(100dvh - 28px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 22px 24px 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
   pointer-events: auto;
+  touch-action: pan-y;
 }
 
 .rg-modal-card[data-phase="victory"] {
@@ -1158,6 +1241,14 @@ const HUD_CSS = /* css */ `
 }
 
 .rg-modal-section[data-visible="false"] {
+  display: none;
+}
+
+.rg-controls-section[data-mode="pc"] .rg-controls-touch {
+  display: none;
+}
+
+.rg-controls-section[data-mode="touch"] .rg-controls-pc {
   display: none;
 }
 
@@ -1333,22 +1424,997 @@ const HUD_CSS = /* css */ `
   100% { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes rg-interact-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 253, 240, 0.45),
+      0 0 0 2px #0f121a,
+      0 0 12px rgba(245, 208, 66, 0.6);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 253, 240, 0.75),
+      0 0 0 2px #0f121a,
+      0 0 20px rgba(245, 208, 66, 0.92);
+  }
+}
+
+@keyframes rg-autoaim-ring {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 2px rgba(245, 208, 66, 0.4),
+      0 0 10px rgba(245, 208, 66, 0.42);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px rgba(255, 253, 240, 0.72),
+      0 0 18px rgba(245, 208, 66, 0.75);
+  }
+}
+
+@keyframes rg-rotate-nudge {
+  0%, 100% { transform: rotate(-12deg) scale(1); opacity: 0.78; }
+  50% { transform: rotate(12deg) scale(1.08); opacity: 1; }
+}
+
+/* ==================== 7. Mobile Touch Controls (MOB-UI-01) ==================== */
+.rg-touch-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.rg-touch-layer[data-visible="false"] {
+  display: none;
+}
+
+.rg-touch-zone {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rg-touch-zone-left {
+  left: var(--rg-safe-left);
+  bottom: var(--rg-safe-bottom);
+  width: min(38vw, 224px);
+  height: min(62vh, 212px);
+}
+
+.rg-joy-base {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at center,
+    rgba(28, 34, 48, 0.42) 0%,
+    rgba(13, 16, 24, 0.62) 68%,
+    rgba(15, 18, 26, 0.78) 100%
+  );
+  border: 2px solid rgba(154, 116, 32, 0.72);
+  box-shadow:
+    inset 0 0 0 2px rgba(15, 18, 26, 0.75),
+    0 0 0 1px rgba(15, 18, 26, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.64;
+  transition: opacity 90ms linear, border-color 90ms linear;
+}
+
+.rg-joy-base-left {
+  left: 18px;
+  bottom: 16px;
+}
+
+.rg-joy-base[data-active="true"] {
+  opacity: 0.94;
+  border-color: #f5d042;
+  box-shadow:
+    inset 0 0 0 2px rgba(245, 208, 66, 0.24),
+    0 0 0 1px #0f121a,
+    0 0 14px rgba(245, 208, 66, 0.32);
+}
+
+.rg-joy-compass-ring {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1px dashed rgba(245, 208, 66, 0.42);
+  pointer-events: none;
+}
+
+.rg-joy-compass-ring::before,
+.rg-joy-compass-ring::after {
+  content: "";
+  position: absolute;
+  background: rgba(245, 208, 66, 0.34);
+}
+
+.rg-joy-compass-ring::before {
+  top: 50%;
+  left: 4px;
+  right: 4px;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.rg-joy-compass-ring::after {
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  transform: translateX(-50%);
+}
+
+.rg-joy-center-glyph {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(245, 208, 66, 0.45);
+  text-shadow: 1px 1px 0 #0f121a;
+  pointer-events: none;
+}
+
+.rg-joy-knob {
+  position: relative;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 32%,
+    rgba(255, 253, 240, 0.95) 0%,
+    rgba(245, 208, 66, 0.84) 42%,
+    rgba(154, 116, 32, 0.9) 100%
+  );
+  border: 2px solid #0f121a;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.rg-joy-knob-left {
+  background: radial-gradient(
+    circle at 35% 32%,
+    rgba(232, 248, 255, 0.95) 0%,
+    rgba(56, 189, 248, 0.85) 45%,
+    rgba(3, 105, 161, 0.92) 100%
+  );
+}
+
+.rg-joy-knob-right {
+  background: radial-gradient(
+    circle at 35% 32%,
+    rgba(255, 253, 240, 0.96) 0%,
+    rgba(251, 113, 40, 0.88) 48%,
+    rgba(185, 28, 28, 0.92) 100%
+  );
+}
+
+/* Right Aim Joystick + Thumb Arc Skill Cluster */
+.rg-touch-right-cluster {
+  position: absolute;
+  right: calc(10px + var(--rg-safe-right));
+  bottom: calc(10px + var(--rg-safe-bottom));
+  width: 244px;
+  height: 190px;
+  pointer-events: none;
+}
+
+.rg-touch-zone-right {
+  right: 6px;
+  bottom: 6px;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rg-joy-base-right {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-color: rgba(251, 113, 40, 0.72);
+}
+
+.rg-joy-base-right[data-active="true"] {
+  border-color: #fb7128;
+}
+
+.rg-joy-base-right[data-auto-firing="true"] {
+  border-color: #f5d042;
+  animation: rg-autoaim-ring 0.9s steps(3, end) infinite;
+}
+
+/* Thumb Arc Skill Buttons (all >= 44x44px touch target) */
+.rg-skill-btn {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 28%,
+    rgba(30, 36, 50, 0.82) 0%,
+    rgba(12, 15, 22, 0.86) 100%
+  );
+  border: 2px solid rgba(154, 116, 32, 0.85);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.16),
+    0 0 0 2px rgba(15, 18, 26, 0.9),
+    0 3px 10px rgba(0, 0, 0, 0.5);
+  color: #fffdf0;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  transition: transform 60ms linear, border-color 70ms linear, box-shadow 70ms linear;
+}
+
+.rg-skill-btn[data-pressed="true"] {
+  transform: scale(0.92);
+  border-color: #fffdf0;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.6),
+    0 0 0 2px #0f121a,
+    0 0 14px rgba(245, 208, 66, 0.72);
+}
+
+.rg-skill-icon {
+  position: relative;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+}
+
+.rg-skill-label {
+  position: relative;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #e2e8f0;
+  text-shadow: 1px 1px 0 #0f121a;
+  pointer-events: none;
+}
+
+.rg-skill-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  z-index: 3;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #0f121a;
+  border: 1px solid #f5d042;
+  color: #fde68a;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rg-skill-cd-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(
+    rgba(56, 189, 248, 0.52) var(--rg-cd-deg, 0deg),
+    rgba(11, 13, 18, 0.2) 0deg
+  );
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.85;
+}
+
+/* 1. Dodge (Primary largest thumb button) */
+.rg-skill-dodge {
+  right: 122px;
+  bottom: 8px;
+  width: 58px;
+  height: 58px;
+  border-color: rgba(52, 211, 153, 0.88);
+  background: radial-gradient(
+    circle at 35% 28%,
+    rgba(18, 48, 44, 0.82) 0%,
+    rgba(11, 20, 24, 0.88) 100%
+  );
+}
+
+.rg-skill-dodge .rg-skill-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.rg-skill-dodge .rg-skill-label {
+  font-size: 10px;
+  color: #e8fff1;
+}
+
+/* 2. Blank Talisman */
+.rg-skill-blank {
+  right: 126px;
+  bottom: 74px;
+  width: 48px;
+  height: 48px;
+  border-color: rgba(251, 191, 36, 0.82);
+}
+
+.rg-skill-blank[data-disabled="true"] {
+  opacity: 0.42;
+  filter: grayscale(0.85);
+  border-color: #475569;
+}
+
+.rg-skill-blank[data-disabled="true"] .rg-skill-badge {
+  border-color: #64748b;
+  color: #94a3b8;
+}
+
+/* 3. Active Treasure */
+.rg-skill-active {
+  right: 102px;
+  bottom: 128px;
+  width: 50px;
+  height: 50px;
+}
+
+.rg-skill-active[data-empty="true"] {
+  opacity: 0.32;
+  pointer-events: none;
+  border-color: #334155;
+}
+
+.rg-skill-active[data-ready="true"] {
+  border-color: #f5d042;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.45),
+    0 0 0 2px #0f121a,
+    0 0 14px rgba(245, 208, 66, 0.65);
+}
+
+.rg-skill-active[data-ready="true"] .rg-skill-cd-ring {
+  background: conic-gradient(rgba(245, 208, 66, 0.55) 360deg, transparent 0deg);
+}
+
+.rg-skill-active-badge {
+  top: auto;
+  right: auto;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 9px;
+}
+
+.rg-skill-active[data-ready="true"] .rg-skill-active-badge {
+  background: #713f12;
+  color: #fffdf0;
+}
+
+/* 4. Reload */
+.rg-skill-reload {
+  right: 50px;
+  bottom: 126px;
+  width: 44px;
+  height: 44px;
+  border-color: rgba(56, 189, 248, 0.75);
+}
+
+.rg-skill-reload-ring {
+  opacity: 0;
+}
+
+.rg-skill-reload[data-reloading="true"] {
+  border-color: #38bdf8;
+}
+
+.rg-skill-reload[data-reloading="true"] .rg-skill-reload-ring {
+  opacity: 0.9;
+}
+
+/* 5. Cycle Weapon */
+.rg-skill-cycle {
+  right: 0;
+  bottom: 120px;
+  width: 44px;
+  height: 44px;
+  border-color: var(--rg-el-outline, #f5d042);
+}
+
+/* 6. Dynamic Highlight Interact Button */
+.rg-skill-interact {
+  right: 158px;
+  bottom: 130px;
+  width: auto;
+  min-width: 78px;
+  max-width: 164px;
+  height: 44px;
+  padding: 0 11px;
+  border-radius: 22px;
+  flex-direction: row;
+  gap: 5px;
+  border-color: #f5d042;
+  background: linear-gradient(
+    180deg,
+    rgba(161, 98, 7, 0.92) 0%,
+    rgba(92, 53, 12, 0.94) 100%
+  );
+  transition: opacity 110ms linear, transform 110ms linear;
+}
+
+.rg-skill-interact[data-available="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  animation: rg-interact-pulse 1.3s steps(3, end) infinite;
+}
+
+.rg-skill-interact[data-available="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.9);
+}
+
+.rg-interact-label {
+  position: relative;
+  z-index: 2;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fffdf0;
+  text-shadow: 1px 1px 0 #0f121a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== 8. Portrait Orientation Guide Overlay (MOB-UI-02) ==================== */
+.rg-portrait-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(20px + var(--rg-safe-top))
+    calc(20px + var(--rg-safe-right))
+    calc(20px + var(--rg-safe-bottom))
+    calc(20px + var(--rg-safe-left));
+  background: rgba(7, 9, 14, 0.94);
+  pointer-events: none;
+  touch-action: none;
+}
+
+.rg-portrait-overlay[data-visible="true"] {
+  display: flex;
+  pointer-events: auto;
+}
+
+.rg-portrait-card {
+  width: min(320px, 88vw);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  border-color: #f5d042;
+}
+
+.rg-rotate-diagram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: rgba(9, 11, 17, 0.72);
+  border: 1px solid rgba(245, 208, 66, 0.35);
+}
+
+.rg-rotate-device {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #94a3b8;
+  background: rgba(22, 26, 37, 0.9);
+  box-shadow: inset 0 0 0 1px #0f121a;
+}
+
+.rg-rotate-device-v {
+  width: 24px;
+  height: 40px;
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.rg-rotate-device-h {
+  width: 46px;
+  height: 28px;
+  border-color: #f5d042;
+  background: radial-gradient(circle, rgba(245, 208, 66, 0.24) 0%, #141926 75%);
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 10px rgba(245, 208, 66, 0.38);
+}
+
+.rg-rotate-glyph {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fffdf0;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-rotate-arc {
+  font-size: 22px;
+  font-weight: 800;
+  color: #f5d042;
+  line-height: 1;
+  animation: rg-rotate-nudge 1.6s steps(4, end) infinite;
+}
+
+.rg-portrait-subtitle {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: #94a3b8;
+}
+
+.rg-portrait-title {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fffdf0;
+  text-shadow: 0 2px 0 #0f121a;
+}
+
+.rg-portrait-hint {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+/* ==================== 9. Compact Mobile Landscape HUD (.rg-touch-layout) ==================== */
+.rg-hud-root.rg-touch-layout .rg-top-left {
+  top: calc(6px + var(--rg-safe-top));
+  left: calc(8px + var(--rg-safe-left));
+  gap: 4px;
+  max-width: 220px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cultivator-panel {
+  padding: 5px 8px 6px 8px;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cultivator-header {
+  gap: 6px;
+  padding-bottom: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-root-emblem-wrap {
+  width: 20px;
+  height: 20px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-root-emblem {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cultivator-name {
+  font-size: 11px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cultivator-root-tag {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-vitals-row {
+  min-height: 17px;
+  gap: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-heart-icon,
+.rg-hud-root.rg-touch-layout .rg-armor-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-resources-row {
+  gap: 5px;
+  padding-top: 0;
+}
+
+.rg-hud-root.rg-touch-layout .rg-res-chip {
+  gap: 3px;
+  padding: 1px 5px 1px 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-res-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-res-val {
+  font-size: 11px;
+  min-width: 10px;
+}
+
+/* Move reactions cleanly below top-left panel and hide duplicate active panel (integrated in right thumb arc) */
+.rg-hud-root.rg-touch-layout .rg-bottom-left {
+  top: calc(88px + var(--rg-safe-top));
+  bottom: auto;
+  left: calc(8px + var(--rg-safe-left));
+  max-width: 180px;
+  gap: 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-active-item-panel {
+  display: none;
+}
+
+.rg-hud-root.rg-touch-layout .rg-reactions-list {
+  width: 156px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-reaction-badge {
+  padding: 3px 6px;
+  gap: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-reaction-glyph {
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-reaction-name,
+.rg-hud-root.rg-touch-layout .rg-reaction-time {
+  font-size: 10px;
+}
+
+/* Compact Top-Right: Floor Pill, Auto-Aim, Mute, Pause & Minimap */
+.rg-hud-root.rg-touch-layout .rg-top-right {
+  top: calc(6px + var(--rg-safe-top));
+  right: calc(8px + var(--rg-safe-right));
+  gap: 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-top-right-bar {
+  gap: 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-floor-pill {
+  padding: 3px 6px;
+  gap: 4px;
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-floor-rooms {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-util-btn,
+.rg-hud-root.rg-touch-layout .rg-pause-btn {
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 10px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pause-hotkey,
+.rg-hud-root.rg-touch-layout .rg-pause-text {
+  display: none;
+}
+
+.rg-hud-root.rg-touch-layout .rg-minimap-panel {
+  width: 118px;
+  padding: 4px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-minimap-header {
+  font-size: 9px;
+  padding-bottom: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-minimap-viewport {
+  width: 106px;
+  height: 66px;
+}
+
+/* Compact Top-Center Boss Bar & Banner */
+.rg-hud-root.rg-touch-layout .rg-top-center {
+  top: calc(6px + var(--rg-safe-top));
+  width: min(260px, calc(100vw - 380px - var(--rg-safe-left) - var(--rg-safe-right)));
+  min-width: 156px;
+  gap: 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-boss-panel {
+  padding: 4px 8px 5px 8px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-boss-crest,
+.rg-hud-root.rg-touch-layout .rg-boss-el-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-boss-name {
+  font-size: 11px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-boss-phase-text {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-boss-bar-wrap {
+  height: 12px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-boss-hp-text {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-banner {
+  padding: 3px 12px;
+  font-size: 11px;
+}
+
+/* Compact Bottom-Center Weapon Strip (zero overlap with left/right joysticks & skill arc) */
+.rg-hud-root.rg-touch-layout .rg-bottom-right {
+  bottom: calc(6px + var(--rg-safe-bottom));
+  left: calc(50% - 24px);
+  right: auto;
+  transform: translateX(-50%);
+  align-items: center;
+  max-width: calc(100vw - 340px - var(--rg-safe-left) - var(--rg-safe-right));
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapons-bar {
+  gap: 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapon-slot {
+  width: 82px;
+  padding: 4px 5px;
+  gap: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapon-key {
+  display: none;
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapon-art-box {
+  height: 24px;
+  padding: 1px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapon-thumb {
+  transform: scale(0.72);
+  transform-origin: center;
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapon-name {
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-weapon-mag,
+.rg-hud-root.rg-touch-layout .rg-weapon-reserve {
+  font-size: 10px;
+}
+
+/* Compact Mobile Landscape Modals (touch layout) */
+.rg-hud-root.rg-touch-layout .rg-modal-card {
+  width: min(520px, 94vw);
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-modal-header {
+  padding-bottom: 6px;
+  gap: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-modal-subtitle {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-modal-title {
+  font-size: 18px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-controls-grid {
+  gap: 4px 10px;
+  padding: 7px 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-control-row {
+  font-size: 11px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-control-key {
+  font-size: 10px;
+  padding: 1px 5px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-stat-box {
+  padding: 6px 8px;
+  gap: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-stat-label {
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-stat-value {
+  font-size: 13px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-flawless-badge {
+  padding: 6px 9px;
+  gap: 8px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-flawless-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-flawless-title {
+  font-size: 12px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-flawless-desc {
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-modal-actions {
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-btn {
+  min-width: 124px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+/* Short-Height Viewport Modals (667x375 / 844x390 / 915x412) */
+@media (max-height: 460px) {
+  .rg-modal-card {
+    width: min(520px, 94vw);
+    padding: 12px 16px;
+    gap: 8px;
+  }
+
+  .rg-modal-header {
+    padding-bottom: 6px;
+    gap: 2px;
+  }
+
+  .rg-modal-subtitle {
+    font-size: 9px;
+  }
+
+  .rg-modal-title {
+    font-size: 18px;
+  }
+
+  .rg-controls-grid {
+    gap: 4px 10px;
+    padding: 7px 9px;
+  }
+
+  .rg-control-row {
+    font-size: 11px;
+  }
+
+  .rg-control-key {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .rg-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .rg-stat-box {
+    padding: 6px 8px;
+    gap: 2px;
+  }
+
+  .rg-stat-label {
+    font-size: 10px;
+  }
+
+  .rg-stat-value {
+    font-size: 13px;
+  }
+
+  .rg-flawless-badge {
+    padding: 6px 9px;
+    gap: 8px;
+  }
+
+  .rg-flawless-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .rg-flawless-title {
+    font-size: 12px;
+  }
+
+  .rg-flawless-desc {
+    font-size: 10px;
+  }
+
+  .rg-modal-actions {
+    gap: 10px;
+    padding-top: 2px;
+  }
+
+  .rg-btn {
+    min-width: 124px;
+    padding: 7px 14px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 900px) {
-  .rg-top-center {
-    width: min(360px, calc(100vw - 260px));
+  .rg-hud-root:not(.rg-touch-layout) .rg-top-center {
+    width: min(360px, calc(100vw - 260px - var(--rg-safe-left) - var(--rg-safe-right)));
     min-width: 200px;
   }
 
-  .rg-weapon-slot {
+  .rg-hud-root:not(.rg-touch-layout) .rg-weapon-slot {
     width: 112px;
     padding: 5px 6px 6px 6px;
   }
 
-  .rg-minimap-panel {
+  .rg-hud-root:not(.rg-touch-layout) .rg-minimap-panel {
     width: 164px;
   }
 
-  .rg-minimap-viewport {
+  .rg-hud-root:not(.rg-touch-layout) .rg-minimap-viewport {
     width: 144px;
     height: 102px;
   }

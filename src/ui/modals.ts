@@ -23,6 +23,17 @@ const KEYBIND_HINTS: ReadonlyArray<ControlEntry> = [
   { key: "Esc", desc: "暂停 / 继续" },
 ];
 
+const TOUCH_CONTROL_HINTS: ReadonlyArray<ControlEntry> = [
+  { key: "左摇杆", desc: "身法移动" },
+  { key: "右摇杆拖动", desc: "定向瞄准施法" },
+  { key: "右摇杆轻按", desc: "自动锁敌施法" },
+  { key: "翻滚键", desc: "身法翻滚无敌" },
+  { key: "破阵键", desc: "破阵符清弹" },
+  { key: "法宝键", desc: "催动主动法宝" },
+  { key: "换息 / 切宝", desc: "换弹与切法器" },
+  { key: "高亮互动键", desc: "掀案 / 开箱 / 交易" },
+];
+
 export class ModalController {
   public readonly backdropEl: HTMLDivElement;
 
@@ -46,6 +57,7 @@ export class ModalController {
   private readonly unwatchOrnaments: () => void;
 
   private lastPhase: GamePhase | null = null;
+  private lastTouchMode: boolean | null = null;
   private lastFloor = -1;
   private lastRoomsCleared = -1;
   private lastTotalRooms = -1;
@@ -80,29 +92,19 @@ export class ModalController {
 
     headerEl.append(this.subtitleEl, this.titleEl);
 
-    // Controls reference (visible on paused)
+    // Controls reference (visible on paused; switches cleanly between PC & Touch guides)
     this.controlsSectionEl = doc.createElement("div");
-    this.controlsSectionEl.className = "rg-modal-section";
+    this.controlsSectionEl.className = "rg-modal-section rg-controls-section";
     this.controlsSectionEl.dataset.visible = "false";
+    this.controlsSectionEl.dataset.mode = "pc";
 
-    const controlsGrid = doc.createElement("div");
-    controlsGrid.className = "rg-controls-grid";
-    for (const item of KEYBIND_HINTS) {
-      const row = doc.createElement("div");
-      row.className = "rg-control-row";
-
-      const keyEl = doc.createElement("span");
-      keyEl.className = "rg-control-key";
-      keyEl.textContent = item.key;
-
-      const descEl = doc.createElement("span");
-      descEl.className = "rg-control-desc";
-      descEl.textContent = item.desc;
-
-      row.append(keyEl, descEl);
-      controlsGrid.appendChild(row);
-    }
-    this.controlsSectionEl.appendChild(controlsGrid);
+    const pcControlsGrid = createControlsGrid(doc, KEYBIND_HINTS, "rg-controls-grid rg-controls-pc");
+    const touchControlsGrid = createControlsGrid(
+      doc,
+      TOUCH_CONTROL_HINTS,
+      "rg-controls-grid rg-controls-touch",
+    );
+    this.controlsSectionEl.append(pcControlsGrid, touchControlsGrid);
 
     // Run stats (visible on victory / gameover)
     this.statsSectionEl = doc.createElement("div");
@@ -190,7 +192,16 @@ export class ModalController {
     });
   }
 
-  public update(phase: GamePhase, stats: RunStatsSnapshot): void {
+  public update(
+    phase: GamePhase,
+    stats: RunStatsSnapshot,
+    isTouchLayout: boolean = false,
+  ): void {
+    if (isTouchLayout !== this.lastTouchMode) {
+      this.lastTouchMode = isTouchLayout;
+      this.controlsSectionEl.dataset.mode = isTouchLayout ? "touch" : "pc";
+    }
+
     const phaseChanged = phase !== this.lastPhase;
     if (phaseChanged) {
       this.lastPhase = phase;
@@ -276,6 +287,31 @@ export class ModalController {
     this.restartBtnEl.removeEventListener("click", this.onRestartClick);
     this.unwatchOrnaments();
   }
+}
+
+function createControlsGrid(
+  doc: Document,
+  entries: ReadonlyArray<ControlEntry>,
+  className: string,
+): HTMLDivElement {
+  const grid = doc.createElement("div");
+  grid.className = className;
+  for (const item of entries) {
+    const row = doc.createElement("div");
+    row.className = "rg-control-row";
+
+    const keyEl = doc.createElement("span");
+    keyEl.className = "rg-control-key";
+    keyEl.textContent = item.key;
+
+    const descEl = doc.createElement("span");
+    descEl.className = "rg-control-desc";
+    descEl.textContent = item.desc;
+
+    row.append(keyEl, descEl);
+    grid.appendChild(row);
+  }
+  return grid;
 }
 
 function createStatBox(

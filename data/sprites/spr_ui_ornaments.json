@@ -20,6 +20,14 @@
     "pause_glyph": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
     "boss_crest": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
     "active_ready_spark": { "row": 0, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false },
-    "dao_fruit_seal": { "row": 0, "startCol": 4, "frameCount": 1, "fps": 1, "loop": false }
+    "dao_fruit_seal": { "row": 0, "startCol": 4, "frameCount": 1, "fps": 1, "loop": false },
+    "sound_on": { "row": 0, "startCol": 5, "frameCount": 1, "fps": 1, "loop": false },
+    "sound_off": { "row": 0, "startCol": 6, "frameCount": 1, "fps": 1, "loop": false },
+    "auto_aim_on": { "row": 0, "startCol": 7, "frameCount": 1, "fps": 1, "loop": false },
+    "auto_aim_off": { "row": 0, "startCol": 8, "frameCount": 1, "fps": 1, "loop": false },
+    "touch_dodge": { "row": 0, "startCol": 9, "frameCount": 1, "fps": 1, "loop": false },
+    "touch_reload": { "row": 0, "startCol": 10, "frameCount": 1, "fps": 1, "loop": false },
+    "touch_cycle_weapon": { "row": 0, "startCol": 11, "frameCount": 1, "fps": 1, "loop": false },
+    "touch_interact": { "row": 0, "startCol": 12, "frameCount": 1, "fps": 1, "loop": false }
   }
 }

@@ -163,7 +163,7 @@ assets/
 | `spr_ui_hud_resources` | `sprites/ui/ui_hud_resources.png` | `48×16` | `16×16` | `0: blank_talisman`, `1: jade_key`, `2: spirit_stone` | 破阵符、秘境玉钥与灵石资源计数图标 |
 | `spr_ui_wuxing_emblems` | `sprites/ui/ui_wuxing_emblems.png` | `80×16` | `16×16` | `0: metal`, `1: wood`, `2: water`, `3: fire`, `4: earth` | 修士先天灵根、法器属性、Boss 五行及护盾徽标 |
 | `spr_ui_minimap_icons` | `sprites/ui/ui_minimap_icons.png` | `112×16` | `16×16` | `0: start`, `1: combat`, `2: treasure`, `3: shop`, `4: special`, `5: secret`, `6: boss` | 右上角秘境小地图 7 类房间专属像素图标 |
-| `spr_ui_ornaments` | `sprites/ui/ui_ornaments.png` | `80×16` | `16×16` | `0: corner_tl`, `1: pause_glyph`, `2: boss_crest`, `3: active_ready_spark`, `4: dao_fruit_seal` | 古风面板金边云纹角饰、暂停玉印、Boss 烈焰兽首徽、法宝就绪星芒与无伤道果金印 |
+| `spr_ui_ornaments` | `sprites/ui/ui_ornaments.png` | `208×16` | `16×16` | `0: corner_tl`, `1: pause_glyph`, `2: boss_crest`, `3: active_ready_spark`, `4: dao_fruit_seal`, `5: sound_on`, `6: sound_off`, `7: auto_aim_on`, `8: auto_aim_off`, `9: touch_dodge`, `10: touch_reload`, `11: touch_cycle_weapon`, `12: touch_interact` | 古风面板金边云纹角饰、暂停玉印、Boss 烈焰兽首徽、法宝就绪星芒、无伤道果金印，以及静音/自动锁敌与移动端弧形技能热区像素图标 |
 
 ### 5.4 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
