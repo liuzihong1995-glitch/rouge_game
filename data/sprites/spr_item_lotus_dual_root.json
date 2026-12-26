@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_lotus_dual_root",
+  "imagePath": "sprites/items/item_lotus_dual_root.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 8,
+    "y": 8
+  },
+  "element": "wood",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#34D399",
+    "outlineColor": "#38BDF8",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

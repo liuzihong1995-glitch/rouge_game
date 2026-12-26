@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_earth_golem_core",
+  "name": "玄土傀心",
+  "description": "土灵根阵傀师专属被动道法：凝炼厚土罡元，强化五行相克与「镇岳」震击范围，开局额外巩固护体罡气。",
+  "element": "earth",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "defense",
+  "rarity": "blue",
+  "spriteId": "spr_item_earth_golem_core",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "counterMultiplierBonus",
+      "op": "add",
+      "value": 0.08
+    },
+    {
+      "stat": "reloadTimeMultiplier",
+      "op": "multiply",
+      "value": 0.88
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_zhenyue",
+      "damageMultiplierAdd": 0.25,
+      "areaRadiusBonusPx": 18,
+      "durationBonusMs": 400
+    }
+  ],
+  "synergyTags": [
+    "earth_arts",
+    "golem_craft",
+    "armor_guard",
+    "starter_passive"
+  ]
+}

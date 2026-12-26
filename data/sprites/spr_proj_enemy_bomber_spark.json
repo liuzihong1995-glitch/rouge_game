@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_enemy_bomber_spark",
+  "imagePath": "sprites/projectiles/proj_enemy_bomber_spark.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 12,
+  "frameHeightPx": 12,
+  "anchor": {
+    "x": 6,
+    "y": 6
+  },
+  "element": "fire",
+  "paletteLayer": "enemy_projectile",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#FFF3D6",
+    "outlineColor": "#FF2D20",
+    "widthPx": 10,
+    "heightPx": 10
+  },
+  "animations": {
+    "fly": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

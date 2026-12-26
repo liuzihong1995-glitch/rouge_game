@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_taiji",
+  "imagePath": "sprites/projectiles/proj_player_taiji.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 14,
+  "frameHeightPx": 14,
+  "anchor": {
+    "x": 7,
+    "y": 7
+  },
+  "element": "metal",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "capsule",
+    "fillColor": "#FFFDF0",
+    "outlineColor": "#F5D042",
+    "widthPx": 12,
+    "heightPx": 12
+  },
+  "animations": {
+    "fly": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 12,
+      "loop": true
+    }
+  }
+}

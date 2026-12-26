@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "enemy_formation_controller",
+  "name": "寒阵控场傀",
+  "description": "精通玄水符阵的控场妖傀，覆有轻型水灵障，周期性在修士走位路径布下地面预警冰阵并辅以封路扇弹。",
+  "element": "water",
+  "elementalShield": {
+    "element": "water",
+    "maxShieldHp": 35,
+    "counterBreakMultiplier": 2,
+    "regenDelayMs": 0,
+    "staggerOnBreakMs": 700
+  },
+  "role": "controller",
+  "isBoss": false,
+  "spriteId": "spr_enemy_formation_controller",
+  "hitbox": {
+    "widthPx": 16,
+    "heightPx": 18
+  },
+  "stats": {
+    "maxHp": 62,
+    "moveSpeedPxPerSec": 54,
+    "contactDamage": 1,
+    "knockbackResistance": 0.35,
+    "preferredRangePx": 150,
+    "aggroRangePx": 360
+  },
+  "telegraphMs": 750,
+  "attackPatterns": [
+    {
+      "id": "frost_hazard_array",
+      "name": "玄霜封地阵",
+      "patternType": "hazard_zone",
+      "projectileId": "proj_enemy_water_rune",
+      "telegraphMs": 850,
+      "telegraphStyle": "ground_marker",
+      "bulletCount": 6,
+      "spreadDeg": 360,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 3200,
+      "recoveryWindowMs": 650,
+      "weight": 1.2,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "frost_corridor_fan",
+      "name": "寒符封路扇",
+      "patternType": "fan_spread",
+      "projectileId": "proj_enemy_water_rune",
+      "telegraphMs": 560,
+      "telegraphStyle": "flash",
+      "bulletCount": 3,
+      "spreadDeg": 38,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 2200,
+      "recoveryWindowMs": 500,
+      "weight": 0.9,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    }
+  ],
+  "lootTable": {
+    "coinMin": 3,
+    "coinMax": 5,
+    "drops": [
+      {
+        "itemId": "item_ammo_pouch",
+        "chance": 0.16,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": null
+  }
+}

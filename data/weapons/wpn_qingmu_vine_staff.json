@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_qingmu_vine_staff",
+  "name": "青木缠藤杖",
+  "description": "万年灵藤盘绕而成的古木法杖，持续倾泻连绵木系灵束，稳定附着木印记与缠绕减速，是「焚林」与「灵泽」的最佳基石。",
+  "element": "wood",
+  "artifactForm": "staff",
+  "spriteId": "spr_wpn_qingmu_vine_staff",
+  "rarity": "blue",
+  "archetype": "beam",
+  "fireMode": "beam",
+  "gripAnchor": {
+    "x": 6,
+    "y": 6
+  },
+  "muzzleOffset": {
+    "x": 22,
+    "y": 0
+  },
+  "projectileId": "proj_player_qingmu",
+  "infiniteAmmo": false,
+  "magazineSize": 20,
+  "maxReserveAmmo": 120,
+  "ammoPerShot": 1,
+  "reloadMs": 1250,
+  "fireIntervalMs": 85,
+  "projectilesPerShot": 1,
+  "spreadDeg": 2.5,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 1.2,
+    "knockbackPxPerSec": 6,
+    "spreadIncreaseDeg": 0.2
+  },
+  "screenShake": {
+    "intensityPx": 0.5,
+    "durationMs": 28
+  },
+  "hitstopMs": 0,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#34D399"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_wood",
+    "durationMs": 32,
+    "color": "#E8FFF1"
+  },
+  "reloadEffect": "none",
+  "synergyTags": [
+    "wood_arts",
+    "beam_channel",
+    "formation_arts"
+  ]
+}

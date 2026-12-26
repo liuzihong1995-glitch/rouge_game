@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_mimic_fang",
+  "faction": "enemy",
+  "element": "earth",
+  "applyElementStatus": {
+    "element": "earth",
+    "durationMs": 3200,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_enemy_mimic_fang",
+  "speedPxPerSec": 190,
+  "radiusPx": 4.5,
+  "damage": 1,
+  "lifetimeMs": 2600,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 85,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": false,
+  "coreColor": "#FFF3D6",
+  "outlineColor": "#FF3B30"
+}

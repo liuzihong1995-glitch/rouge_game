@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_xuanji_lockpick",
+  "name": "玄机破禁符",
+  "description": "奇门符箓主动法宝：无须秘境玉钥即可尝试解开锁闭的法器匣或法宝匣，省下符钥探索更多藏宝阁。",
+  "element": "none",
+  "cultivationCategory": "talisman",
+  "itemType": "active",
+  "category": "economy_risk",
+  "rarity": "green",
+  "spriteId": "spr_item_xuanji_lockpick",
+  "shopPriceCoins": 38,
+  "curseDelta": 0,
+  "activeConfig": {
+    "cooldownType": "rooms",
+    "cooldownValue": 1,
+    "effectType": "lockpick_chest",
+    "params": {
+      "successChance": 0.65
+    }
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": [
+    "talisman_craft",
+    "secret_seeker"
+  ]
+}

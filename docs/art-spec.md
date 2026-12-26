@@ -1,6 +1,6 @@
-# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.1.0 冻结版）
+# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.2.0 P3-B 扩充版）
 
-> 本文档为 `rouge_game` 1.0.0（**v1.1 纯古风五行修仙主题**）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
+> 本文档为 `rouge_game` 1.0.0（**v1.2 纯古风五行修仙主题 · P3-B 内容扩充与宗门洞府基线**）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/p3-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
 
 ---
 
@@ -94,13 +94,19 @@
   $$P_{\text{muzzle}} = P_{\text{mount}} + R(\theta)\cdot\begin{pmatrix} m_x \\ s \cdot m_y \end{pmatrix},\quad s = \begin{cases} 1 & \cos\theta \ge 0 \\ -1 & \cos\theta < 0 \end{cases}$$
 - **后坐力回缩（`recoil.kickPx`）**：施放瞬间法器沿 $-\vec{d}(\theta)$ 方向短暂回缩 `kickPx` 像素并在 60~100ms 内线性回弹。
 
-### 3.3 MVP 首期 3 件古风法器锚点清单
+### 3.3 纯古风法器锚点清单（MVP 3 件 + P3-B 新增 6 件，共 9 件）
 
-| 法器 ID | 法器名称 | 帧尺寸 (`W×H`) | `gripAnchor` / `anchor` | `muzzleOffset` | 朝向说明 |
+| 法器 ID | 法器名称（五行 · 形态 · 机制） | 帧尺寸 (`W×H`) | `gripAnchor` / `anchor` | `muzzleOffset` | 朝向说明 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `wpn_qingfeng_sword` | 青锋灵剑（金） | `28×12` | `(5, 6)` | `(+18, 0)` | 剑柄在左、青金剑锋向右伸展 |
-| `wpn_lihuo_fan` | 离火扇（火） | `22×16` | `(4, 8)` | `(+14, 0)` | 扇轴在左、赤炎扇面朝右展开 |
-| `wpn_guishui_staff` | 癸水玄霜杖（水） | `30×12` | `(6, 6)` | `(+20, 0)` | 杖柄在左、玄冰法珠杖首向右 |
+| `wpn_qingfeng_sword` | 青锋灵剑（金 · `flying_sword` · `rapid`） | `28×12` | `(5, 6)` | `(+18, 0)` | 剑柄在左、青金剑锋向右伸展 |
+| `wpn_lihuo_fan` | 离火扇（火 · `fan` · `spread`） | `22×16` | `(4, 8)` | `(+14, 0)` | 扇轴在左、赤炎扇面朝右展开 |
+| `wpn_guishui_staff` | 癸水玄霜杖（水 · `staff` · `precision`） | `30×12` | `(6, 6)` | `(+20, 0)` | 杖柄在左、玄冰法珠杖首向右 |
+| `wpn_chiyan_talisman` | 赤炎爆裂符（火 · `talisman` · `spread`） | `22×16` | `(4, 8)` | `(+15, 0)` | 符穗握柄在左、朱砂金符面朝右腾焰 |
+| `wpn_cuishui_needle` | 翠水连珠针（水 · `spirit_bow` · `rapid`） | `26×16` | `(6, 8)` | `(+18, 0)` | 碧玉灵弓弦握在左、翠水灵针向右搭箭 |
+| `wpn_houtu_bell` | 厚土玄灵钟（土 · `bell` · `gimmick`） | `24×16` | `(5, 8)` | `(+16, 0)` | 铜钟柄在左、玄黄钟口朝右震出音波 |
+| `wpn_yanlong_spear` | 炎龙穿透枪（火 · `flying_sword` · `precision`） | `32×12` | `(7, 6)` | `(+23, 0)` | 绛铁长枪杆在左、炎龙枪锋朝右贯刺 |
+| `wpn_qingmu_vine_staff` | 青木缠藤杖（木 · `staff` · `beam`） | `30×12` | `(6, 6)` | `(+22, 0)` | 古木藤柄在左、翡翠灵核杖首朝右引束 |
+| `wpn_taiji_disc` | 太极反剑阵盘（金 · `formation_disc` · `gimmick`） | `22×22` | `(6, 11)` | `(+14, 0)` | 八卦握环偏左、旋转太极剑芒朝右吐剑 |
 
 ---
 
@@ -165,7 +171,62 @@ assets/
 | `spr_ui_minimap_icons` | `sprites/ui/ui_minimap_icons.png` | `112×16` | `16×16` | `0: start`, `1: combat`, `2: treasure`, `3: shop`, `4: special`, `5: secret`, `6: boss` | 右上角秘境小地图 7 类房间专属像素图标 |
 | `spr_ui_ornaments` | `sprites/ui/ui_ornaments.png` | `208×16` | `16×16` | `0: corner_tl`, `1: pause_glyph`, `2: boss_crest`, `3: active_ready_spark`, `4: dao_fruit_seal`, `5: sound_on`, `6: sound_off`, `7: auto_aim_on`, `8: auto_aim_off`, `9: touch_dodge`, `10: touch_reload`, `11: touch_cycle_weapon`, `12: touch_interact` | 古风面板金边云纹角饰、暂停玉印、Boss 烈焰兽首徽、法宝就绪星芒、无伤道果金印，以及静音/自动锁敌与移动端弧形技能热区像素图标 |
 
-### 5.4 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.4 P3-B 内容扩充新增像素资产总表（ART-05 · 新增 37 张，全库共 84 张）
+
+> 全部新增图集均为 **32-bit RGBA PNG（Color Type 6）**，透明背景、硬边像素无抗锯齿、1px 深墨 `#0F121A` 外描边；全部新增敌弹严格保留 `#FF3B30` / `#FF2D20` 危险红框；魔道煞气遗宝与心魔 HUD 徽章采用幽冥紫红辅助色板（核心 `#F5D0FE`、主色 `#C026D3`、暗底 `#581C87`、血煞红 `#DC2626`）。
+
+#### 1. 新增五行修士与火鸦灵宠（`assets/sprites/characters/` · 4 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 行列与动画映射 | 造型与色板要点 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_char_fire_talisman` | `sprites/characters/char_fire_talisman.png` | `96×120` | `24×24` | `4×5`：`idle_down`(4)、`run_down`(4)、`run_side`(4)、`roll_down`(4)、`hurt`(2)+`idle_up`(2) | 离火符宗绛红金边道袍、炎冠发簪、身侧悬空赤金符纸 |
+| `spr_char_wood_water_wanderer` | `sprites/characters/char_wood_water_wanderer.png` | `96×120` | `24×24` | `4×5`：同标准修士 6 动作 | 青莲散修翠青竹斗笠、玄水飘带、木水双灵根青碧道袍 |
+| `spr_char_earth_golemancer` | `sprites/characters/char_earth_golemancer.png` | `96×120` | `24×24` | `4×5`：同标准修士 6 动作 | 厚土玄宗重型岩甲宽肩、琥珀铜冠、身侧悬浮阵傀石碑 |
+| `spr_pet_fire_crow` | `sprites/characters/pet_fire_crow.png` | `96×48` | `24×24` | `4×2`：行 0 `fly`(4)；行 1 `attack`(2)+`idle`(2) | 赤炎三足火鸦灵宠，振翅流焰与炽白喷炎攻击帧 |
+
+#### 2. 新增分离式古风法器（`assets/sprites/weapons/` · 6 张）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 行列与动画映射 | 色板与五行属性 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_wpn_chiyan_talisman` | `sprites/weapons/wpn_chiyan_talisman.png` | `88×32` | `22×16` | `4×2`：`idle`(2)+`cast`(2) / `reload`(4) | 火 `#FB7128` + 朱砂金符 `#F5D042` |
+| `spr_wpn_cuishui_needle` | `sprites/weapons/wpn_cuishui_needle.png` | `104×32` | `26×16` | `4×2`：`idle`(2)+`cast`(2) / `reload`(4) | 水 `#38BDF8` + 翠玉弓臂 `#34D399` |
+| `spr_wpn_houtu_bell` | `sprites/weapons/wpn_houtu_bell.png` | `96×32` | `24×16` | `4×2`：`idle`(2)+`cast`(2) / `reload`(4) | 土 `#D99B38` + 古铜钟纹 `#854D0E` |
+| `spr_wpn_yanlong_spear` | `sprites/weapons/wpn_yanlong_spear.png` | `128×24` | `32×12` | `4×2`：`idle`(2)+`cast`(2) / `reload`(4) | 火 `#FB7128` + 炽白龙枪锋 `#FFF0E5` |
+| `spr_wpn_qingmu_vine_staff` | `sprites/weapons/wpn_qingmu_vine_staff.png` | `120×24` | `30×12` | `4×2`：`idle`(2)+`cast`(2) / `reload`(4) | 木 `#34D399` + 古木缠藤 `#0F766E` |
+| `spr_wpn_taiji_disc` | `sprites/weapons/wpn_taiji_disc.png` | `88×44` | `22×22` | `4×2`：`idle`(2)+`cast`(2) / `reload`(4) | 金 `#F5D042` + 阴阳旋转太极盘 |
+
+#### 3. 新增我方/敌方弹幕与施法灵芒（`assets/sprites/projectiles/`、`vfx/` · 11 张）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 视觉编码说明 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_proj_player_chiyan` | `sprites/projectiles/proj_player_chiyan.png` | `32×10` | `16×10` | `player_projectile` | 火系飞符弹（`#FB7128` + `#FFF0E5`） |
+| `spr_proj_player_cuishui` | `sprites/projectiles/proj_player_cuishui.png` | `32×8` | `16×8` | `player_projectile` | 水系连珠灵针（`#38BDF8` + `#E8F8FF`） |
+| `spr_proj_player_houtu` | `sprites/projectiles/proj_player_houtu.png` | `32×14` | `16×14` | `player_projectile` | 土系重钟震波球（`#D99B38` + `#FFF4DE`） |
+| `spr_proj_player_yanlong` | `sprites/projectiles/proj_player_yanlong.png` | `44×10` | `22×10` | `player_projectile` | 火系高速炎龙穿甲枪芒（`#FB7128` + `#FFF0E5`） |
+| `spr_proj_player_qingmu` | `sprites/projectiles/proj_player_qingmu.png` | `36×10` | `18×10` | `player_projectile` | 木系缠藤灵束节段（`#34D399` + `#E8FFF1`） |
+| `spr_proj_player_taiji` | `sprites/projectiles/proj_player_taiji.png` | `28×14` | `14×14` | `player_projectile` | 金系旋转反弹太极剑轮（`#F5D042` + `#FFFDF0`） |
+| `spr_proj_enemy_bomber_spark` | `sprites/projectiles/proj_enemy_bomber_spark.png` | `24×12` | `12×12` | `enemy_projectile` | 强制 `#FF2D20` 危险赤框 + `#FF6B2B` 火环 + `#FFF3D6` 核心 |
+| `spr_proj_enemy_water_rune` | `sprites/projectiles/proj_enemy_water_rune.png` | `24×12` | `12×12` | `enemy_projectile` | 强制 `#FF3B30` 危险赤框 + `#38BDF8` 水环 + `#FFF3D6` 核心 |
+| `spr_proj_enemy_mimic_fang` | `sprites/projectiles/proj_enemy_mimic_fang.png` | `24×12` | `12×12` | `enemy_projectile` | 强制 `#FF3B30` 危险赤框 + `#D99B38` 土牙环 + `#FFF3D6` 核心 |
+| `spr_vfx_muzzle_wood` | `sprites/vfx/vfx_muzzle_wood.png` | `32×16` | `16×16` | `player_projectile` | 木系施法星芒（`#34D399` / `#E8FFF1`，`2×1`） |
+| `spr_vfx_muzzle_earth` | `sprites/vfx/vfx_muzzle_earth.png` | `32×16` | `16×16` | `player_projectile` | 土系施法震芒（`#D99B38` / `#FFF4DE`，`2×1`） |
+
+#### 4. 新增 4 类常规妖傀（`assets/sprites/enemies/` · 4 张）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 行列与动画映射 | 造型与生态位说明 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_enemy_charger_bomber` | `sprites/enemies/enemy_charger_bomber.png` | `96×96` | `24×24` | `4×4`：`idle`(4) / `move`(4) / `telegraph`(2)+`attack`(2) / `hurt`(2)+`death`(2) | `charger` 炎爆冲锋傀：圆腹丹火炉身、预警腹核炽白闪烁、亡语炸裂 |
+| `spr_enemy_formation_controller` | `sprites/enemies/enemy_formation_controller.png` | `96×96` | `24×24` | `4×4`：同标准妖傀 6 动作 | `controller` 寒阵控场傀：浮空玄水阵法光轮 + 兜帽冰傀，施阵时法环泛红预警 |
+| `spr_enemy_spirit_summoner` | `sprites/enemies/enemy_spirit_summoner.png` | `96×96` | `24×24` | `4×4`：同标准妖傀 6 动作 | `support` 青木唤灵傀：木角面具祭司手持灵球法杖，带木灵护盾 |
+| `spr_enemy_chest_mimic` | `sprites/enemies/enemy_chest_mimic.png` | `96×120` | `24×24` | `4×5`：行 0 `disguised`(2)+`awaken`(2)；行 1 `idle`(4)；行 2 `move`(4)；行 3 `telegraph`(2)+`attack`(2)；行 4 `hurt`(2)+`death`(2) | `mimic` 噬宝幻匣傀：**行 0 完整包含灵宝匣伪装静置态与开盖现形张口露牙态**，行 1~4 为显形后跃动扑咬与受击解体帧 |
+
+#### 5. 新增 12 件修仙法宝与遗宝图标（`assets/sprites/items/` · 12 张，均为 `32×16` / `16×16` `2×1` 闪烁动画）
+
+- **3 位新修士专属主动法宝**：`spr_item_fire_crow_seal`（赤鸦聚炎印）、`spr_item_xumi_slow_array`（须弥减速阵）、`spr_item_earth_bastion_seal`（厚土重罡印）
+- **3 位新修士专属初始被动**：`spr_item_fire_talisman_core`（离火符心）、`spr_item_lotus_dual_root`（青莲双灵韵）、`spr_item_earth_golem_core`（玄土傀心）
+- **扩充机制/防御/改造/魔气遗宝**：`spr_item_xuanji_lockpick`（玄机破禁符）、`spr_item_shatter_qi_mirror`（碎罡清玄镜）、`spr_item_ricochet_jade_ring`（回灵玉环）、`spr_item_phantom_step_boots`（缩地流云履）、`spr_item_blood_demon_seal`（血煞心魔印 · 煞气）、`spr_item_abyss_soul_lantern`（幽冥引煞灯 · 煞气）
+
+### 5.5 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

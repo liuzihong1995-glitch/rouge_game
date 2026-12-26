@@ -51,9 +51,12 @@ export class ModalController {
   private readonly flawlessDescEl: HTMLDivElement;
   private readonly resumeBtnEl: HTMLButtonElement;
   private readonly restartBtnEl: HTMLButtonElement;
+  private readonly returnHubBtnEl: HTMLButtonElement;
+  private readonly hasReturnToHub: boolean;
 
   private readonly onResumeClick: () => void;
   private readonly onRestartClick: () => void;
+  private readonly onReturnHubClick: () => void;
   private readonly unwatchOrnaments: () => void;
 
   private lastPhase: GamePhase | null = null;
@@ -169,12 +172,21 @@ export class ModalController {
     this.restartBtnEl.className = "rg-btn";
     this.restartBtnEl.textContent = "重开本局";
 
+    this.hasReturnToHub = typeof callbacks.onReturnToHub === "function";
+    this.returnHubBtnEl = doc.createElement("button");
+    this.returnHubBtnEl.type = "button";
+    this.returnHubBtnEl.className = "rg-btn rg-btn-hub";
+    this.returnHubBtnEl.textContent = "返回宗门大厅";
+    this.returnHubBtnEl.dataset.visible = this.hasReturnToHub ? "true" : "false";
+
     this.onResumeClick = () => callbacks.onResume();
     this.onRestartClick = () => callbacks.onRestart();
+    this.onReturnHubClick = () => callbacks.onReturnToHub?.();
     this.resumeBtnEl.addEventListener("click", this.onResumeClick);
     this.restartBtnEl.addEventListener("click", this.onRestartClick);
+    this.returnHubBtnEl.addEventListener("click", this.onReturnHubClick);
 
-    actionsEl.append(this.resumeBtnEl, this.restartBtnEl);
+    actionsEl.append(this.resumeBtnEl, this.restartBtnEl, this.returnHubBtnEl);
 
     this.cardEl.append(
       headerEl,
@@ -209,6 +221,8 @@ export class ModalController {
 
       const isModalOpen = phase !== "playing" && phase !== "hub";
       this.backdropEl.dataset.visible = isModalOpen ? "true" : "false";
+      this.returnHubBtnEl.dataset.visible =
+        isModalOpen && this.hasReturnToHub ? "true" : "false";
 
       if (phase === "paused") {
         this.subtitleEl.textContent = "TAOIST PAUSE · 闭目调息";
@@ -285,6 +299,7 @@ export class ModalController {
   public dispose(): void {
     this.resumeBtnEl.removeEventListener("click", this.onResumeClick);
     this.restartBtnEl.removeEventListener("click", this.onRestartClick);
+    this.returnHubBtnEl.removeEventListener("click", this.onReturnHubClick);
     this.unwatchOrnaments();
   }
 }

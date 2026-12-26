@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "char_wood_water_wanderer",
+  "name": "木水灵根·御灵散修",
+  "sectTitle": "青莲散修",
+  "spiritRoot": "wood",
+  "secondarySpiritRoot": "water",
+  "elementalBonuses": {
+    "damageBonusByElement": {
+      "metal": 0,
+      "wood": 0.08,
+      "water": 0.08,
+      "fire": 0,
+      "earth": 0
+    },
+    "counterMultiplierBonus": 0.05,
+    "reactionDamageBonus": 0.12,
+    "shieldBreakBonus": 0.1
+  },
+  "description": "天生木水双灵根御灵散修，步法轻灵且翻滚无敌帧更长。执本命翠水连珠针高频游击，配合须弥减速阵控场与青莲双灵韵高频触发「灵泽」定身回血与「寒锋」联动。",
+  "spriteId": "spr_char_wood_water_wanderer",
+  "hitbox": {
+    "widthPx": 14,
+    "heightPx": 16,
+    "offsetX": 0,
+    "offsetY": 3
+  },
+  "weaponMountOffset": {
+    "x": 4,
+    "y": 2
+  },
+  "stats": {
+    "maxHalfHearts": 6,
+    "startingArmor": 0,
+    "armorOnly": false,
+    "moveSpeedPxPerSec": 142,
+    "startingBlanks": 2,
+    "minBlanksPerFloor": 2,
+    "startingKeys": 2,
+    "startingCoins": 15,
+    "activeItemSlots": 1
+  },
+  "dodgeRoll": {
+    "invulnerableMs": 360,
+    "recoveryMs": 160,
+    "cooldownMs": 100,
+    "speedMultiplier": 1.95,
+    "recoverySpeedMultiplier": 0.5
+  },
+  "loadout": {
+    "primaryWeaponId": "wpn_cuishui_needle",
+    "secondaryWeaponId": null,
+    "activeItemIds": [
+      "item_xumi_slow_array"
+    ],
+    "passiveItemIds": [
+      "item_lotus_dual_root"
+    ]
+  }
+}

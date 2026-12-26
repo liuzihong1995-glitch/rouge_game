@@ -5,6 +5,7 @@ import type {
   GameUiHandle,
   HudStateSnapshot,
   ReactionBadgeSnapshot,
+  SynergyBadgeSnapshot,
   UiCallbacks,
   WeaponSlotSnapshot,
   WuXingElement,
@@ -16,6 +17,7 @@ import {
   toChineseFloorLabel,
   WUXING_THEMES,
 } from "./constants.js";
+import { HubOverlayController } from "./hub.js";
 import { MinimapController } from "./minimap.js";
 import { ModalController } from "./modals.js";
 import {
@@ -77,7 +79,22 @@ interface WeaponSlotNode {
   isActive: boolean | null;
 }
 
+interface SynergyNode {
+  readonly badgeEl: HTMLDivElement;
+  readonly dotsEl: HTMLSpanElement;
+  readonly nameEl: HTMLSpanElement;
+  id: string;
+  name: string;
+  description: string;
+  elementsKey: string;
+}
+
 const MAX_VISIBLE_ARMOR_ICONS = 8;
+
+function formatCurseValue(level: number): string {
+  const rounded = Math.round(level * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
 
 export class GameHudController implements GameUiHandle {
   private readonly doc: Document;
@@ -110,9 +127,13 @@ export class GameHudController implements GameUiHandle {
   private readonly blanksValEl: HTMLSpanElement;
   private readonly keysValEl: HTMLSpanElement;
   private readonly coinsValEl: HTMLSpanElement;
+  private readonly curseBadgeEl: HTMLDivElement;
+  private readonly curseValEl: HTMLSpanElement;
+  private readonly synergiesStripEl: HTMLDivElement;
 
   private readonly heartPool: HeartNode[] = [];
   private readonly armorPool: HTMLSpanElement[] = [];
+  private readonly synergyPool: SynergyNode[] = [];
 
   private lastCharName = "";
   private lastSpiritRoot: WuXingElement | null = null;
@@ -122,6 +143,8 @@ export class GameHudController implements GameUiHandle {
   private lastBlanks = -1;
   private lastKeys = -1;
   private lastCoins = -1;
+  private lastCurseLevel = -1;
+  private lastSynergiesEmpty: boolean | null = null;
 
   // 2. Bottom-Left Active Treasure & Reactions
   private readonly reactionsListEl: HTMLDivElement;
@@ -196,7 +219,8 @@ export class GameHudController implements GameUiHandle {
   private lastBossTotalPhases = -1;
   private lastBannerText: string | null | undefined = undefined;
 
-  // 6. Modals, Touch Controls & Portrait Guide Overlay
+  // 6. Hub, Modals, Touch Controls & Portrait Guide Overlay
+  private readonly hubOverlay: HubOverlayController;
   private readonly modals: ModalController;
   private readonly touchControls: TouchControlsController;
   private readonly portraitOverlayEl: HTMLDivElement;
@@ -268,7 +292,24 @@ export class GameHudController implements GameUiHandle {
     this.charRootTagEl.className = "rg-cultivator-root-tag";
 
     meta.append(this.charNameEl, this.charRootTagEl);
-    header.append(this.rootEmblemWrapEl, meta);
+
+    this.curseBadgeEl = this.doc.createElement("div");
+    this.curseBadgeEl.className = "rg-curse-badge";
+    this.curseBadgeEl.dataset.visible = "false";
+    this.curseBadgeEl.setAttribute("role", "status");
+    this.curseBadgeEl.setAttribute("aria-label", "心魔煞气");
+
+    const curseGlyph = this.doc.createElement("span");
+    curseGlyph.className = "rg-curse-glyph";
+    curseGlyph.textContent = "煞";
+
+    this.curseValEl = this.doc.createElement("span");
+    this.curseValEl.className = "rg-curse-val";
+    this.curseValEl.textContent = "0";
+
+    this.curseBadgeEl.append(curseGlyph, this.curseValEl);
+
+    header.append(this.rootEmblemWrapEl, meta, this.curseBadgeEl);
 
     const vitalsRow = this.doc.createElement("div");
     vitalsRow.className = "rg-vitals-row";
@@ -301,7 +342,13 @@ export class GameHudController implements GameUiHandle {
     resourcesRow.append(blanksChip.chipEl, keysChip.chipEl, coinsChip.chipEl);
 
     cultivatorPanel.append(header, vitalsRow, resourcesRow);
-    topLeft.appendChild(cultivatorPanel);
+
+    this.synergiesStripEl = this.doc.createElement("div");
+    this.synergiesStripEl.className = "rg-synergies-strip";
+    this.synergiesStripEl.dataset.empty = "true";
+    this.synergiesStripEl.setAttribute("aria-label", "已激活法宝羁绊");
+
+    topLeft.append(cultivatorPanel, this.synergiesStripEl);
 
     // ==================== 2. Bottom-Left Active Treasure & Reactions ====================
     const bottomLeft = this.doc.createElement("div");
@@ -604,7 +651,14 @@ export class GameHudController implements GameUiHandle {
 
     topCenter.append(this.bossPanelEl, this.bannerEl);
 
-    // ==================== 6. Three-State Modals ====================
+    // ==================== 6. Sect Hub & Three-State Modals ====================
+    this.hubOverlay = new HubOverlayController(
+      this.doc,
+      callbacks,
+      this.preloader,
+      attachCorners,
+    );
+
     this.modals = new ModalController(
       this.doc,
       callbacks,
@@ -642,6 +696,7 @@ export class GameHudController implements GameUiHandle {
       bottomLeft,
       bottomRight,
       this.touchControls.layerEl,
+      this.hubOverlay.overlayEl,
       this.modals.backdropEl,
       this.portraitOverlayEl,
     );
@@ -671,8 +726,14 @@ export class GameHudController implements GameUiHandle {
     }
 
     this.syncOrientationAndTouchEnv();
+    this.hubOverlay.update(
+      snapshot.gamePhase,
+      snapshot.hub ?? null,
+      Boolean(snapshot.audioMuted),
+    );
     this.updateUtilityButtons(snapshot, isTouchLayout);
     this.updateCultivatorStatus(snapshot);
+    this.updateSynergies(snapshot.activeSynergies ?? []);
     this.updateActiveItem(snapshot.activeItem);
     this.updateReactions(snapshot.activeReactions);
     this.updateWeapons(snapshot.weapons);
@@ -714,10 +775,12 @@ export class GameHudController implements GameUiHandle {
     this.heartPool.length = 0;
     this.armorPool.length = 0;
     this.reactionPool.length = 0;
+    this.synergyPool.length = 0;
     this.heartIconEls.clear();
     this.armorIconEls.clear();
     this.wuxingIconEls.clear();
 
+    this.hubOverlay.dispose();
     this.touchControls.dispose();
     this.minimap.dispose();
     this.modals.dispose();
@@ -1051,6 +1114,110 @@ export class GameHudController implements GameUiHandle {
     if (safeCoins !== this.lastCoins) {
       this.lastCoins = safeCoins;
       this.coinsValEl.textContent = String(safeCoins);
+    }
+
+    const rawCurse =
+      typeof snapshot.curseLevel === "number" && Number.isFinite(snapshot.curseLevel)
+        ? Math.max(0, Math.round(snapshot.curseLevel * 10) / 10)
+        : 0;
+    if (rawCurse !== this.lastCurseLevel) {
+      this.lastCurseLevel = rawCurse;
+      const visible = rawCurse > 0;
+      this.curseBadgeEl.dataset.visible = visible ? "true" : "false";
+      if (visible) {
+        const formatted = formatCurseValue(rawCurse);
+        this.curseValEl.textContent = formatted;
+        this.curseBadgeEl.title = `心魔煞气 ${formatted} 层：煞气越高，秘境越易现出煞化妖傀`;
+      } else {
+        this.curseValEl.textContent = "0";
+        this.curseBadgeEl.title = "";
+      }
+    }
+  }
+
+  private updateSynergies(
+    synergies: ReadonlyArray<SynergyBadgeSnapshot>,
+  ): void {
+    const isEmpty = synergies.length === 0;
+    if (isEmpty !== this.lastSynergiesEmpty) {
+      this.lastSynergiesEmpty = isEmpty;
+      this.synergiesStripEl.dataset.empty = isEmpty ? "true" : "false";
+    }
+
+    while (this.synergyPool.length < synergies.length) {
+      const badgeEl = this.doc.createElement("div");
+      badgeEl.className = "rg-synergy-badge";
+
+      const dotsEl = this.doc.createElement("span");
+      dotsEl.className = "rg-synergy-dots";
+
+      const nameEl = this.doc.createElement("span");
+      nameEl.className = "rg-synergy-name";
+
+      badgeEl.append(dotsEl, nameEl);
+      this.synergiesStripEl.appendChild(badgeEl);
+
+      this.synergyPool.push({
+        badgeEl,
+        dotsEl,
+        nameEl,
+        id: "",
+        name: "",
+        description: "",
+        elementsKey: "",
+      });
+    }
+
+    while (this.synergyPool.length > synergies.length) {
+      const popped = this.synergyPool.pop()!;
+      popped.badgeEl.remove();
+    }
+
+    for (let i = 0; i < synergies.length; i++) {
+      const syn = synergies[i]!;
+      const node = this.synergyPool[i]!;
+
+      if (syn.id !== node.id) {
+        node.id = syn.id;
+        node.badgeEl.dataset.synergyId = syn.id;
+      }
+
+      const nameChanged = syn.name !== node.name;
+      if (nameChanged) {
+        node.name = syn.name;
+        node.nameEl.textContent = syn.name;
+      }
+
+      if (syn.description !== node.description || nameChanged) {
+        node.description = syn.description;
+        node.badgeEl.title = syn.description
+          ? `${syn.name}：${syn.description}`
+          : syn.name;
+        node.badgeEl.setAttribute("aria-label", node.badgeEl.title);
+      }
+
+      const elementsKey = syn.elements.join(",");
+      if (elementsKey !== node.elementsKey) {
+        node.elementsKey = elementsKey;
+        const primaryEl: WuXingElement = syn.elements[0] ?? "none";
+        const secondaryEl: WuXingElement = syn.elements[1] ?? primaryEl;
+        const primaryTheme = WUXING_THEMES[primaryEl];
+        const secondaryTheme = WUXING_THEMES[secondaryEl];
+        node.badgeEl.style.setProperty("--rg-syn-c1", primaryTheme.outlineColor);
+        node.badgeEl.style.setProperty("--rg-syn-c2", secondaryTheme.outlineColor);
+        node.badgeEl.style.setProperty("--rg-syn-dark", primaryTheme.darkColor);
+
+        node.dotsEl.replaceChildren();
+        const displayEls = syn.elements.length > 0 ? syn.elements : (["none"] as const);
+        for (const el of displayEls) {
+          const theme = WUXING_THEMES[el];
+          const dot = this.doc.createElement("span");
+          dot.className = "rg-synergy-dot";
+          dot.style.backgroundColor = theme.outlineColor;
+          dot.textContent = theme.shortLabel;
+          node.dotsEl.appendChild(dot);
+        }
+      }
     }
   }
 

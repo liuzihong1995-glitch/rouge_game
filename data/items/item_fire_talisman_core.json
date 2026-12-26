@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_fire_talisman_core",
+  "name": "离火符心",
+  "description": "火灵根符修专属被动道法：提升火符施法效率，并显著扩大「焚林」与「熔岩」双元素反应的波及范围与伤害。",
+  "element": "fire",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "bullet_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_fire_talisman_core",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "fireRateMultiplier",
+      "op": "multiply",
+      "value": 1.1
+    },
+    {
+      "stat": "reactionDamageBonus",
+      "op": "add",
+      "value": 0.15
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_fenlin",
+      "damageMultiplierAdd": 0.2,
+      "areaRadiusBonusPx": 14,
+      "durationBonusMs": 500
+    },
+    {
+      "reactionId": "react_rongyan",
+      "damageMultiplierAdd": 0.2,
+      "areaRadiusBonusPx": 12,
+      "durationBonusMs": 600
+    }
+  ],
+  "synergyTags": [
+    "fire_arts",
+    "talisman_craft",
+    "starter_passive"
+  ]
+}

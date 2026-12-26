@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_cuishui_needle",
+  "imagePath": "sprites/weapons/wpn_cuishui_needle.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 26,
+  "frameHeightPx": 16,
+  "anchor": {
+    "x": 6,
+    "y": 8
+  },
+  "element": "water",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "bar",
+    "fillColor": "#E8F8FF",
+    "outlineColor": "#38BDF8",
+    "widthPx": 22,
+    "heightPx": 10
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "startCol": 0,
+      "frameCount": 2,
+      "fps": 6,
+      "loop": true
+    },
+    "cast": {
+      "row": 0,
+      "startCol": 2,
+      "frameCount": 2,
+      "fps": 16,
+      "loop": false
+    },
+    "reload": {
+      "row": 1,
+      "startCol": 0,
+      "frameCount": 4,
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

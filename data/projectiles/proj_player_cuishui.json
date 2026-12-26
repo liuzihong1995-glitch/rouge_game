@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_cuishui",
+  "faction": "player",
+  "element": "water",
+  "applyElementStatus": {
+    "element": "water",
+    "durationMs": 3800,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_cuishui",
+  "speedPxPerSec": 465,
+  "radiusPx": 3.5,
+  "damage": 9,
+  "lifetimeMs": 1350,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 40,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#E8F8FF",
+  "outlineColor": "#38BDF8"
+}

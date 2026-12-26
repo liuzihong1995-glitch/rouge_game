@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_fire_crow_seal",
+  "name": "赤鸦聚炎印",
+  "description": "离火符宗专属主动法宝：催动灵印唤出火鸦灵宠盘旋爆燃，对周边妖傀施加火印记并短暂提升火系与反应伤害。",
+  "element": "fire",
+  "cultivationCategory": "treasure",
+  "itemType": "active",
+  "category": "bullet_mod",
+  "rarity": "blue",
+  "spriteId": "spr_item_fire_crow_seal",
+  "shopPriceCoins": 55,
+  "curseDelta": 0,
+  "activeConfig": {
+    "cooldownType": "damage",
+    "cooldownValue": 165,
+    "effectType": "custom",
+    "params": {
+      "petSpriteId": "spr_pet_fire_crow",
+      "burstRadiusPx": 92,
+      "burstDamage": 34,
+      "applyElement": "fire",
+      "buffDurationMs": 4500
+    }
+  },
+  "statModifiers": [],
+  "reactionModifiers": [],
+  "synergyTags": [
+    "fire_arts",
+    "talisman_craft",
+    "fire_crow"
+  ]
+}

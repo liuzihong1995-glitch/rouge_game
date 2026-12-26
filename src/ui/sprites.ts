@@ -6,6 +6,8 @@
  * CSS/glyph fallbacks stay visible whenever an image is pending or unavailable.
  */
 
+import type { MetaUnlockCategory } from "./contract.js";
+
 export interface SpriteSheetDescriptor {
   readonly relativePath: string;
   readonly cols: number;
@@ -53,7 +55,43 @@ export const UI_SPRITE_SHEETS = {
 } as const satisfies Record<string, SpriteSheetDescriptor>;
 
 const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = {
-  // Weapons (MVP + standard 4x2 sheets)
+  // Characters (24x24, 4x5 standard cultivator sheets)
+  spr_char_metal_sword: {
+    relativePath: "assets/sprites/characters/char_metal_sword.png",
+    cols: 4,
+    rows: 5,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_char_fire_talisman: {
+    relativePath: "assets/sprites/characters/char_fire_talisman.png",
+    cols: 4,
+    rows: 5,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_char_wood_water_wanderer: {
+    relativePath: "assets/sprites/characters/char_wood_water_wanderer.png",
+    cols: 4,
+    rows: 5,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_char_earth_golemancer: {
+    relativePath: "assets/sprites/characters/char_earth_golemancer.png",
+    cols: 4,
+    rows: 5,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_pet_fire_crow: {
+    relativePath: "assets/sprites/characters/pet_fire_crow.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  // Weapons (MVP + P3-B standard 4x2 sheets)
   spr_wpn_qingfeng_sword: {
     relativePath: "assets/sprites/weapons/wpn_qingfeng_sword.png",
     cols: 4,
@@ -75,7 +113,49 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 30,
     frameHeightPx: 12,
   },
-  // Items
+  spr_wpn_chiyan_talisman: {
+    relativePath: "assets/sprites/weapons/wpn_chiyan_talisman.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 22,
+    frameHeightPx: 16,
+  },
+  spr_wpn_cuishui_needle: {
+    relativePath: "assets/sprites/weapons/wpn_cuishui_needle.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 26,
+    frameHeightPx: 16,
+  },
+  spr_wpn_houtu_bell: {
+    relativePath: "assets/sprites/weapons/wpn_houtu_bell.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 24,
+    frameHeightPx: 16,
+  },
+  spr_wpn_yanlong_spear: {
+    relativePath: "assets/sprites/weapons/wpn_yanlong_spear.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 32,
+    frameHeightPx: 12,
+  },
+  spr_wpn_qingmu_vine_staff: {
+    relativePath: "assets/sprites/weapons/wpn_qingmu_vine_staff.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 30,
+    frameHeightPx: 12,
+  },
+  spr_wpn_taiji_disc: {
+    relativePath: "assets/sprites/weapons/wpn_taiji_disc.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 22,
+    frameHeightPx: 22,
+  },
+  // Items (MVP + P3-B 16x16 icons)
   spr_item_sword_ward: {
     relativePath: "assets/sprites/items/item_sword_ward.png",
     cols: 2,
@@ -153,6 +233,90 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 16,
     frameHeightPx: 16,
   },
+  spr_item_fire_crow_seal: {
+    relativePath: "assets/sprites/items/item_fire_crow_seal.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_xumi_slow_array: {
+    relativePath: "assets/sprites/items/item_xumi_slow_array.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_earth_bastion_seal: {
+    relativePath: "assets/sprites/items/item_earth_bastion_seal.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_fire_talisman_core: {
+    relativePath: "assets/sprites/items/item_fire_talisman_core.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_lotus_dual_root: {
+    relativePath: "assets/sprites/items/item_lotus_dual_root.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_earth_golem_core: {
+    relativePath: "assets/sprites/items/item_earth_golem_core.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_xuanji_lockpick: {
+    relativePath: "assets/sprites/items/item_xuanji_lockpick.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_shatter_qi_mirror: {
+    relativePath: "assets/sprites/items/item_shatter_qi_mirror.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_ricochet_jade_ring: {
+    relativePath: "assets/sprites/items/item_ricochet_jade_ring.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_phantom_step_boots: {
+    relativePath: "assets/sprites/items/item_phantom_step_boots.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_blood_demon_seal: {
+    relativePath: "assets/sprites/items/item_blood_demon_seal.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_abyss_soul_lantern: {
+    relativePath: "assets/sprites/items/item_abyss_soul_lantern.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
 };
 
 export function resolveBaseUrl(): string {
@@ -173,7 +337,7 @@ export function resolveAssetUrl(relativePath: string): string {
 
 export function resolveSpriteDescriptor(
   spriteId: string,
-  category: "weapon" | "item",
+  category: "weapon" | "item" | "character",
 ): SpriteSheetDescriptor | null {
   const exact = KNOWN_SPRITE_MANIFESTS[spriteId];
   if (exact) {
@@ -183,6 +347,15 @@ export function resolveSpriteDescriptor(
     return null;
   }
   const stem = spriteId.replace(/^spr_/, "");
+  if (category === "character") {
+    return {
+      relativePath: `assets/sprites/characters/${stem}.png`,
+      cols: 4,
+      rows: 5,
+      frameWidthPx: 24,
+      frameHeightPx: 24,
+    };
+  }
   if (category === "weapon") {
     return {
       relativePath: `assets/sprites/weapons/${stem}.png`,
@@ -199,6 +372,19 @@ export function resolveSpriteDescriptor(
     frameWidthPx: 16,
     frameHeightPx: 16,
   };
+}
+
+export function resolveMetaUnlockSprite(
+  spriteId: string,
+  category: MetaUnlockCategory,
+): SpriteSheetDescriptor | null {
+  if (category === "character") {
+    return resolveSpriteDescriptor(spriteId, "character");
+  }
+  if (category === "weapon") {
+    return resolveSpriteDescriptor(spriteId, "weapon");
+  }
+  return resolveSpriteDescriptor(spriteId, "item");
 }
 
 /**

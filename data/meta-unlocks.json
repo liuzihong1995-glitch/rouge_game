@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "meta-unlocks",
+  "startingDaoEssence": 15,
+  "bossDropEssence": 35,
+  "flawlessBossBonusEssence": 20,
+  "roomClearEssence": 3,
+  "unlocks": [
+    {
+      "id": "meta_char_metal_sword",
+      "name": "金灵根·剑修",
+      "description": "青锋剑宗入门真传，默认解锁。稳健精准、擅破木系灵障。",
+      "category": "character",
+      "cost": 0,
+      "targetId": "char_metal_sword",
+      "spriteId": "spr_char_metal_sword",
+      "defaultUnlocked": true
+    },
+    {
+      "id": "meta_wpn_qingfeng_sword",
+      "name": "青锋灵剑",
+      "description": "青锋剑宗本命飞剑，默认解锁。",
+      "category": "weapon",
+      "cost": 0,
+      "targetId": "wpn_qingfeng_sword",
+      "spriteId": "spr_wpn_qingfeng_sword",
+      "defaultUnlocked": true
+    },
+    {
+      "id": "meta_wpn_lihuo_fan",
+      "name": "离火扇",
+      "description": "六道赤炎扇形爆裂灵扇，默认解锁于秘境藏宝池。",
+      "category": "weapon",
+      "cost": 0,
+      "targetId": "wpn_lihuo_fan",
+      "spriteId": "spr_wpn_lihuo_fan",
+      "defaultUnlocked": true
+    },
+    {
+      "id": "meta_wpn_guishui_staff",
+      "name": "癸水玄霜杖",
+      "description": "高穿透玄冰灵杖，默认解锁于秘境藏宝池。",
+      "category": "weapon",
+      "cost": 0,
+      "targetId": "wpn_guishui_staff",
+      "spriteId": "spr_wpn_guishui_staff",
+      "defaultUnlocked": true
+    },
+    {
+      "id": "meta_char_fire_talisman",
+      "name": "火灵根·符修",
+      "description": "解锁离火符宗传人：执赤炎爆裂符与赤鸦聚炎印，专精高爆火符与反应流。",
+      "category": "character",
+      "cost": 20,
+      "targetId": "char_fire_talisman",
+      "spriteId": "spr_char_fire_talisman",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_char_wood_water_wanderer",
+      "name": "木水灵根·御灵散修",
+      "description": "解锁青莲散修：自带木水双灵根与超长翻滚无敌帧，擅长控场与「灵泽」续航。",
+      "category": "character",
+      "cost": 35,
+      "targetId": "char_wood_water_wanderer",
+      "spriteId": "spr_char_wood_water_wanderer",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_char_earth_golemancer",
+      "name": "土灵根·阵傀师",
+      "description": "解锁厚土玄宗传人：纯六层护体罡气重甲体修，执厚土玄灵钟碎罡清弹。",
+      "category": "character",
+      "cost": 45,
+      "targetId": "char_earth_golemancer",
+      "spriteId": "spr_char_earth_golemancer",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_wpn_yanlong_spear",
+      "name": "炎龙穿透枪",
+      "description": "将地品火系蓄力穿透灵枪加入秘境法器匣与坊市掉落池。",
+      "category": "weapon",
+      "cost": 25,
+      "targetId": "wpn_yanlong_spear",
+      "spriteId": "spr_wpn_yanlong_spear",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_wpn_qingmu_vine_staff",
+      "name": "青木缠藤杖",
+      "description": "将玄品木系持续灵束控场法杖加入秘境法器匣与坊市掉落池。",
+      "category": "weapon",
+      "cost": 30,
+      "targetId": "wpn_qingmu_vine_staff",
+      "spriteId": "spr_wpn_qingmu_vine_staff",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_wpn_taiji_disc",
+      "name": "太极反剑阵盘",
+      "description": "将地品金系追踪反弹奇门阵盘加入秘境法器匣与坊市掉落池。",
+      "category": "weapon",
+      "cost": 40,
+      "targetId": "wpn_taiji_disc",
+      "spriteId": "spr_wpn_taiji_disc",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_item_shatter_qi_mirror",
+      "name": "碎罡清玄镜",
+      "description": "解锁防御遗宝加入法宝池：附赠护体罡气并强化身法无敌帧。",
+      "category": "item",
+      "cost": 20,
+      "targetId": "item_shatter_qi_mirror",
+      "spriteId": "spr_item_shatter_qi_mirror",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_item_ricochet_jade_ring",
+      "name": "回灵玉环",
+      "description": "解锁弹道改造法宝加入法宝池：赋予全弹幕额外撞墙反弹与弹速加成。",
+      "category": "item",
+      "cost": 25,
+      "targetId": "item_ricochet_jade_ring",
+      "spriteId": "spr_item_ricochet_jade_ring",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_item_blood_demon_seal",
+      "name": "血煞心魔印",
+      "description": "解封禁忌魔道遗宝加入法宝池：高额增伤与攻速，代价为引动心魔煞气。",
+      "category": "item",
+      "cost": 30,
+      "targetId": "item_blood_demon_seal",
+      "spriteId": "spr_item_blood_demon_seal",
+      "defaultUnlocked": false
+    },
+    {
+      "id": "meta_bless_spirit_pouch",
+      "name": "宗门灵石袋",
+      "description": "永久宗门祝福：每局开局额外携带 20 灵石，且秘境坊市永久享九折优惠。",
+      "category": "blessing",
+      "cost": 15,
+      "targetId": "bless_spirit_pouch",
+      "spriteId": "spr_item_spirit_stone",
+      "defaultUnlocked": false,
+      "blessingEffect": {
+        "startingCoinsBonus": 20,
+        "shopDiscountBonus": 0.1
+      }
+    },
+    {
+      "id": "meta_bless_jade_key_vault",
+      "name": "秘境玉钥敕令",
+      "description": "永久宗门祝福：每局开局额外携带 1 把秘境玉钥，且单局道源收益提升 15%。",
+      "category": "blessing",
+      "cost": 25,
+      "targetId": "bless_jade_key_vault",
+      "spriteId": "spr_item_jade_key",
+      "defaultUnlocked": false,
+      "blessingEffect": {
+        "startingKeysBonus": 1,
+        "daoEssenceGainMultiplier": 1.15
+      }
+    },
+    {
+      "id": "meta_bless_dao_body_temper",
+      "name": "先天道体淬炼",
+      "description": "永久宗门祝福：每局开局额外增加 1 颗满气血心（非纯罡气角色）与 1 层护体罡气。",
+      "category": "blessing",
+      "cost": 35,
+      "targetId": "bless_dao_body_temper",
+      "spriteId": "spr_item_qi_armor",
+      "defaultUnlocked": false,
+      "blessingEffect": {
+        "maxHalfHeartsBonus": 2,
+        "startingArmorBonus": 1
+      }
+    }
+  ]
+}

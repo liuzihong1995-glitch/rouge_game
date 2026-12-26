@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_abyss_soul_lantern",
+  "name": "幽冥引煞灯",
+  "description": "幽冥古修遗留的煞气魂灯：赋予我方弹幕额外穿透 +1、双元素反应增伤 20% 并享坊市优惠，但附加 1.5 层心魔煞气。",
+  "element": "earth",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "economy_risk",
+  "rarity": "purple",
+  "spriteId": "spr_item_abyss_soul_lantern",
+  "shopPriceCoins": 58,
+  "curseDelta": 1.5,
+  "statModifiers": [
+    {
+      "stat": "projectilePierce",
+      "op": "add",
+      "value": 1
+    },
+    {
+      "stat": "reactionDamageBonus",
+      "op": "add",
+      "value": 0.2
+    },
+    {
+      "stat": "shopDiscountRatio",
+      "op": "add",
+      "value": 0.15
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "all",
+      "damageMultiplierAdd": 0.12,
+      "areaRadiusBonusPx": 10
+    }
+  ],
+  "synergyTags": [
+    "cursed_relic",
+    "earth_arts",
+    "demon_pact"
+  ]
+}

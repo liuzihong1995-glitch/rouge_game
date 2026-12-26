@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_cuishui_needle",
+  "name": "翠水连珠针",
+  "description": "青莲散修本命无限灵弓，极速连射轻盈翠水灵针，弹道笔直精准，可高频触发灵潭传导与「灵泽」「寒锋」反应。",
+  "element": "water",
+  "artifactForm": "spirit_bow",
+  "spriteId": "spr_wpn_cuishui_needle",
+  "rarity": "white",
+  "archetype": "rapid",
+  "fireMode": "auto",
+  "gripAnchor": {
+    "x": 6,
+    "y": 8
+  },
+  "muzzleOffset": {
+    "x": 18,
+    "y": 0
+  },
+  "projectileId": "proj_player_cuishui",
+  "infiniteAmmo": true,
+  "magazineSize": 14,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 880,
+  "fireIntervalMs": 125,
+  "projectilesPerShot": 1,
+  "spreadDeg": 3.5,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 1.8,
+    "knockbackPxPerSec": 8,
+    "spreadIncreaseDeg": 0.4
+  },
+  "screenShake": {
+    "intensityPx": 0.6,
+    "durationMs": 30
+  },
+  "hitstopMs": 0,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#38BDF8"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_water",
+    "durationMs": 28,
+    "color": "#E8F8FF"
+  },
+  "reloadEffect": "none",
+  "synergyTags": [
+    "water_arts",
+    "rapid_needle",
+    "starter_artifact",
+    "frost_resonance"
+  ]
+}

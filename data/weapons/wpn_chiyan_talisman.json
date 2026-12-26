@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_chiyan_talisman",
+  "name": "赤炎爆裂符",
+  "description": "离火符宗本命无限灵符，单次掷出三道赤炎爆裂符弹形成扇形火网，稳定挂火并引燃灵油与爆裂丹炉。",
+  "element": "fire",
+  "artifactForm": "talisman",
+  "spriteId": "spr_wpn_chiyan_talisman",
+  "rarity": "white",
+  "archetype": "spread",
+  "fireMode": "burst",
+  "gripAnchor": {
+    "x": 4,
+    "y": 8
+  },
+  "muzzleOffset": {
+    "x": 15,
+    "y": 0
+  },
+  "projectileId": "proj_player_chiyan",
+  "infiniteAmmo": true,
+  "magazineSize": 8,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 1050,
+  "fireIntervalMs": 310,
+  "projectilesPerShot": 3,
+  "spreadDeg": 18,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 3.0,
+    "knockbackPxPerSec": 26,
+    "spreadIncreaseDeg": 1.0
+  },
+  "screenShake": {
+    "intensityPx": 1.6,
+    "durationMs": 55
+  },
+  "hitstopMs": 8,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#FB7128"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_fire",
+    "durationMs": 36,
+    "color": "#FFF0E5"
+  },
+  "reloadEffect": "none",
+  "synergyTags": [
+    "fire_arts",
+    "talisman_craft",
+    "starter_artifact",
+    "spread_burst"
+  ]
+}

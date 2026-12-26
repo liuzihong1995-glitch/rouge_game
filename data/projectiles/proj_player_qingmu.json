@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_qingmu",
+  "faction": "player",
+  "element": "wood",
+  "applyElementStatus": {
+    "element": "wood",
+    "durationMs": 4200,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_qingmu",
+  "speedPxPerSec": 520,
+  "radiusPx": 4.5,
+  "damage": 7.5,
+  "lifetimeMs": 720,
+  "pierceCount": 1,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 35,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#E8FFF1",
+  "outlineColor": "#34D399",
+  "statusEffect": {
+    "type": "poison",
+    "durationMs": 1600,
+    "dps": 3,
+    "slowMultiplier": 0.78
+  }
+}

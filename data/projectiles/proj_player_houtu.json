@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_houtu",
+  "faction": "player",
+  "element": "earth",
+  "applyElementStatus": {
+    "element": "earth",
+    "durationMs": 4200,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_houtu",
+  "speedPxPerSec": 310,
+  "radiusPx": 6.0,
+  "damage": 17,
+  "lifetimeMs": 1250,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 185,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFF4DE",
+  "outlineColor": "#D99B38"
+}

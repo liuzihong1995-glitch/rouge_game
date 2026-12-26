@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_shatter_qi_mirror",
+  "name": "碎罡清玄镜",
+  "description": "玄品护体防御法宝：入袋即赐一层护体罡气并延长身法无敌窗，碎罡瞬间化作清玄灵波荡平周遭妖弹。",
+  "element": "metal",
+  "cultivationCategory": "treasure",
+  "itemType": "passive",
+  "category": "defense",
+  "rarity": "blue",
+  "spriteId": "spr_item_shatter_qi_mirror",
+  "shopPriceCoins": 52,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "armor",
+      "op": "add",
+      "value": 1
+    },
+    {
+      "stat": "dodgeInvulnerableMs",
+      "op": "add",
+      "value": 30
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_zhenyue",
+      "damageMultiplierAdd": 0.15,
+      "areaRadiusBonusPx": 12
+    }
+  ],
+  "synergyTags": [
+    "armor_guard",
+    "metal_arts",
+    "clear_wave"
+  ]
+}
