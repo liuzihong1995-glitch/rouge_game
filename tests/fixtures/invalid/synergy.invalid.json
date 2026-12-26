@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.2.0",
+  "synergies": [
+    {
+      "id": "bad_id_prefix",
+      "name": "无效羁绊",
+      "description": "缺少 required 条件且 effects 为空",
+      "elements": ["metal"],
+      "effects": {}
+    }
+  ]
+}

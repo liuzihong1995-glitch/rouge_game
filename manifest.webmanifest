@@ -1,0 +1,25 @@
+{
+  "name": "五行修仙秘境 · rouge_game",
+  "short_name": "五行秘境",
+  "description": "古风五行修仙像素动作地牢肉鸽（支持移动端横屏双摇杆触控与键鼠）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/sprites/ui/ui_wuxing_emblems.png",
+      "sizes": "80x16",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

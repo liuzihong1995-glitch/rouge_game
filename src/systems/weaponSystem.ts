@@ -251,6 +251,7 @@ export class WeaponSystem {
       fireHeld: boolean;
       firePressed: boolean;
       allowedToShoot: boolean;
+      allowAutoRepeatSemi?: boolean;
       modifiers?: WeaponStatModifiers;
     },
   ): FiredShotResult {
@@ -270,7 +271,7 @@ export class WeaponSystem {
     }
 
     const triggerSatisfied =
-      cfg.fireMode === "auto" || cfg.fireMode === "beam"
+      cfg.fireMode === "auto" || cfg.fireMode === "beam" || options.allowAutoRepeatSemi
         ? options.fireHeld || options.firePressed
         : options.firePressed;
 

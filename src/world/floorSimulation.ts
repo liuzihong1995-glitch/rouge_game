@@ -1,3 +1,4 @@
+import type { SimulationAudioEvent } from "../engine/audio.js";
 import { PALETTE, TILE_SIZE, WUXING_PALETTE } from "../engine/constants.js";
 import type { GameDataBundle } from "../engine/dataLoader.js";
 import type { InputSnapshot } from "../engine/input.js";
@@ -38,6 +39,7 @@ import type {
   BossHudSnapshot,
   GamePhase,
   HudStateSnapshot,
+  InteractableHintSnapshot,
   MinimapRoomSnapshot,
   ReactionBadgeSnapshot,
   WeaponSlotSnapshot,
@@ -64,6 +66,10 @@ export interface FloorSimulationOptions {
   startingWeaponIds?: readonly string[];
   projectilePoolCapacity?: number;
   debugOverlayEnabled?: boolean;
+  isTouchLayout?: boolean;
+  autoAimEnabled?: boolean;
+  audioMuted?: boolean;
+  onAudioEvent?: (event: SimulationAudioEvent) => void;
 }
 
 export interface AlchemyFurnaceRuntime {
@@ -220,6 +226,9 @@ export class FloorRunSimulation {
   public elapsedSec = 0;
   public flawlessBoss = false;
   public bossDefeated = false;
+  public isTouchLayout = false;
+  public autoAimEnabled = false;
+  public audioMuted = false;
 
   private rng!: SeededRng;
   private runSeed: number | string;
@@ -228,6 +237,8 @@ export class FloorRunSimulation {
   private readonly viewportH: number;
   private readonly startingWeaponIds?: readonly string[];
   private readonly projectilePoolCapacity: number;
+  private readonly onAudioEvent?: (event: SimulationAudioEvent) => void;
+  private readonly pendingAudioEvents: SimulationAudioEvent[] = [];
 
   private tickCounter = 0;
   private nextEntityUid = 1;
@@ -253,6 +264,10 @@ export class FloorRunSimulation {
     this.startingWeaponIds = options?.startingWeaponIds;
     this.projectilePoolCapacity = options?.projectilePoolCapacity ?? 512;
     this.debugOverlayEnabled = options?.debugOverlayEnabled ?? false;
+    this.isTouchLayout = options?.isTouchLayout ?? false;
+    this.autoAimEnabled = options?.autoAimEnabled ?? this.isTouchLayout;
+    this.audioMuted = options?.audioMuted ?? false;
+    this.onAudioEvent = options?.onAudioEvent;
 
     const preferredCharId = options?.characterId ?? "char_metal_sword";
     const resolvedChar =
@@ -319,7 +334,155 @@ export class FloorRunSimulation {
   }
 
   public selectWeaponSlot(slotIndex: number): boolean {
-    return this.weaponSystem.switchToSlot(slotIndex);
+    const changed = this.weaponSystem.switchToSlot(slotIndex);
+    if (changed) {
+      this.emitAudioEvent({ type: "ui_click" });
+    }
+    return changed;
+  }
+
+  public setTouchLayout(enabled: boolean): void {
+    this.isTouchLayout = Boolean(enabled);
+  }
+
+  public setAutoAimEnabled(enabled: boolean): boolean {
+    this.autoAimEnabled = Boolean(enabled);
+    return this.autoAimEnabled;
+  }
+
+  public toggleAutoAim(): boolean {
+    this.autoAimEnabled = !this.autoAimEnabled;
+    this.emitAudioEvent({ type: "ui_click" });
+    return this.autoAimEnabled;
+  }
+
+  public setAudioMuted(muted: boolean): boolean {
+    this.audioMuted = Boolean(muted);
+    return this.audioMuted;
+  }
+
+  public drainAudioEvents(): SimulationAudioEvent[] {
+    if (this.pendingAudioEvents.length === 0) {
+      return [];
+    }
+    return this.pendingAudioEvents.splice(0, this.pendingAudioEvents.length);
+  }
+
+  /**
+   * Finds the nearest alive enemy (including Boss) in the current room for Auto-Aim Assist.
+   */
+  public findNearestAliveEnemy(fromPos?: Vec2): EnemyEntity | null {
+    const ox = fromPos?.x ?? this.player.x;
+    const oy = fromPos?.y ?? this.player.y;
+    let best: EnemyEntity | null = null;
+    let bestDistSq = Number.POSITIVE_INFINITY;
+
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (!enemy.alive) continue;
+      const dx = enemy.x - ox;
+      const dy = enemy.y - oy;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        best = enemy;
+      }
+    }
+
+    return best;
+  }
+
+  /**
+   * Detects the nearest interactable object within player interaction range
+   * (table / chest / shop_item with costCoins / shrine / exit), or null when none is in range.
+   */
+  public detectNearbyInteractable(): InteractableHintSnapshot | null {
+    const px = this.player.x;
+    const py = this.player.y;
+
+    let best: { dist: number; priority: number; hint: InteractableHintSnapshot } | null = null;
+    const consider = (dist: number, priority: number, hint: InteractableHintSnapshot) => {
+      if (
+        !best ||
+        dist < best.dist - 1e-4 ||
+        (Math.abs(dist - best.dist) <= 1e-4 && priority < best.priority)
+      ) {
+        best = { dist, priority, hint };
+      }
+    };
+
+    // 1. Flippable stone table / talisman screen (range 32px point-to-rect)
+    const nearestTable = this.currentRoom.tableSystem.findNearestFlippable({ x: px, y: py });
+    if (nearestTable) {
+      const rect = getTableRect(nearestTable);
+      const cx = Math.max(rect.x, Math.min(px, rect.x + rect.width));
+      const cy = Math.max(rect.y, Math.min(py, rect.y + rect.height));
+      const dist = Math.hypot(px - cx, py - cy);
+      consider(dist, 0, {
+        kind: "table",
+        label: nearestTable.propType === "talisman_screen" ? "掀翻符屏" : "掀翻石案",
+      });
+    }
+
+    // 2. Unopened spirit chest (range 34px)
+    for (const chest of this.currentRoom.chests) {
+      if (chest.opened) continue;
+      const dist = Math.hypot(px - chest.x, py - chest.y);
+      if (dist <= 34) {
+        const baseLabel = chest.propType === "chest_artifact" ? "开启法器匣" : "开启法宝匣";
+        consider(dist, 1, {
+          kind: "chest",
+          label: chest.locked ? `${baseLabel}(需玉钥)` : baseLabel,
+        });
+      }
+    }
+
+    // 3. Unsold shop item (range 34px, includes discounted costCoins)
+    for (const offer of this.currentRoom.shopOffers) {
+      if (offer.sold) continue;
+      const dist = Math.hypot(px - offer.x, py - offer.y);
+      if (dist <= 34) {
+        const finalPrice = Math.max(
+          1,
+          Math.round(offer.priceCoins * (1 - Math.min(0.5, this.modifiers.shopDiscountRatio))),
+        );
+        consider(dist, 2, {
+          kind: "shop_item",
+          label: `购入「${offer.name}」`,
+          costCoins: finalPrice,
+        });
+      }
+    }
+
+    // 4. Unused Dao Altar / Shrine (range 36px)
+    for (const altar of this.currentRoom.altars) {
+      if (altar.used) continue;
+      const dist = Math.hypot(px - altar.x, py - altar.y);
+      if (dist <= 36) {
+        consider(dist, 3, {
+          kind: "shrine",
+          label: "参悟悟道古坛",
+        });
+      }
+    }
+
+    // 5. Active Boss Exit Formation (range 34px)
+    const exit = this.currentRoom.exitFormation;
+    if (exit && exit.active) {
+      const dist = Math.hypot(px - exit.x, py - exit.y);
+      if (dist <= 34) {
+        consider(dist, 4, {
+          kind: "exit",
+          label: "踏入传送阵",
+        });
+      }
+    }
+
+    return best ? (best as { hint: InteractableHintSnapshot }).hint : null;
+  }
+
+  private emitAudioEvent(event: SimulationAudioEvent): void {
+    this.pendingAudioEvents.push(event);
+    this.onAudioEvent?.(event);
   }
 
   public restartRun(newSeed?: number | string): void {
@@ -360,6 +523,7 @@ export class FloorRunSimulation {
       target.world.setCombatLocked(true);
       if (target.node.roomType === "boss") {
         target.bossDamageTaken = 0;
+        this.emitAudioEvent({ type: "boss_enter" });
       }
       target.nextWaveCursor = 0;
       target.pendingSpawns.length = 0;
@@ -427,16 +591,22 @@ export class FloorRunSimulation {
 
     // Weapon switching
     if (input.weaponSlotPressed !== null) {
-      this.weaponSystem.switchToSlot(input.weaponSlotPressed);
+      if (this.weaponSystem.switchToSlot(input.weaponSlotPressed)) {
+        this.emitAudioEvent({ type: "ui_click" });
+      }
     } else if (input.weaponWheelDelta !== 0) {
-      this.weaponSystem.switchByDelta(input.weaponWheelDelta > 0 ? 1 : -1);
+      if (this.weaponSystem.switchByDelta(input.weaponWheelDelta > 0 ? 1 : -1)) {
+        this.emitAudioEvent({ type: "ui_click" });
+      }
     }
 
     const weaponMods = this.getWeaponStatModifiers();
 
     // Manual reload (not allowed while rolling)
     if (input.reloadPressed && !this.dodgeRoll.isRolling) {
-      this.weaponSystem.tryStartReload(weaponMods);
+      if (this.weaponSystem.tryStartReload(weaponMods)) {
+        this.emitAudioEvent({ type: "reload_start" });
+      }
     }
 
     // Active item activation (F - 护身剑罡)
@@ -447,6 +617,7 @@ export class FloorRunSimulation {
         projectilePool: this.projectilePool,
       });
       if (act.activated) {
+        this.emitAudioEvent({ type: "blank" });
         this.gameFeel.spawnShockwave(
           this.player.x,
           this.player.y,
@@ -473,6 +644,7 @@ export class FloorRunSimulation {
         canOpenSecret: true,
       });
       if (res.triggered) {
+        this.emitAudioEvent({ type: "blank" });
         this.gameFeel.spawnShockwave(this.player.x, this.player.y, 260, "#38BDF8", 280);
         this.gameFeel.triggerDirectionalShake(0, 1, 5, 140);
         if (res.openedSecretWalls > 0) {
@@ -487,10 +659,11 @@ export class FloorRunSimulation {
       this.handleInteractPress();
     }
 
-    // Normalize WASD movement
+    // Normalize WASD / analog touch stick movement
     let moveDirX = input.moveX;
     let moveDirY = input.moveY;
     const moveLen = Math.hypot(moveDirX, moveDirY);
+    const moveMagnitude = Math.min(1, moveLen);
     if (moveLen > 0) {
       moveDirX /= moveLen;
       moveDirY /= moveLen;
@@ -508,18 +681,22 @@ export class FloorRunSimulation {
         : this.player.facingAngleRad;
     this.player.facingAngleRad = aimAngle;
 
-    // Dodge roll trigger (Space / Right Click)
+    // Dodge roll trigger (Space / Right Click / Touch Dodge)
     if (input.rollPressed) {
       const rollDirX = moveLen > 0 ? moveDirX : Math.cos(aimAngle);
       const rollDirY = moveLen > 0 ? moveDirY : Math.sin(aimAngle);
       if (this.dodgeRoll.tryStart(rollDirX, rollDirY)) {
         this.weaponSystem.cancelReload();
+        this.emitAudioEvent({ type: "dodge" });
       }
     }
 
     // Step state machines & room props
     this.dodgeRoll.step(dtMs);
-    this.weaponSystem.step(dtMs);
+    const reloadStep = this.weaponSystem.step(dtMs);
+    if (reloadStep.completed) {
+      this.emitAudioEvent({ type: "reload_complete" });
+    }
     this.currentRoom.tableSystem.step(dtMs);
     this.stepFurnaces(dtMs);
     this.stepHazardZones(dtMs);
@@ -546,8 +723,8 @@ export class FloorRunSimulation {
       vx = this.dodgeRoll.direction.x * baseSpeed * mult;
       vy = this.dodgeRoll.direction.y * baseSpeed * mult;
     } else {
-      vx = moveDirX * baseSpeed;
-      vy = moveDirY * baseSpeed;
+      vx = moveDirX * baseSpeed * moveMagnitude;
+      vy = moveDirY * baseSpeed * moveMagnitude;
     }
 
     vx += this.player.recoilVx;
@@ -631,10 +808,21 @@ export class FloorRunSimulation {
       fireHeld: input.fireHeld,
       firePressed: input.firePressed,
       allowedToShoot: this.dodgeRoll.canShoot,
+      allowAutoRepeatSemi: Boolean(input.touchFireHeld),
       modifiers: weaponMods,
     });
 
+    if (shot.startedAutoReload) {
+      this.emitAudioEvent({ type: "reload_start" });
+    }
+
     if (shot.fired && shot.projectileConfig) {
+      this.emitAudioEvent({
+        type: "weapon_cast",
+        element: shot.weapon.element,
+        artifactForm: shot.weapon.artifactForm,
+        weaponId: shot.weapon.id,
+      });
       const muzzle = computeWeaponTransform(
         { x: this.player.x, y: this.player.y },
         this.characterConfig.weaponMountOffset,
@@ -858,6 +1046,10 @@ export class FloorRunSimulation {
         elapsedSec: Math.round(this.elapsedSec * 10) / 10,
         flawlessBoss: this.flawlessBoss,
       },
+      audioMuted: this.audioMuted,
+      isTouchLayout: this.isTouchLayout,
+      autoAimEnabled: this.autoAimEnabled,
+      nearbyInteractable: this.detectNearbyInteractable(),
     };
   }
 
@@ -878,6 +1070,7 @@ export class FloorRunSimulation {
     // Armor absorbs hit and triggers passive armor-break Blank (canOpenSecret: false)
     if (this.player.armor > 0) {
       this.player.armor -= 1;
+      this.emitAudioEvent({ type: "player_hurt", armorBroken: true });
       this.blankSystem.trigger({
         originX: this.player.x,
         originY: this.player.y,
@@ -890,13 +1083,17 @@ export class FloorRunSimulation {
       if (this.characterConfig.stats.armorOnly && this.player.armor <= 0) {
         this.player.dead = true;
         this.gamePhase = "gameover";
+        this.emitAudioEvent({ type: "gameover" });
       }
       return;
     }
 
+    this.emitAudioEvent({ type: "player_hurt", armorBroken: false });
+
     if (this.characterConfig.stats.armorOnly) {
       this.player.dead = true;
       this.gamePhase = "gameover";
+      this.emitAudioEvent({ type: "gameover" });
       return;
     }
 
@@ -904,6 +1101,7 @@ export class FloorRunSimulation {
     if (this.player.halfHearts <= 0) {
       this.player.dead = true;
       this.gamePhase = "gameover";
+      this.emitAudioEvent({ type: "gameover" });
     }
   }
 
@@ -1422,6 +1620,7 @@ export class FloorRunSimulation {
       this.player.lastMoveDir,
     );
     if (flip.flipped && flip.table) {
+      this.emitAudioEvent({ type: "table_flip" });
       this.gameFeel.spawnShockwave(
         flip.table.x,
         flip.table.y,
@@ -1455,6 +1654,7 @@ export class FloorRunSimulation {
           chest.locked = false;
         }
         chest.opened = true;
+        this.emitAudioEvent({ type: "chest_open" });
         this.spawnChestReward(this.currentRoom, chest);
         this.gameFeel.spawnShockwave(chest.x, chest.y, 44, PALETTE.ui.accent, 220);
         return;
@@ -1475,6 +1675,7 @@ export class FloorRunSimulation {
         }
         this.coins -= finalPrice;
         offer.sold = true;
+        this.emitAudioEvent({ type: "pickup" });
         if (offer.weaponId) {
           this.grantWeaponById(offer.weaponId);
         } else if (offer.itemId) {
@@ -1491,6 +1692,7 @@ export class FloorRunSimulation {
       if (altar.used) continue;
       if (Math.hypot(this.player.x - altar.x, this.player.y - altar.y) <= 36) {
         altar.used = true;
+        this.emitAudioEvent({ type: "pickup" });
         if (!this.characterConfig.stats.armorOnly && this.player.halfHearts < this.player.maxHalfHearts) {
           this.player.halfHearts = Math.min(this.player.maxHalfHearts, this.player.halfHearts + 2);
         } else {
@@ -1507,6 +1709,7 @@ export class FloorRunSimulation {
     const exit = this.currentRoom.exitFormation;
     if (exit && exit.active && Math.hypot(this.player.x - exit.x, this.player.y - exit.y) <= 34) {
       this.gamePhase = "victory";
+      this.emitAudioEvent({ type: "victory" });
       this.setBanner("破界通关第一重秘境！", 4000);
     }
   }
@@ -1596,6 +1799,7 @@ export class FloorRunSimulation {
       }
 
       if (collected) {
+        this.emitAudioEvent({ type: "pickup" });
         room.pickups.splice(i, 1);
       }
     }
@@ -1606,6 +1810,7 @@ export class FloorRunSimulation {
       const hasDaoFruitOnFloor = room.pickups.some((p) => p.itemId === "item_dao_fruit_floor1");
       if (!hasDaoFruitOnFloor) {
         this.gamePhase = "victory";
+        this.emitAudioEvent({ type: "victory" });
         this.setBanner("破界通关第一重秘境！", 4000);
       }
     }
@@ -1862,6 +2067,7 @@ export class FloorRunSimulation {
     furnace.durability = 0;
 
     const blastRadius = 72;
+    this.emitAudioEvent({ type: "element_reaction", reactionId: "furnace_blast" });
     this.gameFeel.spawnShockwave(furnace.x, furnace.y, blastRadius, WUXING_PALETTE.fire.outline, 260);
     this.gameFeel.spawnSpriteEffect({
       spriteId: "spr_vfx_react_fenlin",
@@ -2211,6 +2417,10 @@ export class FloorRunSimulation {
           this.activeItemSystem.addDamageCharge(elemDamage.shieldDamage);
 
           if (elemDamage.shieldBroken) {
+            this.emitAudioEvent({
+              type: "shield_break",
+              countered: elemDamage.shieldRelation === "counter",
+            });
             enemy.shieldRegenTimerMs = 0;
             enemy.interruptAttack(elemDamage.staggerOnBreakMs);
             this.gameFeel.triggerHitstop(30);
@@ -2230,6 +2440,14 @@ export class FloorRunSimulation {
               1800,
             );
           }
+        }
+
+        if (!elemDamage.shieldBroken) {
+          this.emitAudioEvent({
+            type: "enemy_hit",
+            countered:
+              elemDamage.bodyRelation === "counter" || elemDamage.shieldRelation === "counter",
+          });
         }
 
         // Apply body damage + knockback
@@ -2303,6 +2521,9 @@ export class FloorRunSimulation {
 
   private onEnemyDefeated(enemy: EnemyEntity): void {
     this.enemiesDefeated += 1;
+    if (enemy.config.isBoss) {
+      this.emitAudioEvent({ type: "boss_kill" });
+    }
 
     // Optional death projectile ring
     if (enemy.config.deathProjectile) {
@@ -2354,6 +2575,7 @@ export class FloorRunSimulation {
       y: primaryTarget.y,
       damage: reaction.reactionDamage,
     });
+    this.emitAudioEvent({ type: "element_reaction", reactionId: reaction.reactionId });
 
     this.setBanner(
       `${reaction.name} (${WUXING_PALETTE[reaction.elements[0]].label}+${WUXING_PALETTE[reaction.elements[1]].label})`,

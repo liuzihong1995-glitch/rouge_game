@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  SINGLETON_FILE_TO_SCHEMA,
   createSchemaValidator,
   validateDataDirectory,
   validateElementReactionRules,
@@ -30,6 +31,8 @@ const ALL_SCHEMAS: readonly SchemaName[] = [
   "item",
   "room-template",
   "sprite-manifest",
+  "synergy",
+  "meta-unlock",
 ];
 
 function readJson(filePath: string): unknown {
@@ -174,6 +177,94 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 — 10 sc
       expect(badRes.errors.some((e) => e.code === "WUXING_COUNTER_SELF_LOOP")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REACTION_REFERENCE")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "ROOM_GRID_WIDTH_MISMATCH")).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("maps synergies.json -> synergy and meta-unlocks.json -> meta-unlock singletons and checks cross-references", () => {
+    expect(SINGLETON_FILE_TO_SCHEMA["synergies.json"]).toBe("synergy");
+    expect(SINGLETON_FILE_TO_SCHEMA["meta-unlocks.json"]).toBe("meta-unlock");
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-v12-"));
+    try {
+      const write = (rel: string, obj: unknown) => {
+        const full = path.join(tmpDir, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, JSON.stringify(obj, null, 2), "utf-8");
+      };
+
+      const baseSprite = readJson(
+        path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json"),
+      ) as Record<string, unknown>;
+
+      write("sprites/spr_char_metal_sword.json", baseSprite);
+      write("sprites/spr_wpn_qingfeng_sword.json", { ...baseSprite, id: "spr_wpn_qingfeng_sword" });
+      write("sprites/spr_item_sword_ward.json", { ...baseSprite, id: "spr_item_sword_ward" });
+      write("sprites/spr_vfx_react_fenlin.json", {
+        ...baseSprite,
+        id: "spr_vfx_react_fenlin",
+        paletteLayer: "element_vfx",
+      });
+      write("sprites/spr_vfx_react_hanfeng.json", {
+        ...baseSprite,
+        id: "spr_vfx_react_hanfeng",
+        paletteLayer: "element_vfx",
+      });
+      write("element-reactions.json", readJson(path.join(FIXTURES_DIR, "valid", "element-reaction.valid.json")));
+      write("projectiles/proj_player_qingfeng.json", readJson(path.join(FIXTURES_DIR, "valid", "projectile.valid.json")));
+      write("weapons/wpn_qingfeng_sword.json", readJson(path.join(FIXTURES_DIR, "valid", "weapon.valid.json")));
+      write("items/item_sword_ward.json", readJson(path.join(FIXTURES_DIR, "valid", "item.valid.json")));
+      write("characters/char_metal_sword.json", readJson(path.join(FIXTURES_DIR, "valid", "character.valid.json")));
+      write("synergies.json", readJson(path.join(FIXTURES_DIR, "valid", "synergy.valid.json")));
+      write("meta-unlocks.json", readJson(path.join(FIXTURES_DIR, "valid", "meta-unlock.valid.json")));
+
+      const okRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(okRes.ok, okRes.errors.map((e) => e.message).join("\n")).toBe(true);
+      expect(okRes.countsBySchema["synergy"]).toBe(1);
+      expect(okRes.countsBySchema["meta-unlock"]).toBe(1);
+
+      // Inject broken foreign keys and duplicate IDs in synergies.json & meta-unlocks.json
+      const syn = readJson(path.join(FIXTURES_DIR, "valid", "synergy.valid.json")) as {
+        schemaVersion: string;
+        id: string;
+        synergies: Array<Record<string, unknown>>;
+      };
+      write("synergies.json", {
+        ...syn,
+        synergies: [
+          ...syn.synergies,
+          {
+            ...syn.synergies[0],
+            requiredWeaponIds: ["wpn_missing_blade"],
+          },
+        ],
+      });
+
+      const meta = readJson(path.join(FIXTURES_DIR, "valid", "meta-unlock.valid.json")) as {
+        schemaVersion: string;
+        id: string;
+        startingDaoEssence: number;
+        bossDropEssence: number;
+        unlocks: Array<Record<string, unknown>>;
+      };
+      write("meta-unlocks.json", {
+        ...meta,
+        unlocks: [
+          ...meta.unlocks,
+          {
+            ...meta.unlocks[0],
+            targetId: "char_missing_cultivator",
+          },
+        ],
+      });
+
+      const badRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(badRes.ok).toBe(false);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_SYNERGY_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_META_UNLOCK_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "synergy")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "meta-unlock")).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

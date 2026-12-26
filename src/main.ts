@@ -1,25 +1,57 @@
+import {
+  XianxiaAudioEngine,
+  readPersistedMetaPrefs,
+  writePersistedMetaPref,
+  type BgmTrackId,
+} from "./engine/audio.js";
 import { loadGameDataFromFetch, normalizeBaseUrl } from "./engine/dataLoader.js";
-import { BrowserInputManager } from "./engine/input.js";
+import { BrowserInputManager, resolveTouchLayoutFromEnv } from "./engine/input.js";
 import { GameLoop } from "./engine/loop.js";
 import { Canvas2DRenderer } from "./engine/renderer/Canvas2DRenderer.js";
-import { mountGameUi, type HudStateSnapshot } from "./ui/index.js";
+import {
+  mountGameUi,
+  type HudStateSnapshot,
+  type TouchActionKind,
+  type TouchVector,
+} from "./ui/index.js";
 import { FloorRunSimulation } from "./world/floorSimulation.js";
 
 const LOGICAL_WIDTH = 576;
 const LOGICAL_HEIGHT = 384;
 
-function fitCanvasPixelCrisp(
+function getViewportDimensions(): { width: number; height: number } {
+  const vv = window.visualViewport;
+  const width = Math.max(1, vv ? vv.width : window.innerWidth);
+  const height = Math.max(1, vv ? vv.height : window.innerHeight);
+  return { width, height };
+}
+
+function fitCanvasResponsive(
   canvas: HTMLCanvasElement,
+  renderer: Canvas2DRenderer,
   logicalWidth: number,
   logicalHeight: number,
+  isTouchLayout: boolean,
 ): void {
-  const maxW = Math.max(logicalWidth, window.innerWidth - 28);
-  const maxH = Math.max(logicalHeight, window.innerHeight - 28);
-  const scale = Math.min(maxW / logicalWidth, maxH / logicalHeight);
-  // Prefer integer scale when >= 1 for sharpest 24x24 pixel presentation
-  const crispScale = scale >= 1 ? Math.floor(scale) : scale;
-  canvas.style.width = `${Math.round(logicalWidth * crispScale)}px`;
-  canvas.style.height = `${Math.round(logicalHeight * crispScale)}px`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setLogicalViewport(logicalWidth, logicalHeight, dpr);
+
+  const { width: vw, height: vh } = getViewportDimensions();
+  if (isTouchLayout) {
+    // Edge-to-edge aspect-preserving landscape fill on mobile/touch viewports
+    const scale = Math.min(vw / logicalWidth, vh / logicalHeight);
+    canvas.style.width = `${Math.max(1, Math.floor(logicalWidth * scale))}px`;
+    canvas.style.height = `${Math.max(1, Math.floor(logicalHeight * scale))}px`;
+    return;
+  }
+
+  const maxW = Math.max(1, vw - 24);
+  const maxH = Math.max(1, vh - 24);
+  const rawScale = Math.min(maxW / logicalWidth, maxH / logicalHeight);
+  // Prefer integer scale >= 1 on desktop for sharpest 24x24 pixel presentation
+  const crispScale = rawScale >= 1 ? Math.floor(rawScale) : Math.min(vw / logicalWidth, vh / logicalHeight);
+  canvas.style.width = `${Math.max(1, Math.round(logicalWidth * crispScale))}px`;
+  canvas.style.height = `${Math.max(1, Math.round(logicalHeight * crispScale))}px`;
 }
 
 function parseUrlParams(): {
@@ -41,6 +73,19 @@ function parseUrlParams(): {
   };
 }
 
+function resolveBgmForSimulation(simulation: FloorRunSimulation): BgmTrackId {
+  if (simulation.gamePhase === "hub") {
+    return "hub";
+  }
+  if (simulation.gamePhase !== "playing") {
+    return "none";
+  }
+  if (simulation.currentRoom.node.roomType === "boss" && !simulation.currentRoom.cleared) {
+    return "boss";
+  }
+  return "dungeon";
+}
+
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById("game-canvas");
   if (!(canvas instanceof HTMLCanvasElement)) {
@@ -52,8 +97,29 @@ async function bootstrap(): Promise<void> {
     throw new Error("Missing #ui-root element");
   }
 
-  canvas.width = LOGICAL_WIDTH;
-  canvas.height = LOGICAL_HEIGHT;
+  const touchDetection = resolveTouchLayoutFromEnv({
+    search: window.location.search,
+    maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
+    coarsePointer:
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(pointer: coarse)").matches
+        : false,
+  });
+
+  let isTouchLayout = touchDetection.isTouchLayout;
+  const persistedPrefs = readPersistedMetaPrefs();
+  const initialAutoAim = isTouchLayout
+    ? typeof persistedPrefs.autoAimEnabled === "boolean"
+      ? persistedPrefs.autoAimEnabled
+      : true
+    : false;
+
+  const audio = new XianxiaAudioEngine();
+
+  const applyTouchLayoutClass = () => {
+    document.documentElement.classList.toggle("is-touch-layout", isTouchLayout);
+  };
+  applyTouchLayoutClass();
 
   const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
   const bundle = await loadGameDataFromFetch({ baseUrl });
@@ -74,38 +140,59 @@ async function bootstrap(): Promise<void> {
     viewportHeightPx: LOGICAL_HEIGHT,
     startingWeaponIds,
     debugOverlayEnabled: urlOpts.debug,
+    isTouchLayout,
+    autoAimEnabled: initialAutoAim,
+    audioMuted: audio.isMuted,
   });
 
   const renderer = new Canvas2DRenderer(canvas, {
     assetBasePath: `${baseUrl}assets/`,
     enableImageLoading: true,
+    dpr: Math.min(window.devicePixelRatio || 1, 2),
   });
   simulation.registerSprites(renderer);
 
-  const onResize = () => fitCanvasPixelCrisp(canvas, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  const onResize = () => {
+    fitCanvasResponsive(canvas, renderer, LOGICAL_WIDTH, LOGICAL_HEIGHT, isTouchLayout);
+  };
   onResize();
   window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", onResize);
+  window.visualViewport?.addEventListener("resize", onResize);
 
-  const input = new BrowserInputManager(canvas, (cx, cy) =>
-    renderer.screenToWorld(cx, cy),
+  const input = new BrowserInputManager(
+    canvas,
+    (cx, cy) => renderer.screenToWorld(cx, cy),
+    {
+      getLogicalSize: () => renderer.getViewportSize(),
+      initialIsTouchLayout: isTouchLayout,
+      initialAutoAimEnabled: initialAutoAim,
+    },
   );
 
-  const ui = mountGameUi(uiRoot, {
-    onResume: () => {
-      simulation.setPaused(false);
-    },
-    onRestart: () => {
-      const nextSeed = (Date.now() ^ (simulation.seed * 2654435761)) >>> 0;
-      simulation.restartRun(nextSeed);
-      ui.update(simulation.buildHudSnapshot());
-    },
-    onSelectWeapon: (slotIndex: number) => {
-      simulation.selectWeaponSlot(slotIndex);
-    },
-    onTogglePause: () => {
-      simulation.togglePause();
-    },
-  });
+  // Runtime first-touch detection automatically activates touch layout unless explicitly locked via ?touch=0
+  const onRuntimeFirstTouch = (e: PointerEvent | TouchEvent) => {
+    if (touchDetection.forced || isTouchLayout) {
+      return;
+    }
+    if ("pointerType" in e && e.pointerType !== "touch") {
+      return;
+    }
+    isTouchLayout = true;
+    applyTouchLayoutClass();
+    simulation.setTouchLayout(true);
+    input.setTouchLayout(true);
+    const nextAutoAim =
+      typeof persistedPrefs.autoAimEnabled === "boolean" ? persistedPrefs.autoAimEnabled : true;
+    simulation.setAutoAimEnabled(nextAutoAim);
+    input.setAutoAimEnabled(nextAutoAim);
+    onResize();
+  };
+
+  if (!touchDetection.forced && !isTouchLayout) {
+    window.addEventListener("pointerdown", onRuntimeFirstTouch, { passive: true });
+    window.addEventListener("touchstart", onRuntimeFirstTouch, { passive: true, once: true });
+  }
 
   const pushSnapshot = (): HudStateSnapshot => {
     const snap = simulation.buildHudSnapshot();
@@ -113,12 +200,80 @@ async function bootstrap(): Promise<void> {
     return snap;
   };
 
+  const ui = mountGameUi(uiRoot, {
+    onResume: () => {
+      audio.unlock();
+      audio.playSfx("sfx_ui_click");
+      simulation.setPaused(false);
+    },
+    onRestart: () => {
+      audio.unlock();
+      audio.playSfx("sfx_ui_click");
+      const nextSeed = (Date.now() ^ (simulation.seed * 2654435761)) >>> 0;
+      simulation.restartRun(nextSeed);
+      audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      pushSnapshot();
+    },
+    onSelectWeapon: (slotIndex: number) => {
+      audio.unlock();
+      simulation.selectWeaponSlot(slotIndex);
+    },
+    onTogglePause: () => {
+      audio.unlock();
+      audio.playSfx("sfx_ui_click");
+      simulation.togglePause();
+    },
+    onTouchMove: (vec: TouchVector) => {
+      audio.unlock();
+      input.setTouchMove(vec);
+    },
+    onTouchAim: (vec: TouchVector, firing: boolean) => {
+      audio.unlock();
+      input.setTouchAim(vec, firing);
+    },
+    onTouchAction: (action: TouchActionKind) => {
+      audio.unlock();
+      input.triggerTouchAction(action);
+    },
+    onToggleAutoAim: () => {
+      audio.unlock();
+      const next = simulation.toggleAutoAim();
+      input.setAutoAimEnabled(next);
+      writePersistedMetaPref({ autoAimEnabled: next });
+      pushSnapshot();
+    },
+    onToggleMute: () => {
+      audio.unlock();
+      const muted = audio.toggleMute();
+      simulation.setAudioMuted(muted);
+      if (!muted) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+  });
+
+  audio.setBgmTrack(resolveBgmForSimulation(simulation));
   pushSnapshot();
 
   const loop = new GameLoop({
     onFixedUpdate(dtSec) {
-      const snapshot = input.consumeTickSnapshot();
+      const nearestEnemy = simulation.findNearestAliveEnemy();
+      const snapshot = input.consumeTickSnapshot({
+        playerX: simulation.player.x,
+        playerY: simulation.player.y,
+        playerFacingAngleRad: simulation.player.facingAngleRad,
+        nearestEnemyPos: nearestEnemy ? { x: nearestEnemy.x, y: nearestEnemy.y } : null,
+        isTouchLayout: simulation.isTouchLayout,
+        autoAimEnabled: simulation.autoAimEnabled,
+      });
       simulation.step(dtSec, snapshot);
+
+      const audioEvents = simulation.drainAudioEvents();
+      for (const ev of audioEvents) {
+        audio.handleSimulationEvent(ev);
+      }
+      audio.setBgmTrack(resolveBgmForSimulation(simulation));
     },
     onRender() {
       simulation.render(renderer);
@@ -131,8 +286,13 @@ async function bootstrap(): Promise<void> {
   window.addEventListener("beforeunload", () => {
     loop.stop();
     input.dispose();
+    audio.dispose();
     ui.unmount();
     window.removeEventListener("resize", onResize);
+    window.removeEventListener("orientationchange", onResize);
+    window.visualViewport?.removeEventListener("resize", onResize);
+    window.removeEventListener("pointerdown", onRuntimeFirstTouch);
+    window.removeEventListener("touchstart", onRuntimeFirstTouch);
   });
 }
 

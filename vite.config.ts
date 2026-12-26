@@ -6,6 +6,7 @@ import { defineConfig } from "vitest/config";
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -78,6 +79,7 @@ function createStaticAssetMiddleware(
 ): (req: IncomingMessage, res: ServerResponse, next: () => void) => void {
   const dataRoot = path.resolve(rootDir, "data");
   const assetsRoot = path.resolve(rootDir, "assets");
+  const webManifestPath = path.resolve(rootDir, "manifest.webmanifest");
 
   return (req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -99,6 +101,22 @@ function createStaticAssetMiddleware(
       if (relUrl.startsWith(basePrefix)) {
         relUrl = `/${relUrl.slice(basePrefix.length)}`;
       }
+    }
+
+    if (relUrl === "/manifest.webmanifest") {
+      if (!fs.existsSync(webManifestPath) || !fs.statSync(webManifestPath).isFile()) {
+        next();
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache");
+      if (req.method === "HEAD") {
+        res.end();
+        return;
+      }
+      fs.createReadStream(webManifestPath).pipe(res);
+      return;
     }
 
     if (relUrl === "/data/manifest.json") {
@@ -149,42 +167,71 @@ function createStaticAssetMiddleware(
   };
 }
 
-function serveAndCopyGameAssetsPlugin(): Plugin {
+function serveAndCopyGameAssetsPlugin(): Plugin[] {
   let resolvedConfig: ResolvedConfig;
+  const MANIFEST_PLACEHOLDER = "https://rouge-game.local/__MANIFEST_PLACEHOLDER__";
 
-  return {
-    name: "rouge-game-data-and-assets",
-    configResolved(config) {
-      resolvedConfig = config;
+  return [
+    {
+      name: "rouge-game-preserve-manifest-pre",
+      enforce: "pre",
+      apply: "build",
+      transformIndexHtml: {
+        order: "pre",
+        handler(html) {
+          return html.replace(
+            /(<link\s+[^>]*rel=["']manifest["'][^>]*href=)(["'])\.\/manifest\.webmanifest\2/i,
+            `$1$2${MANIFEST_PLACEHOLDER}$2`,
+          );
+        },
+      },
     },
-    configureServer(server) {
-      const basePrefix = normalizeBasePrefix(resolvedConfig.base);
-      server.middlewares.use(createStaticAssetMiddleware(resolvedConfig.root, basePrefix));
+    {
+      name: "rouge-game-data-and-assets",
+      configResolved(config) {
+        resolvedConfig = config;
+      },
+      configureServer(server) {
+        const basePrefix = normalizeBasePrefix(resolvedConfig.base);
+        server.middlewares.use(createStaticAssetMiddleware(resolvedConfig.root, basePrefix));
+      },
+      transformIndexHtml: {
+        order: "post",
+        handler(html) {
+          return html.replace(MANIFEST_PLACEHOLDER, "./manifest.webmanifest");
+        },
+      },
+      writeBundle(outputOptions) {
+        const outDir = outputOptions.dir
+          ? path.resolve(outputOptions.dir)
+          : path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
+
+        const srcDataDir = path.resolve(resolvedConfig.root, "data");
+        const srcAssetsDir = path.resolve(resolvedConfig.root, "assets");
+        const srcWebManifest = path.resolve(resolvedConfig.root, "manifest.webmanifest");
+        const destDataDir = path.join(outDir, "data");
+        const destAssetsDir = path.join(outDir, "assets");
+        const destWebManifest = path.join(outDir, "manifest.webmanifest");
+
+        copyDirectoryRecursive(srcDataDir, destDataDir);
+        copyDirectoryRecursive(srcAssetsDir, destAssetsDir);
+
+        if (fs.existsSync(srcWebManifest) && fs.statSync(srcWebManifest).isFile()) {
+          fs.copyFileSync(srcWebManifest, destWebManifest);
+        }
+
+        // Emit runtime discovery manifest into dist/data/manifest.json (never touches repo data/)
+        if (fs.existsSync(destDataDir)) {
+          const manifestPayload = buildDataManifestPayload(srcDataDir);
+          fs.writeFileSync(path.join(destDataDir, "manifest.json"), manifestPayload, "utf-8");
+        }
+      },
     },
-    writeBundle(outputOptions) {
-      const outDir = outputOptions.dir
-        ? path.resolve(outputOptions.dir)
-        : path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
-
-      const srcDataDir = path.resolve(resolvedConfig.root, "data");
-      const srcAssetsDir = path.resolve(resolvedConfig.root, "assets");
-      const destDataDir = path.join(outDir, "data");
-      const destAssetsDir = path.join(outDir, "assets");
-
-      copyDirectoryRecursive(srcDataDir, destDataDir);
-      copyDirectoryRecursive(srcAssetsDir, destAssetsDir);
-
-      // Emit runtime discovery manifest into dist/data/manifest.json (never touches repo data/)
-      if (fs.existsSync(destDataDir)) {
-        const manifestPayload = buildDataManifestPayload(srcDataDir);
-        fs.writeFileSync(path.join(destDataDir, "manifest.json"), manifestPayload, "utf-8");
-      }
-    },
-  };
+  ];
 }
 
 export default defineConfig({
-  plugins: [serveAndCopyGameAssetsPlugin()],
+  plugins: [...serveAndCopyGameAssetsPlugin()],
   server: {
     port: 5173,
     open: false,

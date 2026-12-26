@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "synergies",
+  "synergies": [
+    {
+      "id": "syn_frost_blade",
+      "name": "冰锋剑意",
+      "description": "同时持有青锋灵剑与护身剑罡时，剑气伤害与破盾威能大幅提升。",
+      "requiredWeaponIds": ["wpn_qingfeng_sword"],
+      "requiredItemIds": ["item_sword_ward"],
+      "elements": ["metal", "water"],
+      "effects": {
+        "damageMultiplier": 1.2,
+        "projectilePierceBonus": 1,
+        "bonusElementMark": "water",
+        "bonusElementMarkDurationMs": 2800
+      }
+    }
+  ]
+}

@@ -2,13 +2,23 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0b0d12" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>rouge_game — 五行修仙秘境</title>
     <style>
       * {
         box-sizing: border-box;
         margin: 0;
         padding: 0;
+        -webkit-tap-highlight-color: transparent;
       }
 
       html,
@@ -19,16 +29,28 @@
         color: #f8fafc;
         overflow: hidden;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        touch-action: none;
+        overscroll-behavior: none;
+        -webkit-user-select: none;
         user-select: none;
+        -webkit-touch-callout: none;
       }
 
       #app {
         width: 100vw;
         height: 100vh;
+        width: 100dvw;
+        height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 12px;
+        touch-action: none;
+        overscroll-behavior: none;
+      }
+
+      html.is-touch-layout #app {
+        padding: 0;
       }
 
       #stage {
@@ -37,6 +59,7 @@
         align-items: center;
         justify-content: center;
         line-height: 0;
+        touch-action: none;
       }
 
       #game-canvas {
@@ -49,6 +72,16 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
         cursor: crosshair;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      html.is-touch-layout #game-canvas {
+        border: none;
+        box-shadow: none;
+        cursor: default;
       }
 
       #ui-root {
@@ -58,6 +91,10 @@
         pointer-events: none;
         overflow: hidden;
         line-height: normal;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
       }
     </style>
   </head>

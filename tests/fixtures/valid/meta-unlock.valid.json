@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "meta-unlocks",
+  "startingDaoEssence": 10,
+  "bossDropEssence": 30,
+  "flawlessBossBonusEssence": 15,
+  "roomClearEssence": 2,
+  "unlocks": [
+    {
+      "id": "meta_char_metal_sword",
+      "name": "金灵根·剑修",
+      "description": "青锋剑宗传人，默认解锁。",
+      "category": "character",
+      "cost": 0,
+      "targetId": "char_metal_sword",
+      "spriteId": "spr_char_metal_sword",
+      "defaultUnlocked": true
+    },
+    {
+      "id": "meta_bless_spirit_pouch",
+      "name": "灵囊聚宝祝福",
+      "description": "每局开局额外携带 15 灵石与 1 枚秘境符钥。",
+      "category": "blessing",
+      "cost": 25,
+      "targetId": "bless_spirit_pouch",
+      "spriteId": "spr_item_sword_ward",
+      "defaultUnlocked": false,
+      "blessingEffect": {
+        "startingCoinsBonus": 15,
+        "startingKeysBonus": 1
+      }
+    }
+  ]
+}

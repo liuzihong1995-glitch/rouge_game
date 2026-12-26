@@ -35,10 +35,13 @@ export class Canvas2DRenderer implements IRenderer {
   private flashCtx: CanvasRenderingContext2D | null = null;
   private camera: CameraTransform = { x: 0, y: 0, shakeX: 0, shakeY: 0, zoom: 1 };
   private inWorldSpace = false;
+  private logicalWidth: number;
+  private logicalHeight: number;
+  private dpr = 1;
 
   constructor(
     canvas: HTMLCanvasElement,
-    options?: { assetBasePath?: string; enableImageLoading?: boolean },
+    options?: { assetBasePath?: string; enableImageLoading?: boolean; dpr?: number },
   ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) {
@@ -46,8 +49,36 @@ export class Canvas2DRenderer implements IRenderer {
     }
     this.canvas = canvas;
     this.ctx = ctx;
+    this.logicalWidth = Math.max(1, canvas.width || 576);
+    this.logicalHeight = Math.max(1, canvas.height || 384);
+    this.dpr = Math.max(1, Math.min(2, options?.dpr ?? 1));
     this.ctx.imageSmoothingEnabled = false;
     this.sprites = new SpriteRegistry(options);
+  }
+
+  /**
+   * Configures the logical pixel viewport (e.g. 576x384) and clamps backing-store DPR to [1, 2]
+   * for crisp pixel rendering and steady 60fps on high-DPI mobile screens.
+   */
+  public setLogicalViewport(logicalWidth: number, logicalHeight: number, rawDpr = 1): void {
+    const clampedDpr = Math.max(1, Math.min(2, Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1));
+    this.logicalWidth = Math.max(1, Math.round(logicalWidth));
+    this.logicalHeight = Math.max(1, Math.round(logicalHeight));
+    this.dpr = clampedDpr;
+
+    const targetW = Math.round(this.logicalWidth * clampedDpr);
+    const targetH = Math.round(this.logicalHeight * clampedDpr);
+    if (this.canvas.width !== targetW) {
+      this.canvas.width = targetW;
+    }
+    if (this.canvas.height !== targetH) {
+      this.canvas.height = targetH;
+    }
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  public getDpr(): number {
+    return this.dpr;
   }
 
   public registerSpriteManifest(manifest: SpriteManifestConfig): void {
@@ -59,7 +90,7 @@ export class Canvas2DRenderer implements IRenderer {
   }
 
   public getViewportSize(): { width: number; height: number } {
-    return { width: this.canvas.width, height: this.canvas.height };
+    return { width: this.logicalWidth, height: this.logicalHeight };
   }
 
   public screenToWorld(canvasX: number, canvasY: number): { x: number; y: number } {
@@ -73,11 +104,11 @@ export class Canvas2DRenderer implements IRenderer {
   public beginFrame(clearColor: string, camera: CameraTransform): void {
     this.camera = { ...camera };
     const ctx = this.ctx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 1;
     ctx.fillStyle = clearColor;
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
 
     ctx.save();
     const zoom = camera.zoom || 1;
@@ -421,7 +452,7 @@ export class Canvas2DRenderer implements IRenderer {
       this.ctx.restore();
       this.inWorldSpace = false;
     }
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
   }
 

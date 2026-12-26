@@ -12,7 +12,9 @@ export type SchemaName =
   | "enemy"
   | "item"
   | "room-template"
-  | "sprite-manifest";
+  | "sprite-manifest"
+  | "synergy"
+  | "meta-unlock";
 
 export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   characters: "character",
@@ -26,6 +28,8 @@ export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
 
 export const SINGLETON_FILE_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   "element-reactions.json": "element-reaction",
+  "synergies.json": "synergy",
+  "meta-unlocks.json": "meta-unlock",
 };
 
 export interface ValidationIssue {
@@ -421,6 +425,52 @@ export function validateEnemyLootRanges(filePath: string, data: unknown): Valida
   return issues;
 }
 
+export function validateSynergyRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !Array.isArray(data.synergies)) {
+    return issues;
+  }
+
+  const seenIds = new Set<string>();
+  for (let i = 0; i < data.synergies.length; i++) {
+    const entry = data.synergies[i];
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    if (seenIds.has(entry.id)) {
+      issues.push({
+        filePath,
+        schemaName: "synergy",
+        code: "DUPLICATE_SYNERGY_ID",
+        message: `Duplicate synergy id "${entry.id}" in synergies array`,
+      });
+    }
+    seenIds.add(entry.id);
+  }
+  return issues;
+}
+
+export function validateMetaUnlockRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !Array.isArray(data.unlocks)) {
+    return issues;
+  }
+
+  const seenIds = new Set<string>();
+  for (let i = 0; i < data.unlocks.length; i++) {
+    const entry = data.unlocks[i];
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    if (seenIds.has(entry.id)) {
+      issues.push({
+        filePath,
+        schemaName: "meta-unlock",
+        code: "DUPLICATE_META_UNLOCK_ID",
+        message: `Duplicate meta unlock id "${entry.id}" in unlocks array`,
+      });
+    }
+    seenIds.add(entry.id);
+  }
+  return issues;
+}
+
 export function validateWeaponAmmoConsistency(
   filePath: string,
   data: unknown,
@@ -568,6 +618,12 @@ export function validateDataDirectory(options?: {
 
       if (schemaName === "element-reaction") {
         errors.push(...validateElementReactionRules(relPath, parsed));
+      }
+      if (schemaName === "synergy") {
+        errors.push(...validateSynergyRules(relPath, parsed));
+      }
+      if (schemaName === "meta-unlock") {
+        errors.push(...validateMetaUnlockRules(relPath, parsed));
       }
       if (schemaName === "room-template") {
         errors.push(...validateRoomGeometry(relPath, parsed));
@@ -739,6 +795,40 @@ export function validateDataDirectory(options?: {
                 requireRef(rec, "enemy", `waves[${wi}].spawns[${si}].enemyId`, spawn.enemyId);
               }
             });
+          }
+        });
+      }
+
+      if (rec.schemaName === "synergy" && Array.isArray(d.synergies)) {
+        d.synergies.forEach((syn, si) => {
+          if (!isRecord(syn)) return;
+          if (Array.isArray(syn.requiredWeaponIds)) {
+            syn.requiredWeaponIds.forEach((wid, wi) => {
+              requireRef(rec, "weapon", `synergies[${si}].requiredWeaponIds[${wi}]`, wid);
+            });
+          }
+          if (Array.isArray(syn.requiredItemIds)) {
+            syn.requiredItemIds.forEach((iid, ii) => {
+              requireRef(rec, "item", `synergies[${si}].requiredItemIds[${ii}]`, iid);
+            });
+          }
+        });
+      }
+
+      if (rec.schemaName === "meta-unlock" && Array.isArray(d.unlocks)) {
+        d.unlocks.forEach((u, ui) => {
+          if (!isRecord(u)) return;
+          if (typeof u.spriteId === "string") {
+            requireRef(rec, "sprite-manifest", `unlocks[${ui}].spriteId`, u.spriteId);
+          }
+          if (typeof u.category === "string" && typeof u.targetId === "string") {
+            if (u.category === "weapon") {
+              requireRef(rec, "weapon", `unlocks[${ui}].targetId`, u.targetId);
+            } else if (u.category === "item") {
+              requireRef(rec, "item", `unlocks[${ui}].targetId`, u.targetId);
+            } else if (u.category === "character") {
+              requireRef(rec, "character", `unlocks[${ui}].targetId`, u.targetId);
+            }
           }
         });
       }

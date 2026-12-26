@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.2.0",
+  "startingDaoEssence": -5,
+  "bossDropEssence": 0,
+  "unlocks": [
+    {
+      "id": "wrong_prefix",
+      "name": "",
+      "description": "bad",
+      "category": "unknown_category",
+      "cost": -10,
+      "targetId": "bad_target",
+      "spriteId": "bad_sprite",
+      "defaultUnlocked": false
+    }
+  ]
+}
