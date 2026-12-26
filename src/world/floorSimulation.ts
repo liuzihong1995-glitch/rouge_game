@@ -1,7 +1,8 @@
-import type { SimulationAudioEvent } from "../engine/audio.js";
+import type { SimulationAudioEvent, StorageLike } from "../engine/audio.js";
 import { PALETTE, TILE_SIZE, WUXING_PALETTE } from "../engine/constants.js";
 import type { GameDataBundle } from "../engine/dataLoader.js";
 import type { InputSnapshot } from "../engine/input.js";
+import { MetaProgressionManager } from "../engine/metaProgression.js";
 import type { CameraTransform, IRenderer } from "../engine/renderer/IRenderer.js";
 import { createSeededRng, type SeededRng } from "../engine/rng.js";
 import type {
@@ -28,11 +29,14 @@ import {
 import { EnemySystem, type EnemyEntity } from "../systems/enemySystem.js";
 import { GameFeelSystem } from "../systems/gameFeel.js";
 import { ProjectilePool } from "../systems/projectilePool.js";
+import { SynergyEngine } from "../systems/synergySystem.js";
 import {
   TableSystem,
   circleIntersectsRect,
   getTableRect,
+  type FlippableTable,
 } from "../systems/tableSystem.js";
+import { TerrainSystem } from "../systems/terrainSystem.js";
 import { computeWeaponTransform } from "../systems/weaponMath.js";
 import { WeaponSystem, type WeaponStatModifiers } from "../systems/weaponSystem.js";
 import type {
@@ -69,6 +73,9 @@ export interface FloorSimulationOptions {
   isTouchLayout?: boolean;
   autoAimEnabled?: boolean;
   audioMuted?: boolean;
+  startInHub?: boolean;
+  metaManager?: MetaProgressionManager;
+  storage?: StorageLike | null;
   onAudioEvent?: (event: SimulationAudioEvent) => void;
 }
 
@@ -90,7 +97,43 @@ export interface SpiritChestRuntime {
   readonly y: number;
   locked: boolean;
   opened: boolean;
+  jammed: boolean;
 }
+
+export interface XumiSlowFieldRuntime {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly radiusPx: number;
+  remainingMs: number;
+  readonly durationMs: number;
+  readonly enemySlowMultiplier: number;
+  readonly bulletSlowMultiplier: number;
+}
+
+export interface FireCrowRuntime {
+  x: number;
+  y: number;
+  orbitAngleRad: number;
+  warnedMimicId: string | null;
+}
+
+export interface SimulationHazardZone extends ActiveHazardZone {
+  faction?: "player" | "enemy";
+}
+
+export type ResolvedInteractableTarget =
+  | { readonly kind: "table"; readonly table: FlippableTable; readonly hint: InteractableHintSnapshot }
+  | { readonly kind: "mimic"; readonly enemy: EnemyEntity; readonly hint: InteractableHintSnapshot }
+  | { readonly kind: "chest"; readonly chest: SpiritChestRuntime; readonly hint: InteractableHintSnapshot }
+  | {
+      readonly kind: "shop_item";
+      readonly offer: ShopOfferRuntime;
+      readonly finalPrice: number;
+      readonly hint: InteractableHintSnapshot;
+    }
+  | { readonly kind: "shrine"; readonly altar: DaoAltarRuntime; readonly hint: InteractableHintSnapshot }
+  | { readonly kind: "exit"; readonly exit: ExitFormationRuntime; readonly hint: InteractableHintSnapshot };
 
 export interface ShopOfferRuntime {
   readonly id: string;
@@ -147,6 +190,7 @@ export interface RoomRuntimeState {
   readonly node: GeneratedRoomNode;
   readonly world: RoomWorld;
   readonly tableSystem: TableSystem;
+  readonly terrainSystem: TerrainSystem;
   readonly furnaces: AlchemyFurnaceRuntime[];
   readonly chests: SpiritChestRuntime[];
   readonly shopOffers: ShopOfferRuntime[];
@@ -173,6 +217,9 @@ export interface AggregatedPlayerModifiers {
   reactionDamageBonus: number;
   projectilePierceBonus: number;
   projectileBounceBonus: number;
+  homingStrengthDegPerSec: number;
+  dodgeInvulnerableBonusMs: number;
+  extraActiveItemSlots: number;
 }
 
 interface ActiveReactionBadgeRuntime {
@@ -196,7 +243,8 @@ const DEFAULT_VIEWPORT_H = 384;
  */
 export class FloorRunSimulation {
   public readonly bundle: GameDataBundle;
-  public readonly characterConfig: CharacterConfig;
+  public readonly metaManager: MetaProgressionManager;
+  public characterConfig: CharacterConfig;
 
   public layout!: GeneratedFloorLayout;
   public rooms!: Map<string, RoomRuntimeState>;
@@ -211,14 +259,19 @@ export class FloorRunSimulation {
   public gameFeel!: GameFeelSystem;
   public damagePipeline!: DamagePipeline;
   public elementEngine!: ElementReactionEngine;
+  public synergyEngine!: SynergyEngine;
 
-  public readonly activeHazardZones: ActiveHazardZone[] = [];
+  public readonly activeHazardZones: SimulationHazardZone[] = [];
+  public readonly slowFields: XumiSlowFieldRuntime[] = [];
   public readonly reactionEvents: ElementReactionEventRecord[] = [];
   public readonly ownedPassiveItems: ItemConfig[] = [];
   public readonly reactionModifiers: ReactionModifierConfig[] = [];
+  public fireCrow: FireCrowRuntime | null = null;
 
   public keys = 0;
   public coins = 0;
+  public curseLevel = 0;
+  public lastSettledDaoEssence = 0;
   public gamePhase: GamePhase = "playing";
   public debugOverlayEnabled: boolean;
   public roomsCleared = 0;
@@ -254,6 +307,8 @@ export class FloorRunSimulation {
   private modifiers!: AggregatedPlayerModifiers;
   private weaponDropQueue: string[] = [];
   private treasureDropQueue: string[] = [];
+  private baseCurseLevel = 0;
+  private runEssenceSettled = false;
 
   constructor(bundle: GameDataBundle, options?: FloorSimulationOptions) {
     this.bundle = bundle;
@@ -269,7 +324,16 @@ export class FloorRunSimulation {
     this.audioMuted = options?.audioMuted ?? false;
     this.onAudioEvent = options?.onAudioEvent;
 
-    const preferredCharId = options?.characterId ?? "char_metal_sword";
+    this.metaManager =
+      options?.metaManager ??
+      new MetaProgressionManager({
+        config: bundle.metaUnlocks,
+        storage: options?.storage === undefined ? null : options.storage,
+      });
+
+    const preferredCharId =
+      options?.characterId ??
+      (options?.startInHub ? this.metaManager.selectedCharacterId : "char_metal_sword");
     const resolvedChar =
       bundle.characters.get(preferredCharId) ?? [...bundle.characters.values()][0];
     if (!resolvedChar) {
@@ -277,7 +341,7 @@ export class FloorRunSimulation {
     }
     this.characterConfig = resolvedChar;
 
-    this.initializeRun(this.runSeed);
+    this.initializeRun(this.runSeed, { enterHub: Boolean(options?.startInHub) });
   }
 
   public get seed(): number {
@@ -300,12 +364,113 @@ export class FloorRunSimulation {
     return this.currentRoom.tableSystem;
   }
 
+  public get terrainSystem(): TerrainSystem {
+    return this.currentRoom.terrainSystem;
+  }
+
+  public get hasFireCrow(): boolean {
+    return (
+      this.characterConfig.id === "char_fire_talisman" ||
+      this.ownedPassiveItems.some(
+        (it) =>
+          it.id === "item_fire_crow_familiar" ||
+          it.synergyTags.includes("familiar_fire_crow"),
+      )
+    );
+  }
+
   public get spikesExtended(): boolean {
     return this.spikeCycleMs % 2700 >= 1600;
   }
 
   public get currentBannerText(): string | null {
     return this.bannerText;
+  }
+
+  public selectHubCharacter(characterId: string): boolean {
+    const cfg = this.bundle.characters.get(characterId);
+    if (!cfg) {
+      return false;
+    }
+    if (!this.metaManager.selectCharacter(characterId, this.bundle)) {
+      this.setBanner(`「${cfg.name}」尚未解锁，请先在道源阁消耗道源解锁`, 2200);
+      return false;
+    }
+    this.characterConfig = cfg;
+    this.emitAudioEvent({ type: "ui_click" });
+    this.setBanner(`已选定修士：${cfg.name}（${cfg.sectTitle}）`, 1800);
+    return true;
+  }
+
+  public purchaseMetaUnlock(unlockId: string): boolean {
+    const res = this.metaManager.purchaseUnlock(unlockId);
+    if (!res.ok) {
+      if (res.reason === "insufficient_essence") {
+        this.setBanner("道源不足，击败妖傀与镇殿妖尊可获道源", 2000);
+      } else if (res.reason === "already_unlocked") {
+        this.setBanner("该词条已解锁", 1600);
+      }
+      return false;
+    }
+    this.emitAudioEvent({ type: "chest_open" });
+    this.setBanner(`宗门解锁成功：「${res.unlock?.name ?? unlockId}」`, 2200);
+    return true;
+  }
+
+  public startRunFromHub(newSeed?: number | string): boolean {
+    const selectedId = this.metaManager.selectedCharacterId;
+    const cfg = this.bundle.characters.get(selectedId);
+    if (!cfg || !this.metaManager.isTargetUnlocked("character", cfg.id)) {
+      return false;
+    }
+    this.characterConfig = cfg;
+    if (newSeed !== undefined) {
+      this.runSeed = newSeed;
+    }
+    this.metaManager.recordRunStart();
+    this.initializeRun(this.runSeed, { enterHub: false });
+    return true;
+  }
+
+  public returnToHub(): number {
+    const earned = this.settleCurrentRunRewards();
+    this.projectilePool.clearAll();
+    this.enemySystem.clear();
+    this.activeHazardZones.length = 0;
+    this.slowFields.length = 0;
+    this.gameFeel.clear();
+    this.dodgeRoll.reset();
+    this.activeReactionBadges.length = 0;
+    this.gamePhase = "hub";
+    this.emitAudioEvent({ type: "ui_click" });
+    if (earned > 0) {
+      this.setBanner(`回归宗门洞府 · 结算道源 +${earned}`, 2600);
+    } else {
+      this.setBanner("回归宗门洞府", 1800);
+    }
+    return earned;
+  }
+
+  public settleCurrentRunRewards(): number {
+    if (this.runEssenceSettled) {
+      return 0;
+    }
+    this.runEssenceSettled = true;
+    const earned = this.metaManager.settleRunRewards({
+      floor: this.floorNumber,
+      roomsCleared: this.roomsCleared,
+      bossDefeated: this.bossDefeated,
+      flawlessBoss: this.flawlessBoss,
+      curseLevel: this.curseLevel,
+    });
+    this.lastSettledDaoEssence = earned;
+    return earned;
+  }
+
+  public addCurseLevel(delta: number): number {
+    this.baseCurseLevel = Math.max(0, this.baseCurseLevel + delta);
+    this.recomputeCurseLevel();
+    return this.curseLevel;
   }
 
   public registerSprites(renderer: IRenderer): void {
@@ -315,7 +480,7 @@ export class FloorRunSimulation {
   }
 
   public setPaused(paused: boolean): void {
-    if (this.gamePhase === "victory" || this.gamePhase === "gameover") {
+    if (this.gamePhase === "victory" || this.gamePhase === "gameover" || this.gamePhase === "hub") {
       return;
     }
     this.gamePhase = paused ? "paused" : "playing";
@@ -378,7 +543,7 @@ export class FloorRunSimulation {
     let bestDistSq = Number.POSITIVE_INFINITY;
 
     for (const enemy of this.enemySystem.allEnemies) {
-      if (!enemy.alive) continue;
+      if (!enemy.alive || enemy.isMimicDisguised) continue;
       const dx = enemy.x - ox;
       const dy = enemy.y - oy;
       const distSq = dx * dx + dy * dy;
@@ -391,26 +556,34 @@ export class FloorRunSimulation {
     return best;
   }
 
+  public computeShopOfferPrice(offer: ShopOfferRuntime): number {
+    const discount = Math.min(0.5, Math.max(0, this.modifiers.shopDiscountRatio));
+    return Math.max(1, Math.floor(offer.priceCoins * (1 - discount)));
+  }
+
   /**
-   * Detects the nearest interactable object within player interaction range
-   * (table / chest / shop_item with costCoins / shrine / exit), or null when none is in range.
+   * Single unified interactable query shared by BOTH HUD `nearbyInteractable` display
+   * AND actual `E` / touch interact execution so prompt and action never diverge.
    */
-  public detectNearbyInteractable(): InteractableHintSnapshot | null {
+  public findBestInteractableTarget(): ResolvedInteractableTarget | null {
+    if (this.gamePhase !== "playing") {
+      return null;
+    }
     const px = this.player.x;
     const py = this.player.y;
 
-    let best: { dist: number; priority: number; hint: InteractableHintSnapshot } | null = null;
-    const consider = (dist: number, priority: number, hint: InteractableHintSnapshot) => {
+    let best: { dist: number; priority: number; target: ResolvedInteractableTarget } | null = null;
+    const consider = (dist: number, priority: number, target: ResolvedInteractableTarget) => {
       if (
         !best ||
         dist < best.dist - 1e-4 ||
         (Math.abs(dist - best.dist) <= 1e-4 && priority < best.priority)
       ) {
-        best = { dist, priority, hint };
+        best = { dist, priority, target };
       }
     };
 
-    // 1. Flippable stone table / talisman screen (range 32px point-to-rect)
+    // 0. Flippable stone table / talisman screen (range 32px point-to-rect)
     const nearestTable = this.currentRoom.tableSystem.findNearestFlippable({ x: px, y: py });
     if (nearestTable) {
       const rect = getTableRect(nearestTable);
@@ -419,8 +592,28 @@ export class FloorRunSimulation {
       const dist = Math.hypot(px - cx, py - cy);
       consider(dist, 0, {
         kind: "table",
-        label: nearestTable.propType === "talisman_screen" ? "掀翻符屏" : "掀翻石案",
+        table: nearestTable,
+        hint: {
+          kind: "table",
+          label: nearestTable.propType === "talisman_screen" ? "掀翻符屏" : "掀翻石案",
+        },
       });
+    }
+
+    // 1. Disguised Mimic (range 34px — appears as a chest; Fire Crow warns player)
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (!enemy.alive || !enemy.isMimicDisguised) continue;
+      const dist = Math.hypot(px - enemy.x, py - enemy.y);
+      if (dist <= 34) {
+        consider(dist, 1, {
+          kind: "mimic",
+          enemy,
+          hint: {
+            kind: "chest",
+            label: enemy.warnedByFamiliar ? "警惕！伪装宝箱怪" : "开启灵宝匣",
+          },
+        });
+      }
     }
 
     // 2. Unopened spirit chest (range 34px)
@@ -429,9 +622,18 @@ export class FloorRunSimulation {
       const dist = Math.hypot(px - chest.x, py - chest.y);
       if (dist <= 34) {
         const baseLabel = chest.propType === "chest_artifact" ? "开启法器匣" : "开启法宝匣";
-        consider(dist, 1, {
+        const label = chest.jammed
+          ? `${baseLabel}(已锁死)`
+          : chest.locked
+            ? `${baseLabel}(需玉钥)`
+            : baseLabel;
+        consider(dist, 2, {
           kind: "chest",
-          label: chest.locked ? `${baseLabel}(需玉钥)` : baseLabel,
+          chest,
+          hint: {
+            kind: "chest",
+            label,
+          },
         });
       }
     }
@@ -441,14 +643,16 @@ export class FloorRunSimulation {
       if (offer.sold) continue;
       const dist = Math.hypot(px - offer.x, py - offer.y);
       if (dist <= 34) {
-        const finalPrice = Math.max(
-          1,
-          Math.round(offer.priceCoins * (1 - Math.min(0.5, this.modifiers.shopDiscountRatio))),
-        );
-        consider(dist, 2, {
+        const finalPrice = this.computeShopOfferPrice(offer);
+        consider(dist, 3, {
           kind: "shop_item",
-          label: `购入「${offer.name}」`,
-          costCoins: finalPrice,
+          offer,
+          finalPrice,
+          hint: {
+            kind: "shop_item",
+            label: `购入「${offer.name}」`,
+            costCoins: finalPrice,
+          },
         });
       }
     }
@@ -458,9 +662,13 @@ export class FloorRunSimulation {
       if (altar.used) continue;
       const dist = Math.hypot(px - altar.x, py - altar.y);
       if (dist <= 36) {
-        consider(dist, 3, {
+        consider(dist, 4, {
           kind: "shrine",
-          label: "参悟悟道古坛",
+          altar,
+          hint: {
+            kind: "shrine",
+            label: "参悟悟道古坛",
+          },
         });
       }
     }
@@ -470,14 +678,33 @@ export class FloorRunSimulation {
     if (exit && exit.active) {
       const dist = Math.hypot(px - exit.x, py - exit.y);
       if (dist <= 34) {
-        consider(dist, 4, {
+        consider(dist, 5, {
           kind: "exit",
-          label: "踏入传送阵",
+          exit,
+          hint: {
+            kind: "exit",
+            label: "踏入传送阵",
+          },
         });
       }
     }
 
-    return best ? (best as { hint: InteractableHintSnapshot }).hint : null;
+    return best ? (best as { target: ResolvedInteractableTarget }).target : null;
+  }
+
+  /**
+   * Detects the nearest interactable object within player interaction range
+   * using the exact same unified query as `tryInteract()` / `handleInteractPress()`.
+   */
+  public detectNearbyInteractable(): InteractableHintSnapshot | null {
+    return this.findBestInteractableTarget()?.hint ?? null;
+  }
+
+  /**
+   * Executes interaction against the exact target returned by `findBestInteractableTarget()`.
+   */
+  public tryInteract(): ResolvedInteractableTarget | null {
+    return this.handleInteractPress();
   }
 
   private emitAudioEvent(event: SimulationAudioEvent): void {
@@ -486,10 +713,13 @@ export class FloorRunSimulation {
   }
 
   public restartRun(newSeed?: number | string): void {
+    if (this.gamePhase === "playing" || this.gamePhase === "victory" || this.gamePhase === "gameover") {
+      this.settleCurrentRunRewards();
+    }
     if (newSeed !== undefined) {
       this.runSeed = newSeed;
     }
-    this.initializeRun(this.runSeed);
+    this.initializeRun(this.runSeed, { enterHub: false });
   }
 
   /**
@@ -504,7 +734,9 @@ export class FloorRunSimulation {
     this.currentRoomId = roomId;
     this.projectilePool.clearAll();
     this.activeHazardZones.length = 0;
+    this.slowFields.length = 0;
     this.enemySystem.clear();
+    target.terrainSystem.resetPlayerPoisonGauge();
     this.doorTransitionCooldownMs = 350;
 
     const spawnPos = target.world.getEntrySpawnPos(enterFromDir);
@@ -514,6 +746,12 @@ export class FloorRunSimulation {
     this.player.recoilVx = 0;
     this.player.recoilVy = 0;
     this.dodgeRoll.reset();
+
+    if (this.fireCrow) {
+      this.fireCrow.x = spawnPos.x - 16;
+      this.fireCrow.y = spawnPos.y - 12;
+      this.fireCrow.warnedMimicId = null;
+    }
 
     target.visited = true;
     this.setBanner(`踏入 · ${target.node.template.name}`, 2000);
@@ -531,6 +769,9 @@ export class FloorRunSimulation {
     } else {
       target.world.setCombatLocked(false);
     }
+
+    // Immediately run Fire Crow mimic detection on entering room
+    this.updateFireCrowMimicScan();
 
     return true;
   }
@@ -609,31 +850,15 @@ export class FloorRunSimulation {
       }
     }
 
-    // Active item activation (F - 护身剑罡)
+    // Active item activation (F - 护身剑罡 / 玄机破禁符 / 须弥减速阵)
     if (input.activeItemPressed) {
-      const act = this.activeItemSystem.tryActivate({
-        playerX: this.player.x,
-        playerY: this.player.y,
-        projectilePool: this.projectilePool,
-      });
-      if (act.activated) {
-        this.emitAudioEvent({ type: "blank" });
-        this.gameFeel.spawnShockwave(
-          this.player.x,
-          this.player.y,
-          Math.max(48, act.clearRadiusPx),
-          WUXING_PALETTE.metal.outline,
-          240,
-        );
-        this.gameFeel.triggerDirectionalShake(0, -1, 3, 100);
-        if (act.bannerText) {
-          this.setBanner(act.bannerText, 2200);
-        }
-      }
+      this.handleActiveItemPress();
     }
 
     // Blank trigger (Q - 破阵符, allowed anytime including mid-roll)
     if (input.blankPressed) {
+      const synEffects = this.synergyEngine.effects;
+      const blankRadius = 360 + synEffects.blankRadiusBonusPx;
       const res = this.blankSystem.trigger({
         originX: this.player.x,
         originY: this.player.y,
@@ -642,19 +867,42 @@ export class FloorRunSimulation {
         secretWallHost: this.currentRoom.world,
         consumeBlank: true,
         canOpenSecret: true,
+        effectRadiusPx: blankRadius,
       });
       if (res.triggered) {
         this.emitAudioEvent({ type: "blank" });
-        this.gameFeel.spawnShockwave(this.player.x, this.player.y, 260, "#38BDF8", 280);
+        this.gameFeel.spawnShockwave(this.player.x, this.player.y, Math.min(340, blankRadius * 0.72), "#38BDF8", 280);
         this.gameFeel.triggerDirectionalShake(0, 1, 5, 140);
+
+        // Synergy blank damage to affected enemies
+        if (synEffects.blankDamage > 0 && res.affectedEnemyIds.length > 0) {
+          const hitSet = new Set(res.affectedEnemyIds);
+          for (const enemy of this.enemySystem.allEnemies) {
+            if (!enemy.alive || !hitSet.has(enemy.id)) continue;
+            const died = enemy.takeDamage(synEffects.blankDamage);
+            if (died) {
+              this.onEnemyDefeated(enemy);
+            }
+          }
+        }
+
+        // Blank disperses nearby Poison Mist for 6s
+        const dispersed = this.currentRoom.terrainSystem.dispersePoisonMistInRadius(
+          this.player.x,
+          this.player.y,
+          140,
+          6000,
+        );
         if (res.openedSecretWalls > 0) {
           this.syncOpenedSecretNeighborDoors(this.currentRoom);
           this.setBanner("破阵符震开灵脉暗门！隐秘洞府已现", 2600);
+        } else if (dispersed > 0) {
+          this.setBanner("破阵符震散周边毒瘴！", 1800);
         }
       }
     }
 
-    // Context interact (E): table flip > chest > shop > dao altar > exit formation
+    // Context interact (E): unified single-source interactable resolution
     if (input.interactPressed && !this.dodgeRoll.isRolling) {
       this.handleInteractPress();
     }
@@ -699,15 +947,17 @@ export class FloorRunSimulation {
     }
     this.currentRoom.tableSystem.step(dtMs);
     this.stepFurnaces(dtMs);
+    this.stepSlowFields(dtMs);
     this.stepHazardZones(dtMs);
+    this.stepFireCrow(dtSec);
 
-    // Terrain speed modifier (spirit pool / poison mist)
+    // Terrain speed modifier (spirit pool / active poison mist)
     const underfoot = this.currentRoom.world.getTileAtWorld(this.player.x, this.player.y);
     const terrainSpeedMult = this.dodgeRoll.isAirborne
       ? 1
       : this.currentRoom.world.isSpiritPoolTile(underfoot)
         ? 0.88
-        : this.currentRoom.world.isPoisonMistTile(underfoot)
+        : this.currentRoom.terrainSystem.isWorldOnActivePoisonMist(this.player.x, this.player.y)
           ? 0.9
           : 1;
 
@@ -774,6 +1024,12 @@ export class FloorRunSimulation {
       }
     }
 
+    // Step terrain elemental system (burning oil DoTs, spirit pool wetting, poison mist gauge/DoT, spike enemy hits)
+    this.stepTerrainSystem(dtMs);
+    if (this.gamePhase !== "playing") {
+      return;
+    }
+
     // Check unlocked doorway transitions
     if (this.doorTransitionCooldownMs <= 0 && !this.player.dead) {
       const triggeredDoor = this.currentRoom.world.findTriggeredDoor(
@@ -809,11 +1065,15 @@ export class FloorRunSimulation {
       firePressed: input.firePressed,
       allowedToShoot: this.dodgeRoll.canShoot,
       allowAutoRepeatSemi: Boolean(input.touchFireHeld),
+      dtMs,
       modifiers: weaponMods,
     });
 
     if (shot.startedAutoReload) {
       this.emitAudioEvent({ type: "reload_start" });
+    }
+    if (shot.overheatedNow) {
+      this.setBanner("阵盘过热！散热冷却中…", 1400);
     }
 
     if (shot.fired && shot.projectileConfig) {
@@ -831,6 +1091,8 @@ export class FloorRunSimulation {
         0,
       );
 
+      const synEff = this.synergyEngine.effects;
+      const chargeDmgMult = shot.chargeDamageMultiplier ?? 1;
       for (const angleRad of shot.anglesRad) {
         const spawned = this.projectilePool.acquire({
           config: shot.projectileConfig,
@@ -840,10 +1102,13 @@ export class FloorRunSimulation {
           angleRad,
           speedOverride:
             shot.projectileConfig.speedPxPerSec * this.modifiers.projectileSpeedMultiplier,
+          damageOverride:
+            chargeDmgMult !== 1 ? shot.projectileConfig.damage * chargeDmgMult : undefined,
         });
         if (spawned) {
-          spawned.remainingPierce += this.modifiers.projectilePierceBonus;
-          spawned.remainingBounces += this.modifiers.projectileBounceBonus;
+          spawned.remainingPierce += this.modifiers.projectilePierceBonus + synEff.projectilePierceBonus;
+          spawned.remainingBounces += this.modifiers.projectileBounceBonus + synEff.projectileBounceBonus;
+          spawned.homingStrengthDegPerSec += this.modifiers.homingStrengthDegPerSec;
         }
       }
 
@@ -883,7 +1148,7 @@ export class FloorRunSimulation {
       );
     }
 
-    // Step enemies (3 regular + Boss 4-pattern AI)
+    // Step enemies (7 regular roles + Boss 4-pattern AI)
     const enemyBlockers = this.getSolidBlockers(false);
     const enemyEvents = this.enemySystem.step(
       dtSec,
@@ -901,15 +1166,59 @@ export class FloorRunSimulation {
             enemyBlockers,
             !allowPits,
           ),
+        isOverPit: (ex, ey) => this.currentRoom.world.isOverPit(ex, ey),
       },
       this.elementEngine,
     );
 
-    // Handle Boss summon events
+    // Handle Boss / Support Summoner summon events
     for (const summon of enemyEvents.summons) {
       this.handleEnemySummon(summon.summoner, summon.enemyId, summon.count);
     }
-    // Handle Boss dash impact screen shake
+    // Handle Support Summoner shield refresh VFX
+    for (const refresh of enemyEvents.shieldRefreshes) {
+      const shieldColor = refresh.target.shieldElement
+        ? WUXING_PALETTE[refresh.target.shieldElement].mark
+        : WUXING_PALETTE.wood.outline;
+      this.gameFeel.spawnShockwave(refresh.target.x, refresh.target.y, 28, shieldColor, 200);
+    }
+    // Handle Formation Controller ground hazard zones (damages grounded player)
+    for (const hz of enemyEvents.hazardZonesSpawned) {
+      this.activeHazardZones.push({
+        id: `zone_${this.nextZoneId++}`,
+        reactionId: "enemy_pressure_zone",
+        faction: "enemy",
+        x: hz.x,
+        y: hz.y,
+        radiusPx: hz.radiusPx,
+        damagePerTick: hz.damage,
+        tickIntervalMs: 650,
+        tickAccumulatorMs: 450,
+        remainingMs: hz.durationMs,
+        color: WUXING_PALETTE[hz.element].outline,
+      });
+      this.gameFeel.spawnShockwave(hz.x, hz.y, hz.radiusPx, WUXING_PALETTE[hz.element].outline, 220);
+    }
+    // Handle Charger Bomber self-detonation (8-way ring + player blast)
+    for (const det of enemyEvents.chargerDetonations) {
+      this.gameFeel.spawnShockwave(det.x, det.y, 56, WUXING_PALETTE.fire.outline, 220);
+      this.gameFeel.triggerDirectionalShake(0, 1, 5, 130);
+      if (
+        !this.dodgeRoll.isInvulnerable &&
+        this.player.hurtInvulnMs <= 0 &&
+        Math.hypot(this.player.x - det.x, this.player.y - det.y) <= 44
+      ) {
+        this.applyPlayerDamage(1);
+      }
+      this.onEnemyDefeated(det.enemy);
+    }
+    // Handle Abyss push-fall instant kills (skip deathProjectile, play fall shrink VFX)
+    for (const fallen of enemyEvents.pitFalls) {
+      this.gameFeel.spawnShockwave(fallen.x, fallen.y, 24, "#94A3B8", 180);
+      this.setBanner(`「${fallen.config.name}」坠入虚空深渊！`, 1500);
+      this.onEnemyDefeated(fallen);
+    }
+    // Handle Boss / Charger dash impact screen shake
     for (const impact of enemyEvents.dashImpacts) {
       this.gameFeel.spawnShockwave(impact.x, impact.y, 46, PALETTE.enemyProjectile.outline, 180);
       this.gameFeel.triggerDirectionalShake(0, 1, 4.5, 110);
@@ -959,6 +1268,24 @@ export class FloorRunSimulation {
   public buildHudSnapshot(): HudStateSnapshot {
     const weapons: WeaponSlotSnapshot[] = this.weaponSystem.allSlots.map((slot, idx) => {
       const isActive = idx === this.weaponSystem.activeSlotIndex;
+      if (slot.isOverheatWeapon) {
+        return {
+          id: slot.config.id,
+          name: slot.config.name,
+          element: slot.config.element,
+          artifactForm: slot.config.artifactForm,
+          spriteId: slot.config.spriteId,
+          magAmmo: Math.max(0, Math.round(100 - slot.heat)),
+          magSize: 100,
+          reserveAmmo: 0,
+          infiniteAmmo: true,
+          isReloading: slot.overheated,
+          reloadProgress01: slot.overheated
+            ? Math.min(1, Math.max(0, 1 - slot.heat / 100))
+            : 0,
+          isActive,
+        };
+      }
       const isReloading = isActive && this.weaponSystem.isReloading;
       return {
         id: slot.config.id,
@@ -1046,10 +1373,13 @@ export class FloorRunSimulation {
         elapsedSec: Math.round(this.elapsedSec * 10) / 10,
         flawlessBoss: this.flawlessBoss,
       },
+      hub: this.gamePhase === "hub" ? this.metaManager.buildHubSnapshot(this.bundle) : null,
+      activeSynergies: this.synergyEngine.toBadges(),
+      curseLevel: this.curseLevel,
       audioMuted: this.audioMuted,
       isTouchLayout: this.isTouchLayout,
       autoAimEnabled: this.autoAimEnabled,
-      nearbyInteractable: this.detectNearbyInteractable(),
+      nearbyInteractable: this.gamePhase === "playing" ? this.detectNearbyInteractable() : null,
     };
   }
 
@@ -1071,6 +1401,7 @@ export class FloorRunSimulation {
     if (this.player.armor > 0) {
       this.player.armor -= 1;
       this.emitAudioEvent({ type: "player_hurt", armorBroken: true });
+      const synBlankRadius = 360 + this.synergyEngine.effects.blankRadiusBonusPx;
       this.blankSystem.trigger({
         originX: this.player.x,
         originY: this.player.y,
@@ -1078,11 +1409,13 @@ export class FloorRunSimulation {
         enemies: this.enemySystem.allEnemies,
         consumeBlank: false,
         canOpenSecret: false,
+        effectRadiusPx: synBlankRadius,
       });
       this.gameFeel.spawnShockwave(this.player.x, this.player.y, 200, PALETTE.ui.armor, 220);
       if (this.characterConfig.stats.armorOnly && this.player.armor <= 0) {
         this.player.dead = true;
         this.gamePhase = "gameover";
+        this.settleCurrentRunRewards();
         this.emitAudioEvent({ type: "gameover" });
       }
       return;
@@ -1093,6 +1426,7 @@ export class FloorRunSimulation {
     if (this.characterConfig.stats.armorOnly) {
       this.player.dead = true;
       this.gamePhase = "gameover";
+      this.settleCurrentRunRewards();
       this.emitAudioEvent({ type: "gameover" });
       return;
     }
@@ -1101,20 +1435,28 @@ export class FloorRunSimulation {
     if (this.player.halfHearts <= 0) {
       this.player.dead = true;
       this.gamePhase = "gameover";
+      this.settleCurrentRunRewards();
       this.emitAudioEvent({ type: "gameover" });
     }
   }
 
   public render(renderer: IRenderer): void {
+    if (this.gamePhase === "hub") {
+      this.renderHubBackdrop(renderer);
+      return;
+    }
+
     const camera = this.getCameraTransform();
     renderer.beginFrame(PALETTE.background.pit, camera);
 
-    // 1. Room tiles (real PNG sprites)
+    // 1. Room tiles (real PNG sprites) + dynamic elemental terrain overlays (burning oil, conducted pool, poison mist)
     this.currentRoom.world.render(renderer, this.tickCounter, this.spikesExtended);
+    this.currentRoom.terrainSystem.renderOverlays(renderer, this.tickCounter);
 
-    // 2. Floor decals (casings, lava zones, exit formation)
+    // 2. Floor decals (casings, lava/pressure zones, Xumi slow fields, exit formation)
     this.gameFeel.renderFloorLayer(renderer);
     this.renderHazardZones(renderer);
+    this.renderSlowFields(renderer);
     this.renderExitFormation(renderer);
 
     // 3. Static & interactive props (pillars, tables, furnaces, chests, shop, dao altar)
@@ -1123,11 +1465,12 @@ export class FloorRunSimulation {
     // 4. Dropped pickups
     this.renderPickups(renderer);
 
-    // 5. Enemies & Boss (real PNG sprites + telegraph lasers + WuXing shield & marks)
+    // 5. Enemies & Boss (real PNG sprites + telegraph lasers + WuXing shield & marks + Mimic warning)
     this.renderEnemies(renderer);
 
-    // 6. Player + Sword Ward aura + 360° separated weapon sprite
+    // 6. Player + Sword Ward aura + Fire Crow familiar + Overheat/Charge bars + 360° separated weapon sprite
     this.renderPlayer(renderer);
+    this.renderFireCrow(renderer);
 
     // 7. Projectiles (real PNG sprites rotated along velocity, fallback to high-contrast rings)
     const projFrame = Math.floor(this.tickCounter / 5) % 2;
@@ -1157,7 +1500,7 @@ export class FloorRunSimulation {
     renderer.endFrame();
   }
 
-  private initializeRun(seed: number | string): void {
+  private initializeRun(seed: number | string, initOpts?: { enterHub?: boolean }): void {
     this.rng = createSeededRng(seed);
     this.tickCounter = 0;
     this.nextEntityUid = 1;
@@ -1170,14 +1513,22 @@ export class FloorRunSimulation {
     this.enemiesDefeated = 0;
     this.flawlessBoss = false;
     this.bossDefeated = false;
-    this.gamePhase = "playing";
+    this.baseCurseLevel = 0;
+    this.curseLevel = 0;
+    this.lastSettledDaoEssence = 0;
+    this.runEssenceSettled = false;
+    this.gamePhase = initOpts?.enterHub ? "hub" : "playing";
     this.bannerText = null;
     this.bannerRemainingMs = 0;
     this.activeReactionBadges.length = 0;
     this.activeHazardZones.length = 0;
+    this.slowFields.length = 0;
     this.reactionEvents.length = 0;
     this.ownedPassiveItems.length = 0;
     this.reactionModifiers.length = 0;
+    this.pendingAudioEvents.length = 0;
+
+    const blessings = this.metaManager.getActiveBlessings();
 
     this.modifiers = {
       damageMultiplier: 1,
@@ -1186,11 +1537,14 @@ export class FloorRunSimulation {
       spreadMultiplier: 1,
       moveSpeedMultiplier: 1,
       projectileSpeedMultiplier: 1,
-      shopDiscountRatio: 0,
+      shopDiscountRatio: blessings.shopDiscountBonus,
       counterMultiplierBonus: 0,
       reactionDamageBonus: 0,
       projectilePierceBonus: 0,
       projectileBounceBonus: 0,
+      homingStrengthDegPerSec: 0,
+      dodgeInvulnerableBonusMs: 0,
+      extraActiveItemSlots: 0,
     };
 
     // Build starting weapons from character loadout (or explicit override)
@@ -1216,16 +1570,31 @@ export class FloorRunSimulation {
       startWeapons.push(firstWpn);
     }
 
-    // Prepare deterministic drop queues for Floor 1 treasure chests
+    // Prepare deterministic drop queues gated by meta-unlocks
     const ownedSet = new Set(startWeapons.map((w) => w.id));
+    const charExclusiveWeaponIds = new Set<string>(
+      [...this.bundle.characters.values()].map((c) => c.loadout.primaryWeaponId),
+    );
+    const charExclusivePassiveIds = new Set<string>(
+      [...this.bundle.characters.values()].flatMap((c) => c.loadout.passiveItemIds),
+    );
+
     this.weaponDropQueue = [...this.bundle.weapons.values()]
-      .filter((w) => !ownedSet.has(w.id))
+      .filter(
+        (w) =>
+          !ownedSet.has(w.id) &&
+          !charExclusiveWeaponIds.has(w.id) &&
+          this.metaManager.isTargetUnlocked("weapon", w.id),
+      )
       .map((w) => w.id);
+
     this.treasureDropQueue = [...this.bundle.items.values()]
       .filter(
         (it) =>
-          it.itemType === "passive" &&
-          !this.characterConfig.loadout.passiveItemIds.includes(it.id),
+          (it.itemType === "passive" || (it.itemType === "relic" && it.cultivationCategory !== "dao_fruit")) &&
+          !this.characterConfig.loadout.passiveItemIds.includes(it.id) &&
+          !charExclusivePassiveIds.has(it.id) &&
+          this.metaManager.isTargetUnlocked("item", it.id),
       )
       .map((it) => it.id);
 
@@ -1241,29 +1610,39 @@ export class FloorRunSimulation {
     );
     this.blankSystem.refillForNewFloor();
 
+    const activeSlotsCap = Math.max(1, this.characterConfig.stats.activeItemSlots);
     const activeId = this.characterConfig.loadout.activeItemIds[0];
     const initialActive = activeId ? (this.bundle.items.get(activeId) ?? null) : null;
-    this.activeItemSystem = new ActiveItemSystem(initialActive);
+    this.activeItemSystem = new ActiveItemSystem(initialActive, activeSlotsCap);
+    for (let i = 1; i < this.characterConfig.loadout.activeItemIds.length; i++) {
+      const extraId = this.characterConfig.loadout.activeItemIds[i]!;
+      const extraItem = this.bundle.items.get(extraId);
+      if (extraItem) {
+        this.activeItemSystem.equip(extraItem, true);
+      }
+    }
+    this.activeItemSystem.selectSlot(0);
 
     this.enemySystem = new EnemySystem(this.bundle.projectiles, () => this.rng.next());
     this.projectilePool = new ProjectilePool(this.projectilePoolCapacity);
     this.gameFeel = new GameFeelSystem();
     this.damagePipeline = new DamagePipeline();
     this.elementEngine = new ElementReactionEngine(this.bundle.elementReactions);
+    this.synergyEngine = new SynergyEngine(this.bundle.synergies);
 
-    this.keys = this.characterConfig.stats.startingKeys;
-    this.coins = this.characterConfig.stats.startingCoins;
+    this.keys = this.characterConfig.stats.startingKeys + blessings.startingKeysBonus;
+    this.coins = this.characterConfig.stats.startingCoins + blessings.startingCoinsBonus;
+
+    const baseMaxHp = this.characterConfig.stats.armorOnly
+      ? 0
+      : this.characterConfig.stats.maxHalfHearts + blessings.maxHalfHeartsBonus;
 
     this.player = {
       x: 0,
       y: 0,
-      halfHearts: this.characterConfig.stats.armorOnly
-        ? 0
-        : this.characterConfig.stats.maxHalfHearts,
-      maxHalfHearts: this.characterConfig.stats.armorOnly
-        ? 0
-        : this.characterConfig.stats.maxHalfHearts,
-      armor: this.characterConfig.stats.startingArmor,
+      halfHearts: baseMaxHp,
+      maxHalfHearts: baseMaxHp,
+      armor: this.characterConfig.stats.startingArmor + blessings.startingArmorBonus,
       hurtInvulnMs: 0,
       hitFlashMs: 0,
       facingAngleRad: 0,
@@ -1274,13 +1653,24 @@ export class FloorRunSimulation {
       dead: false,
     };
 
-    // Apply character starting passive items (e.g. item_metal_sword_heart)
+    // Apply character starting passive items (e.g. item_metal_sword_heart / fire_crow / wanderer_pouch / golem_core)
     for (const passiveId of this.characterConfig.loadout.passiveItemIds) {
       const passive = this.bundle.items.get(passiveId);
       if (passive) {
         this.applyPassiveOrRelicItem(passive, false);
       }
     }
+
+    // Evaluate initial synergies & apply floor-start synergy blank bonuses
+    this.recalculateSynergies(false);
+    if (this.synergyEngine.effects.extraBlankOnFloorStart > 0) {
+      this.blankSystem.addBlanks(this.synergyEngine.effects.extraBlankOnFloorStart);
+    }
+
+    // Initialize Fire Crow familiar if character / passive grants it
+    this.fireCrow = this.hasFireCrow
+      ? { x: 0, y: 0, orbitAngleRad: 0, warnedMimicId: null }
+      : null;
 
     // Generate procedural Floor 1 layout & instantiate all rooms
     this.layout = generateFloorLayout(this.rng.seed, this.bundle.rooms, {
@@ -1292,6 +1682,11 @@ export class FloorRunSimulation {
     }
 
     this.enterRoom(this.layout.startRoomId);
+    if (initOpts?.enterHub) {
+      this.bannerText = null;
+      this.bannerRemainingMs = 0;
+      this.pendingAudioEvents.length = 0;
+    }
   }
 
   private buildRoomRuntimeState(node: GeneratedRoomNode): RoomRuntimeState {
@@ -1316,6 +1711,7 @@ export class FloorRunSimulation {
     const s = world.tileSize;
     const tableSystem = new TableSystem(32);
     tableSystem.loadFromProps(node.template.props, s);
+    const terrainSystem = new TerrainSystem(world);
 
     const furnaces: AlchemyFurnaceRuntime[] = [];
     const chests: SpiritChestRuntime[] = [];
@@ -1353,6 +1749,7 @@ export class FloorRunSimulation {
           y: wy,
           locked: prop.locked ?? true,
           opened: false,
+          jammed: false,
         });
       } else if (prop.propType === "shop_pedestal") {
         const entry = shopCatalog[shopOfferIdx % shopCatalog.length];
@@ -1399,6 +1796,7 @@ export class FloorRunSimulation {
       node,
       world,
       tableSystem,
+      terrainSystem,
       furnaces,
       chests,
       shopOffers,
@@ -1439,7 +1837,7 @@ export class FloorRunSimulation {
 
     for (const id of preferredIds) {
       const it = this.bundle.items.get(id);
-      if (it) {
+      if (it && this.metaManager.isTargetUnlocked("item", it.id)) {
         catalog.push({
           itemId: it.id,
           weaponId: null,
@@ -1447,6 +1845,36 @@ export class FloorRunSimulation {
           spriteId: it.spriteId,
           priceCoins: Math.max(8, it.shopPriceCoins ?? 20),
         });
+      }
+    }
+
+    // Append unlocked meta-progression items/weapons into shop pool
+    for (const entry of this.metaManager.config.unlocks) {
+      if (entry.defaultUnlocked || !this.metaManager.isUnlockOwned(entry.id)) {
+        continue;
+      }
+      if (entry.category === "item") {
+        const it = this.bundle.items.get(entry.targetId);
+        if (it && !catalog.some((c) => c.itemId === it.id)) {
+          catalog.push({
+            itemId: it.id,
+            weaponId: null,
+            name: it.name,
+            spriteId: it.spriteId,
+            priceCoins: Math.max(15, it.shopPriceCoins ?? 45),
+          });
+        }
+      } else if (entry.category === "weapon") {
+        const wpn = this.bundle.weapons.get(entry.targetId);
+        if (wpn && !catalog.some((c) => c.weaponId === wpn.id)) {
+          catalog.push({
+            itemId: null,
+            weaponId: wpn.id,
+            name: wpn.name,
+            spriteId: wpn.spriteId,
+            priceCoins: 55,
+          });
+        }
       }
     }
     return catalog;
@@ -1488,15 +1916,25 @@ export class FloorRunSimulation {
   }
 
   private flushReadyPendingSpawns(roomState: RoomRuntimeState): void {
+    const curseEliteChance = this.curseLevel > 0 ? Math.min(0.65, this.curseLevel * 0.14) : 0;
     for (let i = roomState.pendingSpawns.length - 1; i >= 0; i--) {
       const item = roomState.pendingSpawns[i]!;
       if (item.delayMs > 0) continue;
       const cfg = this.bundle.enemies.get(item.enemyId);
       if (cfg) {
-        this.enemySystem.spawn(`${cfg.id}_${this.nextEntityUid++}`, cfg, item.x, item.y);
+        const spawned = this.enemySystem.spawn(
+          `${cfg.id}_${this.nextEntityUid++}`,
+          cfg,
+          item.x,
+          item.y,
+        );
+        if (curseEliteChance > 0 && !cfg.isBoss && this.rng.next() < curseEliteChance) {
+          spawned.promoteToCursedElite();
+        }
       }
       roomState.pendingSpawns.splice(i, 1);
     }
+    this.updateFireCrowMimicScan();
   }
 
   private handleEnemySummon(summoner: EnemyEntity, enemyId: string, count: number): void {
@@ -1552,10 +1990,12 @@ export class FloorRunSimulation {
       if (bossCfg) {
         this.spawnBossClearRewards(room, bossCfg, cx, cy);
       }
+      const earnedEssence = this.settleCurrentRunRewards();
+      const essenceSuffix = earnedEssence > 0 ? `（永久道源 +${earnedEssence}）` : "";
       this.setBanner(
         this.flawlessBoss
-          ? "无伤伏诛赤煞妖尊！赤霞本命道果已现，拾取后踏入传送阵通关"
-          : "赤煞妖尊已伏诛！秘境传送阵已激活",
+          ? `无伤伏诛赤煞妖尊！赤霞本命道果已现${essenceSuffix}`
+          : `赤煞妖尊已伏诛！秘境传送阵已激活${essenceSuffix}`,
         4000,
       );
     } else {
@@ -1568,7 +2008,21 @@ export class FloorRunSimulation {
       } else if (this.rng.next() < 0.4) {
         this.spawnPickup(room, "item_spirit_heart_half", cx - 18, cy, 1);
       }
-      this.setBanner("妖阵已清！石门解封", 1800);
+
+      // Synergy room-clear armor regeneration chance
+      if (
+        this.synergyEngine.effects.armorOnRoomClearChance > 0 &&
+        this.rng.next() < this.synergyEngine.effects.armorOnRoomClearChance
+      ) {
+        this.player.armor += 1;
+      }
+
+      // Fire Crow familiar room-clear supply dig
+      const crowDug = this.tryFireCrowRoomClearDig(room);
+      this.setBanner(
+        crowDug ? "妖阵已清！灵宠火鸦寻得秘境补给！" : "妖阵已清！石门解封",
+        2000,
+      );
     }
   }
 
@@ -1610,108 +2064,115 @@ export class FloorRunSimulation {
     }
   }
 
-  private handleInteractPress(): void {
+  private handleInteractPress(): ResolvedInteractableTarget | null {
+    const target = this.findBestInteractableTarget();
+    if (!target) {
+      return null;
+    }
     const pPos = { x: this.player.x, y: this.player.y };
 
-    // 1. Flip nearest stone table / talisman screen
-    const flip = this.currentRoom.tableSystem.tryFlipNearest(
-      pPos,
-      this.projectilePool,
-      this.player.lastMoveDir,
-    );
-    if (flip.flipped && flip.table) {
-      this.emitAudioEvent({ type: "table_flip" });
-      this.gameFeel.spawnShockwave(
-        flip.table.x,
-        flip.table.y,
-        flip.table.flipClearRadiusPx,
-        PALETTE.ui.accent,
-        160,
+    if (target.kind === "table") {
+      const flip = this.currentRoom.tableSystem.tryFlipNearest(
+        pPos,
+        this.projectilePool,
+        this.player.lastMoveDir,
       );
-      this.gameFeel.spawnDebris(
-        flip.table.x,
-        flip.table.y,
-        0,
-        -1,
-        PALETTE.actor.table,
-        5,
-        () => this.rng.next(),
-      );
-      this.gameFeel.triggerDirectionalShake(0, 1, 2.5, 80);
-      return;
-    }
-
-    // 2. Open nearest spirit chest
-    for (const chest of this.currentRoom.chests) {
-      if (chest.opened) continue;
-      if (Math.hypot(this.player.x - chest.x, this.player.y - chest.y) <= 34) {
-        if (chest.locked) {
-          if (this.keys < 1) {
-            this.setBanner("秘境玉钥不足，无法开启灵宝匣", 2000);
-            return;
-          }
-          this.keys -= 1;
-          chest.locked = false;
-        }
-        chest.opened = true;
-        this.emitAudioEvent({ type: "chest_open" });
-        this.spawnChestReward(this.currentRoom, chest);
-        this.gameFeel.spawnShockwave(chest.x, chest.y, 44, PALETTE.ui.accent, 220);
-        return;
-      }
-    }
-
-    // 3. Purchase from nearest shop pedestal
-    for (const offer of this.currentRoom.shopOffers) {
-      if (offer.sold) continue;
-      if (Math.hypot(this.player.x - offer.x, this.player.y - offer.y) <= 34) {
-        const finalPrice = Math.max(
-          1,
-          Math.round(offer.priceCoins * (1 - Math.min(0.5, this.modifiers.shopDiscountRatio))),
+      if (flip.flipped && flip.table) {
+        this.emitAudioEvent({ type: "table_flip" });
+        this.gameFeel.spawnShockwave(
+          flip.table.x,
+          flip.table.y,
+          flip.table.flipClearRadiusPx,
+          PALETTE.ui.accent,
+          160,
         );
-        if (this.coins < finalPrice) {
-          this.setBanner(`灵石不足（需 ${finalPrice} 灵石，当前 ${this.coins}）`, 2000);
-          return;
-        }
-        this.coins -= finalPrice;
-        offer.sold = true;
-        this.emitAudioEvent({ type: "pickup" });
-        if (offer.weaponId) {
-          this.grantWeaponById(offer.weaponId);
-        } else if (offer.itemId) {
-          this.grantItemById(offer.itemId, 1, true);
-        }
-        this.setBanner(`购得「${offer.name}」(-${finalPrice} 灵石)`, 2200);
-        this.gameFeel.spawnShockwave(offer.x, offer.y, 32, WUXING_PALETTE.water.outline, 180);
-        return;
+        this.gameFeel.spawnDebris(
+          flip.table.x,
+          flip.table.y,
+          0,
+          -1,
+          PALETTE.actor.table,
+          5,
+          () => this.rng.next(),
+        );
+        this.gameFeel.triggerDirectionalShake(0, 1, 2.5, 80);
       }
+      return target;
     }
 
-    // 4. Interact with Dao Altar
-    for (const altar of this.currentRoom.altars) {
-      if (altar.used) continue;
-      if (Math.hypot(this.player.x - altar.x, this.player.y - altar.y) <= 36) {
-        altar.used = true;
-        this.emitAudioEvent({ type: "pickup" });
-        if (!this.characterConfig.stats.armorOnly && this.player.halfHearts < this.player.maxHalfHearts) {
-          this.player.halfHearts = Math.min(this.player.maxHalfHearts, this.player.halfHearts + 2);
-        } else {
-          this.player.armor += 1;
-        }
-        this.blankSystem.addBlanks(1);
-        this.setBanner("参悟悟道古坛！气血/罡气回复并获破阵符 +1", 2600);
-        this.gameFeel.spawnShockwave(altar.x, altar.y, 56, WUXING_PALETTE.wood.outline, 260);
-        return;
+    if (target.kind === "mimic") {
+      if (target.enemy.awakenMimic()) {
+        this.emitAudioEvent({ type: "boss_enter" });
+        this.gameFeel.spawnShockwave(target.enemy.x, target.enemy.y, 44, WUXING_PALETTE.earth.outline, 200);
+        this.setBanner("伪装宝箱怪暴起现形！", 2000);
       }
+      return target;
     }
 
-    // 5. Enter active Boss Exit Formation
-    const exit = this.currentRoom.exitFormation;
-    if (exit && exit.active && Math.hypot(this.player.x - exit.x, this.player.y - exit.y) <= 34) {
+    if (target.kind === "chest") {
+      const chest = target.chest;
+      if (chest.jammed) {
+        this.setBanner("该灵宝匣已被玄机破禁符锁死，无法开启", 2000);
+        return target;
+      }
+      if (chest.locked) {
+        if (this.keys < 1) {
+          this.setBanner("秘境玉钥不足，无法开启灵宝匣", 2000);
+          return target;
+        }
+        this.keys -= 1;
+        chest.locked = false;
+      }
+      chest.opened = true;
+      this.emitAudioEvent({ type: "chest_open" });
+      this.spawnChestReward(this.currentRoom, chest);
+      this.gameFeel.spawnShockwave(chest.x, chest.y, 44, PALETTE.ui.accent, 220);
+      return target;
+    }
+
+    if (target.kind === "shop_item") {
+      const { offer, finalPrice } = target;
+      if (this.coins < finalPrice) {
+        this.setBanner(`灵石不足（需 ${finalPrice} 灵石，当前 ${this.coins}）`, 2000);
+        return target;
+      }
+      this.coins -= finalPrice;
+      offer.sold = true;
+      this.emitAudioEvent({ type: "pickup" });
+      if (offer.weaponId) {
+        this.grantWeaponById(offer.weaponId);
+      } else if (offer.itemId) {
+        this.grantItemById(offer.itemId, 1, true);
+      }
+      this.setBanner(`购得「${offer.name}」(-${finalPrice} 灵石)`, 2200);
+      this.gameFeel.spawnShockwave(offer.x, offer.y, 32, WUXING_PALETTE.water.outline, 180);
+      return target;
+    }
+
+    if (target.kind === "shrine") {
+      const altar = target.altar;
+      altar.used = true;
+      this.emitAudioEvent({ type: "pickup" });
+      if (!this.characterConfig.stats.armorOnly && this.player.halfHearts < this.player.maxHalfHearts) {
+        this.player.halfHearts = Math.min(this.player.maxHalfHearts, this.player.halfHearts + 2);
+      } else {
+        this.player.armor += 1;
+      }
+      this.blankSystem.addBlanks(1);
+      this.setBanner("参悟悟道古坛！气血/罡气回复并获破阵符 +1", 2600);
+      this.gameFeel.spawnShockwave(altar.x, altar.y, 56, WUXING_PALETTE.wood.outline, 260);
+      return target;
+    }
+
+    if (target.kind === "exit") {
       this.gamePhase = "victory";
+      this.settleCurrentRunRewards();
       this.emitAudioEvent({ type: "victory" });
       this.setBanner("破界通关第一重秘境！", 4000);
+      return target;
     }
+
+    return target;
   }
 
   private spawnChestReward(room: RoomRuntimeState, chest: SpiritChestRuntime): void {
@@ -1810,6 +2271,7 @@ export class FloorRunSimulation {
       const hasDaoFruitOnFloor = room.pickups.some((p) => p.itemId === "item_dao_fruit_floor1");
       if (!hasDaoFruitOnFloor) {
         this.gamePhase = "victory";
+        this.settleCurrentRunRewards();
         this.emitAudioEvent({ type: "victory" });
         this.setBanner("破界通关第一重秘境！", 4000);
       }
@@ -1824,6 +2286,7 @@ export class FloorRunSimulation {
       added ? `获得法器「${wpn.name}」！` : `「${wpn.name}」灵力已补满`,
       2200,
     );
+    this.recalculateSynergies(true);
     return true;
   }
 
@@ -1886,11 +2349,13 @@ export class FloorRunSimulation {
     if (item.itemType === "active" && item.activeConfig) {
       this.activeItemSystem.equip(item, true);
       this.setBanner(`装备主动法宝「${item.name}」`, 2200);
+      this.recalculateSynergies(true);
       return true;
     }
 
     // Passive or Relic (including `item_dao_fruit_floor1`)
     this.applyPassiveOrRelicItem(item, true);
+    this.recalculateSynergies(true);
     return true;
   }
 
@@ -1986,12 +2451,45 @@ export class FloorRunSimulation {
         case "projectileBounce":
           this.modifiers.projectileBounceBonus += Math.round(mod.value);
           break;
+        case "dodgeInvulnerableMs":
+          this.modifiers.dodgeInvulnerableBonusMs += Math.max(0, Math.round(mod.value));
+          this.dodgeRoll.setBonusInvulnerableMs(this.modifiers.dodgeInvulnerableBonusMs);
+          break;
+        case "activeItemSlots":
+          this.modifiers.extraActiveItemSlots += Math.max(0, Math.round(mod.value));
+          this.activeItemSystem.setMaxSlots(
+            this.characterConfig.stats.activeItemSlots + this.modifiers.extraActiveItemSlots,
+          );
+          break;
       }
+    }
+
+    // Homing bullet-mod tag grants smooth projectile homing
+    if (item.synergyTags.includes("homing_mod") || item.id === "item_homing_spirit_beads") {
+      this.modifiers.homingStrengthDegPerSec = Math.max(
+        this.modifiers.homingStrengthDegPerSec,
+        240,
+      );
+    }
+
+    // Fire crow passive enables familiar dynamically
+    if (
+      !this.fireCrow &&
+      (item.id === "item_fire_crow_familiar" || item.synergyTags.includes("familiar_fire_crow"))
+    ) {
+      this.fireCrow = {
+        x: this.player.x - 16,
+        y: this.player.y - 12,
+        orbitAngleRad: 0,
+        warnedMimicId: null,
+      };
     }
 
     if (item.reactionModifiers && item.reactionModifiers.length > 0) {
       this.reactionModifiers.push(...item.reactionModifiers);
     }
+
+    this.recomputeCurseLevel();
 
     if (showBanner) {
       if (item.cultivationCategory === "dao_fruit" || item.id === "item_dao_fruit_floor1") {
@@ -2012,22 +2510,24 @@ export class FloorRunSimulation {
   }
 
   private getWeaponStatModifiers(): WeaponStatModifiers {
+    const syn = this.synergyEngine.effects;
     return {
-      reloadTimeMultiplier: this.modifiers.reloadTimeMultiplier,
+      reloadTimeMultiplier: this.modifiers.reloadTimeMultiplier * syn.reloadTimeMultiplier,
       spreadMultiplier: this.modifiers.spreadMultiplier,
-      fireRateMultiplier: this.modifiers.fireRateMultiplier,
+      fireRateMultiplier: this.modifiers.fireRateMultiplier * syn.fireRateMultiplier,
     };
   }
 
   private getEffectiveElementalBonuses(): CharacterElementalBonuses {
     const base = this.characterConfig.elementalBonuses;
+    const syn = this.synergyEngine.effects;
     return {
       damageBonusByElement: base.damageBonusByElement,
       counterMultiplierBonus:
         (base.counterMultiplierBonus ?? 0) + this.modifiers.counterMultiplierBonus,
       reactionDamageBonus:
-        (base.reactionDamageBonus ?? 0) + this.modifiers.reactionDamageBonus,
-      shieldBreakBonus: base.shieldBreakBonus ?? 0,
+        (base.reactionDamageBonus ?? 0) + this.modifiers.reactionDamageBonus + syn.reactionDamageBonus,
+      shieldBreakBonus: (base.shieldBreakBonus ?? 0) + syn.shieldBreakBonus,
     };
   }
 
@@ -2061,8 +2561,12 @@ export class FloorRunSimulation {
     }
   }
 
-  private explodeFurnace(furnace: AlchemyFurnaceRuntime): void {
-    if (furnace.destroyed) return;
+  private explodeFurnace(
+    furnace: AlchemyFurnaceRuntime,
+    visitedFurnaceIds: Set<string> = new Set<string>(),
+  ): void {
+    if (furnace.destroyed || visitedFurnaceIds.has(furnace.id)) return;
+    visitedFurnaceIds.add(furnace.id);
     furnace.destroyed = true;
     furnace.durability = 0;
 
@@ -2092,12 +2596,29 @@ export class FloorRunSimulation {
     this.gameFeel.triggerHitstop(24);
     this.setBanner("丹炉爆裂！赤焰席卷四方", 1800);
 
+    // Local enemy bullet clear inside furnace blast radius
+    this.projectilePool.clearByFaction("enemy", (proj) => {
+      return Math.hypot(proj.x - furnace.x, proj.y - furnace.y) <= blastRadius;
+    });
+
+    // Destroy tables within blast radius
+    for (const table of this.currentRoom.tableSystem.allTables) {
+      if (table.state === "DESTROYED") continue;
+      if (Math.hypot(table.x - furnace.x, table.y - furnace.y) <= blastRadius) {
+        table.durability = 0;
+        table.state = "DESTROYED";
+      }
+    }
+
     // Damage enemies in blast radius & attach fire mark
     for (const enemy of this.enemySystem.allEnemies) {
       if (!enemy.alive) continue;
       const dist = Math.hypot(enemy.x - furnace.x, enemy.y - furnace.y);
       if (dist > blastRadius + Math.max(enemy.halfW, enemy.halfH)) continue;
 
+      if (enemy.isMimicDisguised) {
+        enemy.awakenMimic();
+      }
       const elemDmg = this.elementEngine.computeElementalDamage({
         baseDamage: 45,
         attackElement: "fire",
@@ -2152,32 +2673,51 @@ export class FloorRunSimulation {
       this.applyPlayerDamage(1);
     }
 
-    // Spawn lingering fire zone if furnace was near spirit oil
-    this.igniteOilAt(furnace.x, furnace.y);
+    // Chain-ignite any connected Spirit Oil clusters & detonate Poison Mist within blast radius
+    this.currentRoom.terrainSystem.igniteSpiritOilInRadius(furnace.x, furnace.y, blastRadius, 4500);
+    const poisonBlasts = this.currentRoom.terrainSystem.detonatePoisonMistInRadius(
+      furnace.x,
+      furnace.y,
+      blastRadius,
+      6000,
+    );
+    for (const pb of poisonBlasts) {
+      if (pb.center) {
+        this.applyPoisonDetonationBurst(pb.center.x, pb.center.y, pb.radiusPx, pb.damage);
+      }
+    }
+
+    // Chain-detonate neighboring unexploded furnaces within blast range
+    for (const other of this.currentRoom.furnaces) {
+      if (other.destroyed || visitedFurnaceIds.has(other.id)) continue;
+      if (Math.hypot(other.x - furnace.x, other.y - furnace.y) <= blastRadius + 24) {
+        this.explodeFurnace(other, visitedFurnaceIds);
+      }
+    }
   }
 
   private igniteOilAt(x: number, y: number): void {
-    const ch = this.currentRoom.world.getTileAtWorld(x, y);
-    if (!this.currentRoom.world.isSpiritOilTile(ch)) {
-      return;
+    const res = this.currentRoom.terrainSystem.igniteSpiritOilAtWorld(x, y, 4500);
+    if (res.ignitedCount > 0 && res.center) {
+      this.emitAudioEvent({ type: "element_reaction", reactionId: "oil_ignite" });
+      this.gameFeel.spawnShockwave(res.center.x, res.center.y, 44, WUXING_PALETTE.fire.outline, 200);
     }
-    const alreadyBurning = this.activeHazardZones.some(
-      (z) => z.reactionId === "oil_fire" && Math.hypot(z.x - x, z.y - y) < 32,
-    );
-    if (alreadyBurning) return;
+  }
 
-    this.activeHazardZones.push({
-      id: `zone_${this.nextZoneId++}`,
-      reactionId: "oil_fire",
-      x,
-      y,
-      radiusPx: 40,
-      damagePerTick: 6,
-      tickIntervalMs: 450,
-      tickAccumulatorMs: 0,
-      remainingMs: 3600,
-      color: PALETTE.elementVfx.rongyan,
-    });
+  private applyPoisonDetonationBurst(x: number, y: number, radiusPx: number, damage: number): void {
+    this.emitAudioEvent({ type: "element_reaction", reactionId: "poison_detonate" });
+    this.gameFeel.spawnShockwave(x, y, radiusPx, WUXING_PALETTE.fire.outline, 240);
+    this.gameFeel.triggerDirectionalShake(0, 1, 4, 120);
+    this.setBanner("毒瘴爆燃！翠瘴一扫而空", 1800);
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (!enemy.alive) continue;
+      if (Math.hypot(enemy.x - x, enemy.y - y) <= radiusPx + Math.max(enemy.halfW, enemy.halfH)) {
+        const died = enemy.takeDamage(damage);
+        if (died) {
+          this.onEnemyDefeated(enemy);
+        }
+      }
+    }
   }
 
   private stepHazardZones(dtMs: number): void {
@@ -2188,14 +2728,25 @@ export class FloorRunSimulation {
 
       while (zone.tickAccumulatorMs >= zone.tickIntervalMs) {
         zone.tickAccumulatorMs -= zone.tickIntervalMs;
-        for (const enemy of this.enemySystem.allEnemies) {
-          if (!enemy.alive) continue;
-          const dist = Math.hypot(enemy.x - zone.x, enemy.y - zone.y);
-          if (dist <= zone.radiusPx + Math.max(enemy.halfW, enemy.halfH)) {
-            const died = enemy.takeDamage(zone.damagePerTick);
-            this.activeItemSystem.addDamageCharge(zone.damagePerTick);
-            if (died) {
-              this.onEnemyDefeated(enemy);
+        if (zone.faction === "enemy") {
+          // Enemy ground pressure zone damages grounded non-invulnerable player
+          if (
+            !this.dodgeRoll.isInvulnerable &&
+            this.player.hurtInvulnMs <= 0 &&
+            Math.hypot(this.player.x - zone.x, this.player.y - zone.y) <= zone.radiusPx
+          ) {
+            this.applyPlayerDamage(Math.max(1, Math.round(zone.damagePerTick)));
+          }
+        } else {
+          for (const enemy of this.enemySystem.allEnemies) {
+            if (!enemy.alive) continue;
+            const dist = Math.hypot(enemy.x - zone.x, enemy.y - zone.y);
+            if (dist <= zone.radiusPx + Math.max(enemy.halfW, enemy.halfH)) {
+              const died = enemy.takeDamage(zone.damagePerTick);
+              this.activeItemSystem.addDamageCharge(zone.damagePerTick);
+              if (died) {
+                this.onEnemyDefeated(enemy);
+              }
             }
           }
         }
@@ -2227,10 +2778,39 @@ export class FloorRunSimulation {
         continue;
       }
 
+      // Homing steering for player projectiles with homingStrengthDegPerSec > 0
+      if (p.faction === "player" && p.homingStrengthDegPerSec > 0) {
+        const target = this.findNearestAliveEnemy({ x: p.x, y: p.y });
+        if (target && Math.hypot(target.x - p.x, target.y - p.y) <= 240) {
+          const speed = Math.hypot(p.vx, p.vy);
+          if (speed > 1e-3) {
+            const curAngle = Math.atan2(p.vy, p.vx);
+            const desiredAngle = Math.atan2(target.y - p.y, target.x - p.x);
+            let diff = desiredAngle - curAngle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const maxTurn = ((p.homingStrengthDegPerSec * Math.PI) / 180) * dtSec;
+            const nextAngle = curAngle + Math.max(-maxTurn, Math.min(maxTurn, diff));
+            p.vx = Math.cos(nextAngle) * speed;
+            p.vy = Math.sin(nextAngle) * speed;
+          }
+        }
+      }
+
+      // Xumi Slow Field slows enemy projectiles inside the formation circle
+      let bulletTimeScale = 1;
+      if (p.faction === "enemy" && this.slowFields.length > 0) {
+        for (const field of this.slowFields) {
+          if (Math.hypot(p.x - field.x, p.y - field.y) <= field.radiusPx) {
+            bulletTimeScale = Math.min(bulletTimeScale, field.bulletSlowMultiplier);
+          }
+        }
+      }
+
       const prevX = p.x;
       const prevY = p.y;
-      const nextX = prevX + p.vx * dtSec;
-      const nextY = prevY + p.vy * dtSec;
+      const nextX = prevX + p.vx * dtSec * bulletTimeScale;
+      const nextY = prevY + p.vy * dtSec * bulletTimeScale;
 
       // Wall & Pillar collision (with bounce + secret wall crack detection)
       const hitPillar = this.currentRoom.pillars.some((pillar) =>
@@ -2287,18 +2867,34 @@ export class FloorRunSimulation {
       p.x = nextX;
       p.y = nextY;
 
-      // Fire projectile flying over spirit oil ignites it
+      // Elemental terrain interactions triggered by flying projectiles
       if (p.config.element === "fire") {
         this.igniteOilAt(p.x, p.y);
+        const poisonDet = this.currentRoom.terrainSystem.detonatePoisonMistAtWorld(p.x, p.y, 6000);
+        if (poisonDet.triggered && poisonDet.center) {
+          this.applyPoisonDetonationBurst(
+            poisonDet.center.x,
+            poisonDet.center.y,
+            poisonDet.radiusPx,
+            poisonDet.damage,
+          );
+        }
+      } else if (p.config.element === "water") {
+        this.currentRoom.terrainSystem.extinguishSpiritOilAtWorld(p.x, p.y);
+        if (p.faction === "player") {
+          this.triggerSpiritPoolConduction(p.x, p.y, "water", Math.max(10, p.damage * 0.7));
+        }
+      } else if (p.config.element === "metal" && p.faction === "player") {
+        this.triggerSpiritPoolConduction(p.x, p.y, "metal", Math.max(12, p.damage * 0.8));
       }
 
-      // Alchemy furnace hit detection
+      // Alchemy furnace hit detection (fire projectile detonates in 1 hit per docs/p3-contract.md §3!)
       let hitFurnace = false;
       for (const f of this.currentRoom.furnaces) {
         if (f.destroyed || p.hitEntityIds.has(f.id)) continue;
         if (Math.hypot(p.x - f.x, p.y - f.y) <= f.radiusPx + p.radiusPx) {
           p.hitEntityIds.add(f.id);
-          f.durability -= 1;
+          f.durability = p.config.element === "fire" ? 0 : f.durability - 1;
           f.hitFlashMs = 45;
           if (f.durability <= 0) {
             this.explodeFurnace(f);
@@ -2364,7 +2960,9 @@ export class FloorRunSimulation {
     p: ReturnType<ProjectilePool["getActiveList"]>[number],
   ): void {
     const activeBuffBonus = this.activeItemSystem.getDamageMultiplierBonus(p.config.element);
-    const totalStatDmgMult = this.modifiers.damageMultiplier * (1 + activeBuffBonus);
+    const synEffects = this.synergyEngine.effects;
+    const totalStatDmgMult =
+      this.modifiers.damageMultiplier * synEffects.damageMultiplier * (1 + activeBuffBonus);
 
     for (const enemy of this.enemySystem.allEnemies) {
       if (!enemy.alive || !p.active) continue;
@@ -2381,6 +2979,9 @@ export class FloorRunSimulation {
       }
 
       p.hitEntityIds.add(enemy.id);
+      if (enemy.isMimicDisguised) {
+        enemy.awakenMimic();
+      }
 
       const pipelineRes = this.damagePipeline.resolve({
         sourceType: "projectile",
@@ -2463,10 +3064,10 @@ export class FloorRunSimulation {
           this.activeItemSystem.addDamageCharge(elemDamage.bodyDamage);
         }
 
-        // Process WuXing element mark & dual-element reaction
+        // Process WuXing element mark & dual-element reaction (native + synergy bonus element marks)
+        const triggerBase =
+          elemDamage.bodyDamage > 0 ? elemDamage.bodyDamage : elemDamage.rawDamage;
         if (enemy.alive && p.config.applyElementStatus) {
-          const triggerBase =
-            elemDamage.bodyDamage > 0 ? elemDamage.bodyDamage : elemDamage.rawDamage;
           const statusRes = this.elementEngine.processElementStatus({
             targetState: enemy.elementState,
             incoming: p.config.applyElementStatus,
@@ -2479,6 +3080,29 @@ export class FloorRunSimulation {
             const reactKilled = this.executeReactionEffect(enemy, statusRes.reaction);
             if (reactKilled) {
               killed = true;
+            }
+          }
+        }
+
+        if (enemy.alive && synEffects.bonusElementMarks.length > 0) {
+          for (const bonusMark of synEffects.bonusElementMarks) {
+            if (!enemy.alive) break;
+            const bonusRes = this.elementEngine.processElementStatus({
+              targetState: enemy.elementState,
+              incoming: {
+                element: bonusMark.element,
+                durationMs: bonusMark.durationMs,
+                stacks: 1,
+              },
+              triggerDamage: triggerBase,
+              attackerBonuses: this.getEffectiveElementalBonuses(),
+              reactionModifiers: this.reactionModifiers,
+            });
+            if (bonusRes.action === "reacted" && bonusRes.reaction) {
+              const reactKilled = this.executeReactionEffect(enemy, bonusRes.reaction);
+              if (reactKilled) {
+                killed = true;
+              }
             }
           }
         }
@@ -2525,8 +3149,8 @@ export class FloorRunSimulation {
       this.emitAudioEvent({ type: "boss_kill" });
     }
 
-    // Optional death projectile ring
-    if (enemy.config.deathProjectile) {
+    // Optional death projectile ring (skipped when pushed into abyss pit!)
+    if (enemy.config.deathProjectile && !enemy.pitFallKilled) {
       const projCfg = this.bundle.projectiles.get(enemy.config.deathProjectile.projectileId);
       if (projCfg) {
         const n = enemy.config.deathProjectile.bulletCount;
@@ -2544,11 +3168,15 @@ export class FloorRunSimulation {
     }
 
     // Regular enemy loot drops (Boss drops are handled on boss room clear)
-    if (!enemy.config.isBoss) {
+    if (!enemy.config.isBoss && !enemy.pitFallKilled) {
       const loot = enemy.config.lootTable;
-      const coinAmt = this.rng.int(loot.coinMin, loot.coinMax);
+      const baseCoins = this.rng.int(loot.coinMin, loot.coinMax);
+      const coinAmt = enemy.isCursedElite ? Math.ceil(baseCoins * 1.5) : baseCoins;
       if (coinAmt > 0) {
         this.spawnPickup(this.currentRoom, "item_spirit_stone", enemy.x, enemy.y, coinAmt);
+      }
+      if (enemy.isCursedElite) {
+        this.metaManager.addDaoEssence(1);
       }
       for (const drop of loot.drops) {
         if (this.rng.next() <= drop.chance) {
@@ -2621,6 +3249,7 @@ export class FloorRunSimulation {
       for (const t of targetsInArea) {
         this.elementEngine.applyDotBurn(t.elementState, reaction);
       }
+      this.igniteOilAt(primaryTarget.x, primaryTarget.y);
     } else if (
       reaction.effectType === "slow_pierce" ||
       reaction.effectType === "vapor_burst" ||
@@ -2646,6 +3275,7 @@ export class FloorRunSimulation {
       this.activeHazardZones.push({
         id: `zone_${this.nextZoneId++}`,
         reactionId: reaction.reactionId,
+        faction: "player",
         x: primaryTarget.x,
         y: primaryTarget.y,
         radiusPx: Math.max(24, reaction.areaRadiusPx),
@@ -2655,6 +3285,7 @@ export class FloorRunSimulation {
         remainingMs: Math.max(500, reaction.durationMs),
         color: reaction.color,
       });
+      this.igniteOilAt(primaryTarget.x, primaryTarget.y);
     } else if (reaction.effectType === "root_regen") {
       for (const t of targetsInArea) {
         this.elementEngine.applySlow(t.elementState, reaction.slowMultiplier, reaction.durationMs);
@@ -2768,16 +3399,485 @@ export class FloorRunSimulation {
 
   private renderHazardZones(renderer: IRenderer): void {
     for (const zone of this.activeHazardZones) {
+      const isEnemyZone = zone.faction === "enemy";
       renderer.drawCircle({
         x: zone.x,
         y: zone.y,
         radius: zone.radiusPx,
         fillColor: zone.color,
-        strokeColor: "#FDE047",
-        lineWidth: 1,
-        alpha: 0.28,
+        strokeColor: isEnemyZone ? "#EF4444" : "#FDE047",
+        lineWidth: isEnemyZone ? 2 : 1,
+        alpha: isEnemyZone ? 0.34 : 0.28,
       });
     }
+  }
+
+  private renderSlowFields(renderer: IRenderer): void {
+    for (const field of this.slowFields) {
+      const fade = Math.min(1, field.remainingMs / 700);
+      renderer.drawCircle({
+        x: field.x,
+        y: field.y,
+        radius: field.radiusPx,
+        fillColor: WUXING_PALETTE.earth.outline,
+        strokeColor: "#FDE047",
+        lineWidth: 2,
+        alpha: 0.2 * fade,
+      });
+      renderer.drawRing({
+        x: field.x,
+        y: field.y,
+        radius: field.radiusPx - 4 + Math.sin(this.tickCounter * 0.12) * 2,
+        strokeColor: "#F5D042",
+        lineWidth: 1.5,
+        alpha: 0.72 * fade,
+      });
+    }
+  }
+
+  private renderFireCrow(renderer: IRenderer): void {
+    if (!this.fireCrow) return;
+    const bob = Math.sin(this.tickCounter * 0.2) * 2;
+    const fx = this.fireCrow.x;
+    const fy = this.fireCrow.y + bob;
+
+    // Fiery aura glow
+    renderer.drawCircle({
+      x: fx,
+      y: fy,
+      radius: 8,
+      fillColor: WUXING_PALETTE.fire.outline,
+      alpha: 0.28,
+    });
+    // Pixel fire crow body & wing silhouettes
+    renderer.drawCircle({
+      x: fx,
+      y: fy,
+      radius: 4.5,
+      fillColor: "#F97316",
+      strokeColor: "#FEF08A",
+      lineWidth: 1,
+      alpha: 0.96,
+    });
+    const wingY = fy - 1 + (Math.floor(this.tickCounter / 6) % 2 === 0 ? -2 : 1);
+    renderer.drawRect({ x: fx - 7, y: wingY, width: 4, height: 2, fillColor: "#FB923C" });
+    renderer.drawRect({ x: fx + 3, y: wingY, width: 4, height: 2, fillColor: "#FB923C" });
+    renderer.drawRect({ x: fx + 2, y: fy - 1, width: 2, height: 1, fillColor: "#FFF3D6" });
+  }
+
+  private renderHubBackdrop(renderer: IRenderer): void {
+    const { width, height } = renderer.getViewportSize();
+    renderer.beginFrame("#0F1219", { x: 0, y: 0, shakeX: 0, shakeY: 0, zoom: 1 });
+    renderer.beginScreenSpace();
+
+    // Subtle ancient courtyard floor border & Bagua center seal
+    renderer.drawScreenRect({
+      x: 16,
+      y: 16,
+      width: width - 32,
+      height: height - 32,
+      fillColor: "#171C28",
+      strokeColor: "#B8974A",
+      lineWidth: 2,
+      alpha: 0.92,
+    });
+    renderer.drawRing({
+      x: width / 2,
+      y: height / 2,
+      radius: 82 + Math.sin(this.tickCounter * 0.05) * 3,
+      strokeColor: "#B8974A",
+      lineWidth: 2,
+      alpha: 0.28,
+    });
+    renderer.drawScreenText({
+      x: width / 2,
+      y: 32,
+      text: "宗门洞府 · 五行修仙秘境",
+      color: "#F5D042",
+      font: "bold 16px ui-monospace, Menlo, Consolas, monospace",
+      align: "center",
+    });
+
+    const hub = this.metaManager.buildHubSnapshot(this.bundle);
+    renderer.drawScreenText({
+      x: width / 2,
+      y: 56,
+      text: `永久道源：${hub.daoEssence}   累计历练：${hub.totalRuns}   最高层数：${hub.bestFloor}`,
+      color: "#CBD5E1",
+      font: "11px ui-monospace, Menlo, Consolas, monospace",
+      align: "center",
+    });
+
+    // 4 Character showcase tiles on canvas (cleanly sits behind DOM Hub UI)
+    const cardW = 122;
+    const gap = 12;
+    const startX = Math.round((width - (cardW * hub.characters.length + gap * Math.max(0, hub.characters.length - 1))) / 2);
+    hub.characters.forEach((ch, idx) => {
+      const cx = startX + idx * (cardW + gap);
+      const cy = 92;
+      const isSelected = ch.id === hub.selectedCharacterId;
+      const pal = WUXING_PALETTE[ch.spiritRoot];
+      renderer.drawScreenRect({
+        x: cx,
+        y: cy,
+        width: cardW,
+        height: 112,
+        fillColor: isSelected ? "#1F2937" : "#131722",
+        strokeColor: isSelected ? "#F5D042" : ch.unlocked ? pal.outline : "#334155",
+        lineWidth: isSelected ? 2 : 1,
+        alpha: ch.unlocked ? 0.95 : 0.6,
+      });
+      renderer.drawScreenText({
+        x: cx + cardW / 2,
+        y: cy + 12,
+        text: ch.name,
+        color: ch.unlocked ? pal.core : "#94A3B8",
+        font: "bold 11px ui-monospace, Menlo, Consolas, monospace",
+        align: "center",
+      });
+      renderer.drawScreenText({
+        x: cx + cardW / 2,
+        y: cy + 32,
+        text: ch.sectTitle,
+        color: "#94A3B8",
+        font: "10px ui-monospace, Menlo, Consolas, monospace",
+        align: "center",
+      });
+      renderer.drawScreenText({
+        x: cx + cardW / 2,
+        y: cy + 54,
+        text: ch.maxHp === 0 ? `纯罡气 ${ch.startingArmor}` : `气血 ${ch.maxHp / 2} / 罡 ${ch.startingArmor}`,
+        color: "#E2E8F0",
+        font: "10px ui-monospace, Menlo, Consolas, monospace",
+        align: "center",
+      });
+      renderer.drawScreenText({
+        x: cx + cardW / 2,
+        y: cy + 74,
+        text: ch.starterWeaponName,
+        color: pal.outline,
+        font: "10px ui-monospace, Menlo, Consolas, monospace",
+        align: "center",
+      });
+      renderer.drawScreenText({
+        x: cx + cardW / 2,
+        y: cy + 92,
+        text: isSelected ? "【已选定】" : ch.unlocked ? "已解锁" : "未解锁",
+        color: isSelected ? "#F5D042" : ch.unlocked ? "#4ADE80" : "#F87171",
+        font: "bold 10px ui-monospace, Menlo, Consolas, monospace",
+        align: "center",
+      });
+    });
+
+    renderer.endFrame();
+  }
+
+  private handleActiveItemPress(): void {
+    let targetLockedChest: SpiritChestRuntime | null = null;
+
+    const act = this.activeItemSystem.tryActivate({
+      playerX: this.player.x,
+      playerY: this.player.y,
+      projectilePool: this.projectilePool,
+      canActivateEffect: (effectType, params) => {
+        if (effectType === "lockpick_chest") {
+          const rangePx = typeof params.rangePx === "number" ? params.rangePx : 56;
+          let bestDist = rangePx;
+          for (const chest of this.currentRoom.chests) {
+            if (chest.opened || !chest.locked || chest.jammed) continue;
+            const d = Math.hypot(this.player.x - chest.x, this.player.y - chest.y);
+            if (d <= bestDist) {
+              bestDist = d;
+              targetLockedChest = chest;
+            }
+          }
+          if (!targetLockedChest) {
+            this.setBanner("附近无已上锁的灵宝匣", 1600);
+            return false;
+          }
+        }
+        return true;
+      },
+    });
+
+    if (!act.activated) {
+      return;
+    }
+
+    if (act.effectType === "lockpick_chest" && act.lockpick && targetLockedChest) {
+      const chest = targetLockedChest as SpiritChestRuntime;
+      const roll = this.rng.next();
+      if (roll < act.lockpick.successChance) {
+        chest.locked = false;
+        chest.opened = true;
+        this.emitAudioEvent({ type: "chest_open" });
+        this.spawnChestReward(this.currentRoom, chest);
+        this.gameFeel.spawnShockwave(chest.x, chest.y, 48, WUXING_PALETTE.wood.outline, 220);
+        this.setBanner("玄机破禁符显灵！免费解封灵宝匣（未耗玉钥）", 2400);
+      } else {
+        chest.jammed = true;
+        this.emitAudioEvent({ type: "player_hurt", armorBroken: false });
+        this.gameFeel.spawnShockwave(chest.x, chest.y, 34, "#EF4444", 180);
+        this.setBanner("玄机破禁符反噬！该灵宝匣已锁死无法再启", 2400);
+      }
+      return;
+    }
+
+    if (act.effectType === "time_slow_field" && act.slowField) {
+      this.slowFields.push({
+        id: `slow_${this.nextZoneId++}`,
+        x: this.player.x,
+        y: this.player.y,
+        radiusPx: act.slowField.radiusPx,
+        remainingMs: act.slowField.durationMs,
+        durationMs: act.slowField.durationMs,
+        enemySlowMultiplier: act.slowField.enemySlowMultiplier,
+        bulletSlowMultiplier: act.slowField.bulletSlowMultiplier,
+      });
+      this.emitAudioEvent({ type: "blank" });
+      this.gameFeel.spawnShockwave(
+        this.player.x,
+        this.player.y,
+        act.slowField.radiusPx,
+        WUXING_PALETTE.earth.outline,
+        260,
+      );
+      if (act.bannerText) {
+        this.setBanner(act.bannerText, 2200);
+      }
+      return;
+    }
+
+    this.emitAudioEvent({ type: "blank" });
+    this.gameFeel.spawnShockwave(
+      this.player.x,
+      this.player.y,
+      Math.max(48, act.clearRadiusPx),
+      WUXING_PALETTE.metal.outline,
+      240,
+    );
+    this.gameFeel.triggerDirectionalShake(0, -1, 3, 100);
+    if (act.bannerText) {
+      this.setBanner(act.bannerText, 2200);
+    }
+  }
+
+  private stepSlowFields(dtMs: number): void {
+    // Reset external slow multiplier on all enemies first
+    for (const enemy of this.enemySystem.allEnemies) {
+      enemy.externalSlowMultiplier = 1;
+    }
+
+    for (let i = this.slowFields.length - 1; i >= 0; i--) {
+      const field = this.slowFields[i]!;
+      field.remainingMs -= dtMs;
+      if (field.remainingMs <= 0) {
+        this.slowFields.splice(i, 1);
+        continue;
+      }
+      for (const enemy of this.enemySystem.allEnemies) {
+        if (!enemy.alive) continue;
+        if (Math.hypot(enemy.x - field.x, enemy.y - field.y) <= field.radiusPx + Math.max(enemy.halfW, enemy.halfH)) {
+          enemy.externalSlowMultiplier = Math.min(
+            enemy.externalSlowMultiplier,
+            field.enemySlowMultiplier,
+          );
+        }
+      }
+    }
+  }
+
+  private stepTerrainSystem(dtMs: number): void {
+    const events = this.currentRoom.terrainSystem.step(dtMs, {
+      playerX: this.player.x,
+      playerY: this.player.y,
+      playerInvulnerable: this.dodgeRoll.isInvulnerable,
+      playerAirborne: this.dodgeRoll.isAirborne,
+      spikesExtended: this.spikesExtended,
+      enemies: this.enemySystem.allEnemies,
+    });
+
+    if (events.poisonPlayerDamage > 0 && !this.dodgeRoll.isInvulnerable && this.player.hurtInvulnMs <= 0) {
+      this.applyPlayerDamage(events.poisonPlayerDamage);
+      this.setBanner("毒瘴侵体！气血受损", 1500);
+    }
+
+    // Spirit Pool wets enemies: extinguishes active fire burns and refreshes water mark
+    for (const enemy of events.poolWetEnemies) {
+      if (!enemy.alive) continue;
+      if (enemy.elementState.activeDots.length > 0) {
+        enemy.elementState.activeDots.length = 0;
+      }
+      if (!enemy.elementState.activeMark || enemy.elementState.activeMark.element === "water") {
+        enemy.elementState.activeMark = { element: "water", stacks: 1, remainingMs: 2200 };
+      }
+    }
+
+    // Burning Spirit Oil ticks fire damage + attaches fire mark
+    for (const hit of events.oilBurnHits) {
+      if (!hit.enemy.alive) continue;
+      const died = hit.enemy.takeDamage(hit.damage);
+      this.activeItemSystem.addDamageCharge(hit.damage);
+      if (died) {
+        this.onEnemyDefeated(hit.enemy);
+      } else {
+        const st = this.elementEngine.processElementStatus({
+          targetState: hit.enemy.elementState,
+          incoming: { element: "fire", durationMs: 3000, stacks: 1 },
+          triggerDamage: hit.damage,
+          attackerBonuses: this.getEffectiveElementalBonuses(),
+          reactionModifiers: this.reactionModifiers,
+        });
+        if (st.action === "reacted" && st.reaction) {
+          const rk = this.executeReactionEffect(hit.enemy, st.reaction);
+          if (rk) this.onEnemyDefeated(hit.enemy);
+        }
+      }
+    }
+
+    // Poison Mist & Spike Array enemy hits
+    for (const hit of [...events.poisonEnemyHits, ...events.spikeEnemyHits]) {
+      if (!hit.enemy.alive) continue;
+      const died = hit.enemy.takeDamage(hit.damage);
+      if (died) {
+        this.onEnemyDefeated(hit.enemy);
+      }
+    }
+  }
+
+  private triggerSpiritPoolConduction(
+    wx: number,
+    wy: number,
+    triggerElement: "water" | "metal",
+    baseDamage: number,
+  ): void {
+    const res = this.currentRoom.terrainSystem.conductSpiritPoolAtWorld(
+      wx,
+      wy,
+      triggerElement,
+      baseDamage,
+    );
+    if (!res.triggered || res.clusterId === null) {
+      return;
+    }
+
+    this.emitAudioEvent({ type: "element_reaction", reactionId: "react_hanfeng" });
+    this.gameFeel.spawnShockwave(wx, wy, 48, "#38BDF8", 220);
+
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (!enemy.alive) continue;
+      if (!this.currentRoom.terrainSystem.isEnemyInCluster(enemy, res.clusterId)) continue;
+      this.elementEngine.applySlow(enemy.elementState, res.slowMultiplier, res.slowDurationMs);
+      const died = enemy.takeDamage(res.damage);
+      this.activeItemSystem.addDamageCharge(res.damage);
+      if (died) {
+        this.onEnemyDefeated(enemy);
+      } else {
+        const st = this.elementEngine.processElementStatus({
+          targetState: enemy.elementState,
+          incoming: { element: triggerElement, durationMs: 2600, stacks: 1 },
+          triggerDamage: res.damage,
+          attackerBonuses: this.getEffectiveElementalBonuses(),
+          reactionModifiers: this.reactionModifiers,
+        });
+        if (st.action === "reacted" && st.reaction) {
+          const rk = this.executeReactionEffect(enemy, st.reaction);
+          if (rk) this.onEnemyDefeated(enemy);
+        }
+      }
+    }
+  }
+
+  private stepFireCrow(dtSec: number): void {
+    if (!this.fireCrow) return;
+    this.fireCrow.orbitAngleRad += dtSec * 2.6;
+
+    // If a disguised mimic is in the room, hover near it to warn player; otherwise follow player
+    let targetX = this.player.x + Math.cos(this.fireCrow.orbitAngleRad) * 20;
+    let targetY = this.player.y + Math.sin(this.fireCrow.orbitAngleRad) * 14 - 12;
+
+    const disguisedMimic = this.enemySystem.allEnemies.find(
+      (e) => e.alive && e.isMimicDisguised,
+    );
+    if (disguisedMimic) {
+      if (!disguisedMimic.warnedByFamiliar) {
+        disguisedMimic.warnedByFamiliar = true;
+        this.fireCrow.warnedMimicId = disguisedMimic.id;
+        this.setBanner("灵宠火鸦示警：前方宝箱暗藏妖气！", 2400);
+      }
+      targetX = disguisedMimic.x + Math.cos(this.fireCrow.orbitAngleRad * 1.4) * 16;
+      targetY = disguisedMimic.y - 18;
+    } else {
+      this.fireCrow.warnedMimicId = null;
+    }
+
+    const lerp = Math.min(1, dtSec * 8);
+    this.fireCrow.x += (targetX - this.fireCrow.x) * lerp;
+    this.fireCrow.y += (targetY - this.fireCrow.y) * lerp;
+  }
+
+  public updateFireCrowMimicScan(): boolean {
+    if (!this.fireCrow) return false;
+    let warned = false;
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (enemy.alive && enemy.isMimicDisguised) {
+        enemy.warnedByFamiliar = true;
+        this.fireCrow.warnedMimicId = enemy.id;
+        warned = true;
+      }
+    }
+    if (warned) {
+      this.setBanner("灵宠火鸦示警：前方宝箱暗藏妖气！", 2400);
+    }
+    return warned;
+  }
+
+  private tryFireCrowRoomClearDig(room: RoomRuntimeState): boolean {
+    if (!this.fireCrow) return false;
+    if (this.rng.next() >= 0.45) {
+      return false;
+    }
+    const supplyPool = [
+      "item_spirit_heart_half",
+      "item_qi_armor",
+      "item_jade_key",
+      "item_blank_talisman",
+      "item_ammo_pouch",
+    ] as const;
+    const pickedId = supplyPool[this.rng.int(0, supplyPool.length - 1)]!;
+    const dropX = Math.max(36, Math.min(room.world.widthPx - 36, this.fireCrow.x));
+    const dropY = Math.max(36, Math.min(room.world.heightPx - 36, this.fireCrow.y + 8));
+    this.spawnPickup(room, pickedId, dropX, dropY, 1);
+    this.gameFeel.spawnShockwave(dropX, dropY, 32, WUXING_PALETTE.fire.outline, 200);
+    return true;
+  }
+
+  private recalculateSynergies(showBanner: boolean): void {
+    const result = this.synergyEngine.recalculate({
+      weapons: this.weaponSystem.allSlots.map((s) => s.config),
+      passiveItems: this.ownedPassiveItems,
+      activeItems: this.activeItemSystem.allEquippedItems,
+    });
+
+    // Apply synergy cooldown reductions to active items & dodge roll
+    this.activeItemSystem.setCooldownReductionRatio(result.effects.activeCooldownReductionRatio);
+    this.dodgeRoll.setCooldownReductionRatio(result.effects.dodgeCooldownReductionRatio);
+    this.recomputeCurseLevel();
+
+    if (showBanner && result.newlyActivated.length > 0) {
+      const names = result.newlyActivated.map((s) => s.name).join(" / ");
+      this.emitAudioEvent({ type: "chest_open" });
+      this.setBanner(`法宝羁绊激活 · ${names}`, 2800);
+    }
+  }
+
+  private recomputeCurseLevel(): void {
+    let itemCurse = 0;
+    for (const it of this.ownedPassiveItems) {
+      itemCurse += it.curseDelta ?? 0;
+    }
+    const synCurse = this.synergyEngine?.effects.curseDelta ?? 0;
+    this.curseLevel = Math.max(0, Math.round(this.baseCurseLevel + itemCurse + synCurse));
   }
 
   private renderExitFormation(renderer: IRenderer): void {
@@ -3041,19 +4141,70 @@ export class FloorRunSimulation {
     for (const enemy of this.enemySystem.allEnemies) {
       if (!enemy.alive && enemy.deathAnimRemainingMs <= 0) continue;
 
-      // Ground marker telegraph (Boss summon_wood_guards)
+      // Ground marker telegraph (Boss summon / Formation Controller hazard_zone / Summoner)
       if (
         enemy.alive &&
         enemy.aiState === "TELEGRAPH" &&
         enemy.activePattern?.telegraphStyle === "ground_marker"
       ) {
+        const markerPos =
+          enemy.activePattern.patternType === "hazard_zone" && enemy.hazardZoneTargetPos
+            ? enemy.hazardZoneTargetPos
+            : { x: enemy.x, y: enemy.y };
+        renderer.drawRing({
+          x: markerPos.x,
+          y: markerPos.y,
+          radius: 36 + Math.sin(this.tickCounter * 0.3) * 4,
+          strokeColor:
+            enemy.activePattern.patternType === "hazard_zone"
+              ? "#EF4444"
+              : WUXING_PALETTE[enemy.element].outline,
+          lineWidth: 2,
+          alpha: 0.85,
+        });
+      }
+
+      // Disguised Mimic renders as a chest; Fire Crow adds pulsing crimson alert ring!
+      if (enemy.alive && enemy.isMimicDisguised) {
+        renderer.drawSprite({
+          spriteId: "spr_prop_spirit_chest",
+          animation: "treasure_closed",
+          frameIndex: 0,
+          x: enemy.x,
+          y: enemy.y,
+          outlineOverride: enemy.warnedByFamiliar ? "#EF4444" : undefined,
+          fallbackOverride: {
+            shape: "rect",
+            fillColor: "#059669",
+            outlineColor: enemy.warnedByFamiliar ? "#EF4444" : "#0F172A",
+            widthPx: 22,
+            heightPx: 20,
+          },
+        });
+        if (enemy.warnedByFamiliar) {
+          renderer.drawRing({
+            x: enemy.x,
+            y: enemy.y,
+            radius: 16 + Math.sin(this.tickCounter * 0.28) * 3,
+            strokeColor: "#EF4444",
+            lineWidth: 2,
+            alpha: 0.9,
+          });
+          renderer.drawRect({ x: enemy.x - 1, y: enemy.y - 22, width: 2, height: 6, fillColor: "#EF4444" });
+          renderer.drawRect({ x: enemy.x - 1, y: enemy.y - 14, width: 2, height: 2, fillColor: "#FEF08A" });
+        }
+        continue;
+      }
+
+      // Cursed elite crimson-violet aura ring
+      if (enemy.alive && enemy.isCursedElite) {
         renderer.drawRing({
           x: enemy.x,
           y: enemy.y,
-          radius: 36 + Math.sin(this.tickCounter * 0.3) * 4,
-          strokeColor: WUXING_PALETTE.wood.outline,
-          lineWidth: 2,
-          alpha: 0.85,
+          radius: Math.max(enemy.halfW, enemy.halfH) + 7,
+          strokeColor: "#A855F7",
+          lineWidth: 1.5,
+          alpha: 0.8,
         });
       }
 
@@ -3129,15 +4280,15 @@ export class FloorRunSimulation {
     const x = enemy.x - barW / 2;
     const y = enemy.y - enemy.halfH - 7;
 
-    if (enemy.hp < enemy.config.stats.maxHp || enemy.shieldHp > 0) {
-      const hpRatio = enemy.hp / Math.max(1, enemy.config.stats.maxHp);
+    if (enemy.hp < enemy.maxHp || enemy.shieldHp > 0) {
+      const hpRatio = enemy.hp / Math.max(1, enemy.maxHp);
       renderer.drawRect({ x, y, width: barW, height: 3, fillColor: "#0F172A" });
       renderer.drawRect({
         x,
         y,
         width: Math.max(1, Math.round(barW * hpRatio)),
         height: 3,
-        fillColor: "#EF4444",
+        fillColor: enemy.isCursedElite ? "#C084FC" : "#EF4444",
       });
     }
 
@@ -3297,6 +4448,31 @@ export class FloorRunSimulation {
         width: Math.round(barW * this.weaponSystem.reloadProgress),
         height: 3,
         fillColor: PALETTE.ui.accent,
+      });
+    } else if (activeSlot.isOverheatWeapon && activeSlot.heat > 0) {
+      const barW = TILE_SIZE;
+      const bx = this.player.x - barW / 2;
+      const by = this.player.y - 18;
+      renderer.drawRect({ x: bx, y: by, width: barW, height: 3, fillColor: "#0F172A" });
+      renderer.drawRect({
+        x: bx,
+        y: by,
+        width: Math.max(1, Math.round(barW * (activeSlot.heat / 100))),
+        height: 3,
+        fillColor: activeSlot.overheated ? "#EF4444" : "#F59E0B",
+      });
+    } else if (activeSlot.config.fireMode === "charge" && activeSlot.chargeMs > 0) {
+      const progress = this.weaponSystem.getChargeProgress01();
+      const barW = TILE_SIZE;
+      const bx = this.player.x - barW / 2;
+      const by = this.player.y - 18;
+      renderer.drawRect({ x: bx, y: by, width: barW, height: 3, fillColor: "#0F172A" });
+      renderer.drawRect({
+        x: bx,
+        y: by,
+        width: Math.max(1, Math.round(barW * progress)),
+        height: 3,
+        fillColor: progress >= 1 ? "#FDE047" : WUXING_PALETTE.fire.outline,
       });
     }
   }

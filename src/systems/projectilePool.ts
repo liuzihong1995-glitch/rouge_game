@@ -16,6 +16,7 @@ export interface ProjectileEntity {
   remainingLifeMs: number;
   remainingPierce: number;
   remainingBounces: number;
+  homingStrengthDegPerSec: number;
   hitEntityIds: Set<string>;
 }
 
@@ -81,6 +82,7 @@ export class ProjectilePool {
         remainingLifeMs: 0,
         remainingPierce: 0,
         remainingBounces: 0,
+        homingStrengthDegPerSec: 0,
         hitEntityIds: new Set<string>(),
       };
       // Push in reverse so index 0 is popped first
@@ -134,6 +136,7 @@ export class ProjectilePool {
     p.remainingLifeMs = params.config.lifetimeMs;
     p.remainingPierce = params.config.pierceCount;
     p.remainingBounces = params.config.bounceCount;
+    p.homingStrengthDegPerSec = params.config.homingStrengthDegPerSec ?? 0;
     p.hitEntityIds.clear();
 
     this.activeCounter += 1;
@@ -159,6 +162,7 @@ export class ProjectilePool {
     projectile.vx = 0;
     projectile.vy = 0;
     projectile.remainingLifeMs = 0;
+    projectile.homingStrengthDegPerSec = 0;
     projectile.hitEntityIds.clear();
 
     this.activeCounter -= 1;

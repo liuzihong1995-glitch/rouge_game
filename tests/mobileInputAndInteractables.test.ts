@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FIXED_DT } from "../src/engine/constants.js";
 import {
   DualInputController,
+  SYNTHETIC_MOUSE_IGNORE_WINDOW_MS,
   TOUCH_AIM_DEADZONE,
   TOUCH_MOVE_DEADZONE,
   resolveTouchLayoutFromEnv,
@@ -287,5 +288,92 @@ describe("Mobile Touch Input Fusion, Auto-Aim Assist & Nearby Interactables", ()
     const exitHint = sim.buildHudSnapshot().nearbyInteractable;
     expect(exitHint?.kind).toBe("exit");
     expect(exitHint?.label).toContain("传送阵");
+  });
+
+  it("guarantees tryInteract() and detectNearbyInteractable() always target the exact same entity on overlapping candidates", () => {
+    const sim = new FloorRunSimulation(REAL_BUNDLE, { seed: 950 });
+    const treasureRoom = [...sim.rooms.values()].find((r) => r.node.roomType === "treasure")!;
+    sim.enterRoom(treasureRoom.node.id);
+    const chest = treasureRoom.chests[0]!;
+
+    // Place a flippable table slightly closer than the chest -> BOTH hint and tryInteract must select table!
+    treasureRoom.tableSystem.addTable({
+      id: "overlap_table",
+      propType: "stone_table",
+      x: chest.x,
+      y: chest.y + 18,
+      widthPx: 24,
+      heightPx: 24,
+      state: "INTACT_FLAT",
+      flipDirection: null,
+      durability: 8,
+      maxDurability: 8,
+      flipClearRadiusPx: 48,
+      hitFlashMs: 0,
+    });
+
+    // Stand right between table and chest, closer to table
+    sim.player.x = chest.x;
+    sim.player.y = chest.y + 20;
+    const hintBefore = sim.detectNearbyInteractable();
+    expect(hintBefore?.kind).toBe("table");
+    const interacted1 = sim.tryInteract();
+    expect(interacted1?.kind).toBe("table");
+    expect(chest.opened).toBe(false);
+
+    // Now table is flipped, so BOTH hint and tryInteract resolve to chest!
+    const hintAfter = sim.detectNearbyInteractable();
+    expect(hintAfter?.kind).toBe("chest");
+    const interacted2 = sim.tryInteract();
+    expect(interacted2?.kind).toBe("chest");
+    expect(chest.opened).toBe(true);
+  });
+
+  it("filters browser-synthesized mousemove/mousedown events within the post-touch ignore window", () => {
+    let fakeNow = 1000;
+    const ctrl = new DualInputController({
+      screenToWorld: (x, y) => ({ x, y }),
+      initialIsTouchLayout: true,
+      initialAutoAimEnabled: true,
+      nowFn: () => fakeNow,
+    });
+
+    // Touch aim sets touch aim source & records timestamp at t=1000
+    ctrl.setTouchAim({ x: 0, y: 0 }, true);
+    expect(ctrl.isWithinSyntheticMouseWindow()).toBe(true);
+
+    // Synthetic mousemove & mousedown 100ms later MUST be ignored so auto-aim isn't hijacked!
+    fakeNow = 1100;
+    expect(ctrl.setMouseCanvasPos(12, 34)).toBe(false);
+    expect(ctrl.setMouseButton(0, true)).toBe(false);
+
+    const snapDuringWindow = ctrl.consumeTickSnapshot({
+      playerX: 200,
+      playerY: 200,
+      playerFacingAngleRad: 0,
+      nearestEnemyPos: { x: 260, y: 200 },
+      isTouchLayout: true,
+      autoAimEnabled: true,
+    });
+    // Aim still locks onto enemy (260, 200), NOT synthetic mouse (12, 34)
+    expect(snapDuringWindow.aimWorldX).toBe(260);
+    expect(snapDuringWindow.aimWorldY).toBe(200);
+
+    // Once past SYNTHETIC_MOUSE_IGNORE_WINDOW_MS and touch firing stopped, real mouse resumes cleanly
+    ctrl.setTouchAim({ x: 0, y: 0 }, false);
+    fakeNow += SYNTHETIC_MOUSE_IGNORE_WINDOW_MS + 50;
+    expect(ctrl.isWithinSyntheticMouseWindow()).toBe(false);
+    expect(ctrl.setMouseCanvasPos(410, 290)).toBe(true);
+
+    const snapAfterWindow = ctrl.consumeTickSnapshot({
+      playerX: 200,
+      playerY: 200,
+      playerFacingAngleRad: 0,
+      nearestEnemyPos: { x: 260, y: 200 },
+      isTouchLayout: false,
+      autoAimEnabled: false,
+    });
+    expect(snapAfterWindow.aimWorldX).toBe(410);
+    expect(snapAfterWindow.aimWorldY).toBe(290);
   });
 });

@@ -7,6 +7,7 @@ import {
 import { loadGameDataFromFetch, normalizeBaseUrl } from "./engine/dataLoader.js";
 import { BrowserInputManager, resolveTouchLayoutFromEnv } from "./engine/input.js";
 import { GameLoop } from "./engine/loop.js";
+import { MetaProgressionManager } from "./engine/metaProgression.js";
 import { Canvas2DRenderer } from "./engine/renderer/Canvas2DRenderer.js";
 import {
   mountGameUi,
@@ -58,6 +59,7 @@ function parseUrlParams(): {
   seed: number | string;
   allWeapons: boolean;
   debug: boolean;
+  skipHub: boolean;
 } {
   const params = new URLSearchParams(window.location.search);
   const seedParam = params.get("seed");
@@ -70,6 +72,7 @@ function parseUrlParams(): {
     seed,
     allWeapons: params.get("allWeapons") === "1",
     debug: params.get("debug") === "1",
+    skipHub: params.get("skipHub") === "1",
   };
 }
 
@@ -134,6 +137,10 @@ async function bootstrap(): Promise<void> {
     ? ["wpn_qingfeng_sword", "wpn_lihuo_fan", "wpn_guishui_staff"]
     : undefined;
 
+  const metaManager = new MetaProgressionManager({
+    config: bundle.metaUnlocks,
+  });
+
   const simulation = new FloorRunSimulation(bundle, {
     seed: urlOpts.seed,
     viewportWidthPx: LOGICAL_WIDTH,
@@ -143,6 +150,8 @@ async function bootstrap(): Promise<void> {
     isTouchLayout,
     autoAimEnabled: initialAutoAim,
     audioMuted: audio.isMuted,
+    startInHub: !urlOpts.skipHub,
+    metaManager,
   });
 
   const renderer = new Canvas2DRenderer(canvas, {
@@ -209,8 +218,42 @@ async function bootstrap(): Promise<void> {
     onRestart: () => {
       audio.unlock();
       audio.playSfx("sfx_ui_click");
+      input.clearAllHeld();
       const nextSeed = (Date.now() ^ (simulation.seed * 2654435761)) >>> 0;
       simulation.restartRun(nextSeed);
+      audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      pushSnapshot();
+    },
+    onSelectCharacter: (characterId: string) => {
+      audio.unlock();
+      if (simulation.selectHubCharacter(characterId)) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onStartRun: () => {
+      audio.unlock();
+      audio.playSfx("sfx_ui_click");
+      input.clearAllHeld();
+      const nextSeed = (Date.now() ^ (simulation.seed * 2654435761)) >>> 0;
+      simulation.startRunFromHub(nextSeed);
+      audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      pushSnapshot();
+    },
+    onPurchaseMetaUnlock: (unlockId: string) => {
+      audio.unlock();
+      if (simulation.purchaseMetaUnlock(unlockId)) {
+        audio.playSfx("sfx_chest_open");
+      } else {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onReturnToHub: () => {
+      audio.unlock();
+      audio.playSfx("sfx_ui_click");
+      input.clearAllHeld();
+      simulation.returnToHub();
       audio.setBgmTrack(resolveBgmForSimulation(simulation));
       pushSnapshot();
     },
@@ -239,6 +282,7 @@ async function bootstrap(): Promise<void> {
       audio.unlock();
       const next = simulation.toggleAutoAim();
       input.setAutoAimEnabled(next);
+      metaManager.setAutoAimEnabled(next);
       writePersistedMetaPref({ autoAimEnabled: next });
       pushSnapshot();
     },
@@ -246,6 +290,7 @@ async function bootstrap(): Promise<void> {
       audio.unlock();
       const muted = audio.toggleMute();
       simulation.setAudioMuted(muted);
+      metaManager.setAudioMuted(muted);
       if (!muted) {
         audio.playSfx("sfx_ui_click");
       }

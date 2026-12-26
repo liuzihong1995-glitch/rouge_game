@@ -31,10 +31,29 @@ export interface EnemySummonEvent {
   count: number;
 }
 
+export interface EnemyHazardZoneSpawnEvent {
+  enemy: EnemyEntity;
+  x: number;
+  y: number;
+  radiusPx: number;
+  durationMs: number;
+  damage: number;
+  element: ElementType;
+}
+
+export interface EnemyShieldRefreshEvent {
+  caster: EnemyEntity;
+  target: EnemyEntity;
+}
+
 export interface EnemyStepEvents {
   summons: EnemySummonEvent[];
   killedByDot: EnemyEntity[];
   dashImpacts: Array<{ enemy: EnemyEntity; x: number; y: number }>;
+  hazardZonesSpawned: EnemyHazardZoneSpawnEvent[];
+  shieldRefreshes: EnemyShieldRefreshEvent[];
+  chargerDetonations: Array<{ enemy: EnemyEntity; x: number; y: number }>;
+  pitFalls: EnemyEntity[];
 }
 
 export class EnemyEntity implements BlankAffectableEnemy {
@@ -43,6 +62,7 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public x: number;
   public y: number;
   public hp: number;
+  public maxHp: number;
   public alive = true;
   public facingAngleRad = Math.PI;
   public hitFlashMs = 0;
@@ -51,10 +71,21 @@ export class EnemyEntity implements BlankAffectableEnemy {
 
   // WuXing elemental shield & status mark state
   public shieldHp: number;
-  public readonly maxShieldHp: number;
-  public readonly shieldElement: WuXingElement | null;
+  public maxShieldHp: number;
+  public shieldElement: WuXingElement | null;
   public shieldRegenTimerMs = 0;
   public readonly elementState: TargetElementState;
+
+  // P3-B enemy role, curse elite, mimic disguise, abyss & slow-field flags
+  public isMimicDisguised: boolean;
+  public warnedByFamiliar = false;
+  public isCursedElite = false;
+  public isFlying = false;
+  public pitFallKilled = false;
+  public detonatedSelf = false;
+  public externalSlowMultiplier = 1;
+  public spiralBaseAngleRad = 0;
+  public hazardZoneTargetPos: Vec2 | null = null;
 
   public aiState: EnemyAiState = "MOVE";
   public stateTimerMs = 0;
@@ -85,13 +116,15 @@ export class EnemyEntity implements BlankAffectableEnemy {
     this.config = config;
     this.x = x;
     this.y = y;
-    this.hp = config.stats.maxHp;
+    this.maxHp = config.stats.maxHp;
+    this.hp = this.maxHp;
 
     const shieldCfg = config.elementalShield ?? null;
     this.maxShieldHp = shieldCfg ? shieldCfg.maxShieldHp : 0;
     this.shieldHp = this.maxShieldHp;
     this.shieldElement = shieldCfg ? shieldCfg.element : null;
     this.elementState = createTargetElementState();
+    this.isMimicDisguised = config.role === "mimic";
   }
 
   public get element(): ElementType {
@@ -111,7 +144,47 @@ export class EnemyEntity implements BlankAffectableEnemy {
   }
 
   public get hpRatio(): number {
-    return this.hp / Math.max(1, this.config.stats.maxHp);
+    return this.hp / Math.max(1, this.maxHp);
+  }
+
+  public awakenMimic(): boolean {
+    if (!this.isMimicDisguised) {
+      return false;
+    }
+    this.isMimicDisguised = false;
+    this.aiState = "MOVE";
+    this.attackCooldownMs = 350;
+    this.hitFlashMs = 60;
+    return true;
+  }
+
+  public promoteToCursedElite(): void {
+    if (this.isCursedElite || this.config.isBoss) {
+      return;
+    }
+    this.isCursedElite = true;
+    this.maxHp = Math.round(this.maxHp * 1.45);
+    this.hp = this.maxHp;
+  }
+
+  public refreshElementalShield(
+    fallbackElement: WuXingElement = "wood",
+    fallbackAmount = 25,
+  ): boolean {
+    if (!this.alive) return false;
+    if (this.maxShieldHp > 0) {
+      if (this.shieldHp >= this.maxShieldHp) {
+        return false;
+      }
+      this.shieldHp = this.maxShieldHp;
+      this.shieldRegenTimerMs = 0;
+      return true;
+    }
+    this.maxShieldHp = Math.max(10, fallbackAmount);
+    this.shieldHp = this.maxShieldHp;
+    this.shieldElement = this.config.element !== "none" ? this.config.element : fallbackElement;
+    this.shieldRegenTimerMs = 0;
+    return true;
   }
 
   /**
@@ -173,6 +246,9 @@ export class EnemyEntity implements BlankAffectableEnemy {
     if (!this.alive || amount <= 0) {
       return false;
     }
+    if (this.isMimicDisguised) {
+      this.awakenMimic();
+    }
     this.hp -= amount;
     this.hitFlashMs = 42;
     const resist = Math.min(1, Math.max(0, this.config.stats.knockbackResistance));
@@ -233,6 +309,7 @@ export interface EnemyMoveResolver {
     halfH: number,
     allowPits: boolean,
   ): Vec2;
+  isOverPit?: (x: number, y: number) => boolean;
 }
 
 /**
@@ -299,6 +376,10 @@ export class EnemySystem {
       summons: [],
       killedByDot: [],
       dashImpacts: [],
+      hazardZonesSpawned: [],
+      shieldRefreshes: [],
+      chargerDetonations: [],
+      pitFalls: [],
     };
 
     for (const enemy of this.enemies) {
@@ -364,6 +445,15 @@ export class EnemySystem {
       const distToPlayer = Math.hypot(toPlayerX, toPlayerY);
       const angleToPlayer = Math.atan2(toPlayerY, toPlayerX);
 
+      // Dormant disguised Mimic stays still as a chest until player approaches, interacts, or hits it
+      if (enemy.isMimicDisguised) {
+        if (distToPlayer <= 42) {
+          enemy.awakenMimic();
+        } else {
+          continue;
+        }
+      }
+
       if (enemy.aiState === "STUNNED") {
         enemy.stateTimerMs -= dtMs;
         if (enemy.stateTimerMs <= 0) {
@@ -379,8 +469,9 @@ export class EnemySystem {
         }
       } else if (enemy.aiState === "DASH") {
         enemy.isMoving = true;
-        const dashDx = enemy.dashVx * dtSec;
-        const dashDy = enemy.dashVy * dtSec;
+        const slowFactor = Math.max(0.15, enemy.externalSlowMultiplier);
+        const dashDx = enemy.dashVx * slowFactor * dtSec;
+        const dashDy = enemy.dashVy * slowFactor * dtSec;
         const beforeX = enemy.x;
         const beforeY = enemy.y;
         const nextPos = moveResolver.moveActor(
@@ -394,6 +485,22 @@ export class EnemySystem {
         );
         enemy.x = nextPos.x;
         enemy.y = nextPos.y;
+
+        // Charger Bomber self-detonates on close player proximity during dash
+        if (
+          enemy.config.role === "charger" &&
+          Math.hypot(playerPos.x - enemy.x, playerPos.y - enemy.y) <= enemy.halfW + 14
+        ) {
+          enemy.detonatedSelf = true;
+          enemy.hp = 0;
+          enemy.alive = false;
+          enemy.activePattern = null;
+          enemy.dashVx = 0;
+          enemy.dashVy = 0;
+          enemy.deathAnimRemainingMs = 240;
+          events.chargerDetonations.push({ enemy, x: enemy.x, y: enemy.y });
+          continue;
+        }
 
         const actualStep = Math.hypot(nextPos.x - beforeX, nextPos.y - beforeY);
         const expectedStep = Math.hypot(dashDx, dashDy);
@@ -419,10 +526,13 @@ export class EnemySystem {
           enemy.telegraphTotalMs > 0
             ? 1 - enemy.stateTimerMs / enemy.telegraphTotalMs
             : 1;
-        // Track player for first 75% of telegraph, then lock angle for fair dodge reaction
+        // Track player for first 75% of telegraph, then lock angle/target for fair dodge reaction
         if (progress < 0.75) {
           enemy.lockedAimAngleRad = angleToPlayer;
           enemy.facingAngleRad = angleToPlayer;
+          if (enemy.activePattern?.patternType === "hazard_zone") {
+            enemy.hazardZoneTargetPos = { x: playerPos.x, y: playerPos.y };
+          }
         }
         enemy.stateTimerMs -= dtMs;
         if (enemy.stateTimerMs <= 0 && enemy.activePattern) {
@@ -450,8 +560,12 @@ export class EnemySystem {
 
         const aggroRange = enemy.config.stats.aggroRangePx ?? 480;
         const preferredRange = enemy.config.stats.preferredRangePx ?? 140;
+        const eliteSpeedMult = enemy.isCursedElite ? 1.15 : 1;
         const speed =
-          enemy.config.stats.moveSpeedPxPerSec * enemy.elementState.slowMultiplier;
+          enemy.config.stats.moveSpeedPxPerSec *
+          eliteSpeedMult *
+          enemy.elementState.slowMultiplier *
+          enemy.externalSlowMultiplier;
 
         if (distToPlayer <= aggroRange && speed > 0) {
           if (distToPlayer > preferredRange + 18) {
@@ -484,6 +598,8 @@ export class EnemySystem {
       }
 
       if (Math.abs(moveDx) > 1e-5 || Math.abs(moveDy) > 1e-5) {
+        const beingKnockedBack = Math.hypot(enemy.knockbackVx, enemy.knockbackVy) > 40;
+        const allowPitPush = beingKnockedBack && !enemy.config.isBoss && !enemy.isFlying;
         const nextPos = moveResolver.moveActor(
           enemy.x,
           enemy.y,
@@ -491,10 +607,27 @@ export class EnemySystem {
           moveDy,
           enemy.halfW,
           enemy.halfH,
-          false,
+          allowPitPush,
         );
         enemy.x = nextPos.x;
         enemy.y = nextPos.y;
+
+        // Abyss push-fall instant kill for non-boss, non-flying regular enemies
+        if (
+          !enemy.config.isBoss &&
+          !enemy.isFlying &&
+          moveResolver.isOverPit?.(enemy.x, enemy.y)
+        ) {
+          enemy.pitFallKilled = true;
+          enemy.hp = 0;
+          enemy.alive = false;
+          enemy.activePattern = null;
+          enemy.knockbackVx = 0;
+          enemy.knockbackVy = 0;
+          enemy.deathAnimRemainingMs = 240;
+          events.pitFalls.push(enemy);
+          continue;
+        }
       }
     }
 
@@ -572,6 +705,22 @@ export class EnemySystem {
       return;
     }
 
+    if (pattern.patternType === "hazard_zone") {
+      const target = enemy.hazardZoneTargetPos ?? { x: enemy.x, y: enemy.y };
+      events.hazardZonesSpawned.push({
+        enemy,
+        x: target.x,
+        y: target.y,
+        radiusPx: 38,
+        durationMs: 3600,
+        damage: 1,
+        element: enemy.element,
+      });
+      enemy.hazardZoneTargetPos = null;
+      this.enterRecovery(enemy, pattern);
+      return;
+    }
+
     if (pattern.patternType === "summon") {
       if (pattern.summonEnemyId) {
         events.summons.push({
@@ -580,8 +729,25 @@ export class EnemySystem {
           count: pattern.summonCount ?? 2,
         });
       }
+      // Support summoners also refresh/grant elemental shield on a nearby ally
+      if (enemy.config.role === "support") {
+        const ally = this.enemies.find(
+          (other) =>
+            other.alive &&
+            other.id !== enemy.id &&
+            !other.isMimicDisguised &&
+            (other.maxShieldHp === 0 || other.shieldHp < other.maxShieldHp),
+        );
+        if (ally && ally.refreshElementalShield(enemy.shieldElement ?? "wood", 25)) {
+          events.shieldRefreshes.push({ caster: enemy, target: ally });
+        }
+      }
       this.enterRecovery(enemy, pattern);
       return;
+    }
+
+    if (pattern.patternType === "spiral") {
+      enemy.spiralBaseAngleRad = enemy.lockedAimAngleRad;
     }
 
     const burstCount = pattern.burstCount ?? 1;
@@ -654,6 +820,23 @@ export class EnemySystem {
 
     if (pattern.patternType === "radial_ring") {
       this.fireRadialRing(enemy, pattern, projectilePool, burstIndex);
+      return;
+    }
+
+    if (pattern.patternType === "spiral") {
+      const bulletCount = Math.max(2, pattern.bulletCount ?? 4);
+      const spawnDist = Math.max(enemy.halfW, enemy.halfH) + 4;
+      const twist = burstIndex * (Math.PI / 6);
+      for (let i = 0; i < bulletCount; i++) {
+        const angle = enemy.spiralBaseAngleRad + twist + (i / bulletCount) * Math.PI * 2;
+        projectilePool.acquire({
+          config: projCfg,
+          ownerId: enemy.id,
+          x: enemy.x + Math.cos(angle) * spawnDist,
+          y: enemy.y + Math.sin(angle) * spawnDist,
+          angleRad: angle,
+        });
+      }
       return;
     }
 

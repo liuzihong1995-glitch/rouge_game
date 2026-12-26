@@ -8,6 +8,20 @@ export interface WeaponSlotState {
   recoilKickPx: number;
   dynamicSpreadDeg: number;
   castAnimRemainingMs: number;
+  /** Overheat mechanic state (e.g. Earth Golemancer's formation disc). */
+  readonly isOverheatWeapon: boolean;
+  heat: number;
+  overheated: boolean;
+  /** Charge weapon state (e.g. Fire Talisman). */
+  chargeMs: number;
+  wasFireHeld: boolean;
+}
+
+export interface WeaponHeatSnapshot {
+  readonly isOverheatWeapon: boolean;
+  readonly heat: number;
+  readonly maxHeat: number;
+  readonly overheated: boolean;
 }
 
 export interface WeaponStatModifiers {
@@ -20,6 +34,9 @@ export interface FiredShotResult {
   fired: boolean;
   emptyClick: boolean;
   startedAutoReload: boolean;
+  overheatedNow?: boolean;
+  chargedShot?: boolean;
+  chargeDamageMultiplier?: number;
   weapon: WeaponConfig;
   projectileConfig: ProjectileConfig | null;
   anglesRad: number[];
@@ -63,6 +80,11 @@ export class WeaponSystem {
       recoilKickPx: 0,
       dynamicSpreadDeg: 0,
       castAnimRemainingMs: 0,
+      isOverheatWeapon: Boolean(config.synergyTags?.includes("overheat")),
+      heat: 0,
+      overheated: false,
+      chargeMs: 0,
+      wasFireHeld: false,
     }));
   }
 
@@ -110,6 +132,11 @@ export class WeaponSystem {
       recoilKickPx: 0,
       dynamicSpreadDeg: 0,
       castAnimRemainingMs: 0,
+      isOverheatWeapon: Boolean(config.synergyTags?.includes("overheat")),
+      heat: 0,
+      overheated: false,
+      chargeMs: 0,
+      wasFireHeld: false,
     });
     if (autoSelect) {
       this.switchToSlot(this.slots.length - 1);
@@ -184,8 +211,28 @@ export class WeaponSystem {
     return true;
   }
 
+  public getHeatState(slotIndex: number = this.activeIndex): WeaponHeatSnapshot {
+    const slot = this.slots[slotIndex] ?? this.activeSlot;
+    return {
+      isOverheatWeapon: slot.isOverheatWeapon,
+      heat: slot.heat,
+      maxHeat: 100,
+      overheated: slot.overheated,
+    };
+  }
+
+  public getChargeProgress01(slotIndex: number = this.activeIndex): number {
+    const slot = this.slots[slotIndex] ?? this.activeSlot;
+    if (slot.config.fireMode !== "charge") return 0;
+    const target = Math.max(1, slot.config.chargeMs ?? 420);
+    return Math.min(1, Math.max(0, slot.chargeMs / target));
+  }
+
   public canStartReload(): boolean {
     const slot = this.activeSlot;
+    if (slot.isOverheatWeapon) {
+      return false;
+    }
     if (this.reloading) {
       return false;
     }
@@ -216,7 +263,7 @@ export class WeaponSystem {
   }
 
   public step(dtMs: number): ReloadStepResult {
-    // Decay fire cooldowns, visual recoil kick, cast anim, and spread on all weapons
+    // Decay fire cooldowns, visual recoil kick, cast anim, spread, and overheat cooling on all weapons
     for (const slot of this.slots) {
       if (slot.fireCooldownMs > 0) {
         slot.fireCooldownMs = Math.max(0, slot.fireCooldownMs - dtMs);
@@ -229,6 +276,16 @@ export class WeaponSystem {
       }
       if (slot.castAnimRemainingMs > 0) {
         slot.castAnimRemainingMs = Math.max(0, slot.castAnimRemainingMs - dtMs);
+      }
+      if (slot.isOverheatWeapon && slot.heat > 0) {
+        const coolRatePerSec = slot.overheated ? 52 : slot.fireCooldownMs <= 0 ? 28 : 0;
+        if (coolRatePerSec > 0) {
+          slot.heat = Math.max(0, slot.heat - (coolRatePerSec * dtMs) / 1000);
+          if (slot.overheated && slot.heat <= 0) {
+            slot.overheated = false;
+          }
+        }
+        slot.magazineAmmo = Math.max(0, Math.round(100 - slot.heat));
       }
     }
 
@@ -252,6 +309,7 @@ export class WeaponSystem {
       firePressed: boolean;
       allowedToShoot: boolean;
       allowAutoRepeatSemi?: boolean;
+      dtMs?: number;
       modifiers?: WeaponStatModifiers;
     },
   ): FiredShotResult {
@@ -267,16 +325,49 @@ export class WeaponSystem {
     };
 
     if (!options.allowedToShoot || this.reloading) {
+      slot.chargeMs = 0;
+      slot.wasFireHeld = false;
       return noShot;
     }
 
-    const triggerSatisfied =
-      cfg.fireMode === "auto" || cfg.fireMode === "beam" || options.allowAutoRepeatSemi
-        ? options.fireHeld || options.firePressed
-        : options.firePressed;
+    // Overheat weapon cooling lockout
+    if (slot.isOverheatWeapon && slot.overheated) {
+      return { ...noShot, emptyClick: options.firePressed };
+    }
 
-    if (!triggerSatisfied) {
-      return noShot;
+    // Charge-mode weapon handling (e.g. Fire Talisman): hold to charge, release (or hold past threshold) to fire
+    let isChargedShot = false;
+    if (cfg.fireMode === "charge") {
+      const chargeTargetMs = Math.max(100, cfg.chargeMs ?? 420);
+      const stepMs = options.dtMs ?? 16.6667;
+      if (options.fireHeld) {
+        slot.chargeMs += stepMs;
+        slot.wasFireHeld = true;
+        // Auto-release charged volley when fully charged + brief hold buffer (supports mobile hold-to-fire)
+        if (slot.chargeMs >= chargeTargetMs * 1.15 && slot.fireCooldownMs <= 0) {
+          isChargedShot = true;
+          slot.chargeMs = 0;
+        } else {
+          return noShot;
+        }
+      } else if (slot.wasFireHeld) {
+        isChargedShot = slot.chargeMs >= chargeTargetMs;
+        slot.chargeMs = 0;
+        slot.wasFireHeld = false;
+      } else if (options.firePressed) {
+        isChargedShot = false;
+      } else {
+        return noShot;
+      }
+    } else {
+      const triggerSatisfied =
+        cfg.fireMode === "auto" || cfg.fireMode === "beam" || options.allowAutoRepeatSemi
+          ? options.fireHeld || options.firePressed
+          : options.firePressed;
+
+      if (!triggerSatisfied) {
+        return noShot;
+      }
     }
 
     if (slot.fireCooldownMs > 0) {
@@ -284,7 +375,7 @@ export class WeaponSystem {
     }
 
     const ammoCost = cfg.ammoPerShot ?? 1;
-    if (slot.magazineAmmo < ammoCost) {
+    if (!slot.isOverheatWeapon && slot.magazineAmmo < ammoCost) {
       if (this.tryStartReload(options.modifiers)) {
         return { ...noShot, startedAutoReload: true };
       }
@@ -299,25 +390,37 @@ export class WeaponSystem {
     const fireRateMult = Math.max(0.25, options.modifiers?.fireRateMultiplier ?? 1);
     const spreadMult = Math.max(0.1, options.modifiers?.spreadMultiplier ?? 1);
 
-    // Deduct magazine ammo and trigger cooldown/recoil
-    slot.magazineAmmo -= ammoCost;
+    let overheatedNow = false;
+    if (slot.isOverheatWeapon) {
+      slot.heat = Math.min(100, slot.heat + 18);
+      if (slot.heat >= 100) {
+        slot.overheated = true;
+        overheatedNow = true;
+      }
+      slot.magazineAmmo = Math.max(0, Math.round(100 - slot.heat));
+    } else {
+      // Deduct magazine ammo
+      slot.magazineAmmo -= ammoCost;
+    }
+
     slot.fireCooldownMs = cfg.fireIntervalMs / fireRateMult;
-    slot.recoilKickPx = cfg.recoil.kickPx;
+    slot.recoilKickPx = cfg.recoil.kickPx * (isChargedShot ? 1.5 : 1);
     slot.castAnimRemainingMs = 140;
 
     const totalSpreadDeg = (cfg.spreadDeg + slot.dynamicSpreadDeg) * spreadMult;
     const spreadRad = (totalSpreadDeg * Math.PI) / 180;
-    const count = cfg.projectilesPerShot;
+    const count = isChargedShot ? Math.max(3, cfg.projectilesPerShot) : cfg.projectilesPerShot;
+    const effectiveSpreadRad = isChargedShot ? Math.max(spreadRad, (26 * Math.PI) / 180) : spreadRad;
     const anglesRad: number[] = [];
 
     if (count === 1) {
-      const jitter = (this.rng() - 0.5) * spreadRad;
+      const jitter = (this.rng() - 0.5) * effectiveSpreadRad;
       anglesRad.push(aimAngleRad + jitter);
     } else {
       for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0 : i / (count - 1) - 0.5;
-        const baseOffset = t * spreadRad;
-        const microJitter = (this.rng() - 0.5) * (spreadRad / (count * 2.5));
+        const baseOffset = t * effectiveSpreadRad;
+        const microJitter = (this.rng() - 0.5) * (effectiveSpreadRad / (count * 2.5));
         anglesRad.push(aimAngleRad + baseOffset + microJitter);
       }
     }
@@ -331,6 +434,9 @@ export class WeaponSystem {
       fired: true,
       emptyClick: false,
       startedAutoReload: false,
+      overheatedNow,
+      chargedShot: isChargedShot,
+      chargeDamageMultiplier: isChargedShot ? 1.75 : 1,
       weapon: cfg,
       projectileConfig,
       anglesRad,
@@ -346,6 +452,10 @@ export class WeaponSystem {
       slot.recoilKickPx = 0;
       slot.dynamicSpreadDeg = 0;
       slot.castAnimRemainingMs = 0;
+      slot.heat = 0;
+      slot.overheated = false;
+      slot.chargeMs = 0;
+      slot.wasFireHeld = false;
     }
   }
 

@@ -12,6 +12,15 @@ import {
   type SchemaName,
 } from "../scripts/data-validator.js";
 import {
+  P3_FALLBACK_CHARACTERS,
+  P3_FALLBACK_ENEMIES,
+  P3_FALLBACK_ITEMS,
+  P3_FALLBACK_META_UNLOCKS,
+  P3_FALLBACK_PROJECTILES,
+  P3_FALLBACK_SYNERGIES,
+  P3_FALLBACK_WEAPONS,
+} from "../src/engine/p3FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -98,6 +107,34 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 — 10 sc
       const res = registry.validate("sprite-manifest", spr);
       expect(res.valid, `${spr.id}: ${res.errors.join("\n")}`).toBe(true);
     }
+  });
+
+  it("validates all built-in P3-B fallback entities (characters, enemies, weapons, items, projectiles, synergies, meta-unlocks) against frozen schemas", () => {
+    for (const ch of P3_FALLBACK_CHARACTERS) {
+      const res = registry.validate("character", ch);
+      expect(res.valid, `${ch.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
+    for (const wpn of P3_FALLBACK_WEAPONS) {
+      const res = registry.validate("weapon", wpn);
+      expect(res.valid, `${wpn.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
+    for (const proj of P3_FALLBACK_PROJECTILES) {
+      const res = registry.validate("projectile", proj);
+      expect(res.valid, `${proj.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
+    for (const enemy of P3_FALLBACK_ENEMIES) {
+      const res = registry.validate("enemy", enemy);
+      expect(res.valid, `${enemy.id}: ${res.errors.join("\n")}`).toBe(true);
+      expect(validateEnemyLootRanges(enemy.id, enemy)).toHaveLength(0);
+    }
+    for (const item of P3_FALLBACK_ITEMS) {
+      const res = registry.validate("item", item);
+      expect(res.valid, `${item.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
+    const synRes = registry.validate("synergy", P3_FALLBACK_SYNERGIES);
+    expect(synRes.valid, synRes.errors.join("\n")).toBe(true);
+    const metaRes = registry.validate("meta-unlock", P3_FALLBACK_META_UNLOCKS);
+    expect(metaRes.valid, metaRes.errors.join("\n")).toBe(true);
   });
 
   it("gracefully passes when data directory does not exist", () => {

@@ -57,7 +57,7 @@ function buildDataManifestPayload(dataDir: string): string {
   const files = collectRelativeJsonPaths(dataDir);
   return JSON.stringify(
     {
-      schemaVersion: "1.1.0",
+      schemaVersion: "1.2.0",
       files,
     },
     null,
@@ -66,10 +66,11 @@ function buildDataManifestPayload(dataDir: string): string {
 }
 
 function normalizeBasePrefix(base: string): string {
-  if (!base || base === "/") {
+  if (!base || base === "/" || base === "./" || base === ".") {
     return "/";
   }
-  const withLead = base.startsWith("/") ? base : `/${base}`;
+  const trimmed = base.replace(/^\.\//, "/");
+  const withLead = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
   return withLead.endsWith("/") ? withLead : `${withLead}/`;
 }
 
@@ -231,6 +232,7 @@ function serveAndCopyGameAssetsPlugin(): Plugin[] {
 }
 
 export default defineConfig({
+  base: "./",
   plugins: [...serveAndCopyGameAssetsPlugin()],
   server: {
     port: 5173,

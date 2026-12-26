@@ -3,6 +3,8 @@ import type { TouchActionKind, TouchVector } from "../ui/contract.js";
 export const TOUCH_MOVE_DEADZONE = 0.12;
 export const TOUCH_AIM_DEADZONE = 0.05;
 export const TOUCH_AIM_PROJECTION_PX = 120;
+/** Time window (ms) after touch activity during which browser-synthesized mousemove/mousedown events are ignored. */
+export const SYNTHETIC_MOUSE_IGNORE_WINDOW_MS = 650;
 
 export interface InputSnapshot {
   moveX: number;
@@ -112,6 +114,8 @@ export interface DualInputControllerOptions {
   aimDeadzone?: number;
   initialAutoAimEnabled?: boolean;
   initialIsTouchLayout?: boolean;
+  syntheticMouseWindowMs?: number;
+  nowFn?: () => number;
 }
 
 /**
@@ -124,6 +128,9 @@ export class DualInputController {
   private readonly screenToWorld: ScreenToWorldConverter;
   private readonly moveDeadzone: number;
   private readonly aimDeadzone: number;
+  private readonly syntheticMouseWindowMs: number;
+  private readonly nowFn: () => number;
+  private lastTouchTimestampMs = Number.NEGATIVE_INFINITY;
 
   private mouseFireHeld = false;
   private touchFireHeld = false;
@@ -153,6 +160,8 @@ export class DualInputController {
     this.screenToWorld = options?.screenToWorld ?? ((x, y) => ({ x, y }));
     this.moveDeadzone = options?.moveDeadzone ?? TOUCH_MOVE_DEADZONE;
     this.aimDeadzone = options?.aimDeadzone ?? TOUCH_AIM_DEADZONE;
+    this.syntheticMouseWindowMs = options?.syntheticMouseWindowMs ?? SYNTHETIC_MOUSE_IGNORE_WINDOW_MS;
+    this.nowFn = options?.nowFn ?? (() => Date.now());
     this.isTouchLayoutState = options?.initialIsTouchLayout ?? false;
     this.autoAimEnabledState = options?.initialAutoAimEnabled ?? this.isTouchLayoutState;
     this.aimSource = this.isTouchLayoutState ? "touch" : "mouse";
@@ -210,13 +219,32 @@ export class DualInputController {
     this.keysHeld.delete(code);
   }
 
-  public setMouseCanvasPos(canvasX: number, canvasY: number): void {
+  public recordTouchEvent(): void {
+    this.lastTouchTimestampMs = this.nowFn();
+  }
+
+  public isWithinSyntheticMouseWindow(): boolean {
+    if (!Number.isFinite(this.lastTouchTimestampMs)) {
+      return false;
+    }
+    const elapsed = this.nowFn() - this.lastTouchTimestampMs;
+    return elapsed >= 0 && elapsed < this.syntheticMouseWindowMs;
+  }
+
+  public setMouseCanvasPos(canvasX: number, canvasY: number): boolean {
+    if (this.isWithinSyntheticMouseWindow()) {
+      return false;
+    }
     this.pointerCanvasX = canvasX;
     this.pointerCanvasY = canvasY;
     this.aimSource = "mouse";
+    return true;
   }
 
-  public setMouseButton(button: number, pressed: boolean): void {
+  public setMouseButton(button: number, pressed: boolean): boolean {
+    if (pressed && this.isWithinSyntheticMouseWindow()) {
+      return false;
+    }
     if (button === 0) {
       if (pressed) {
         this.aimSource = "mouse";
@@ -230,6 +258,7 @@ export class DualInputController {
     } else if (button === 2 && pressed) {
       this.rollPressedBuffer = true;
     }
+    return true;
   }
 
   public addWeaponWheelDelta(delta: number): void {
@@ -244,6 +273,9 @@ export class DualInputController {
    * Updates the continuous left virtual joystick vector (deadzone filtered & magnitude clamped <= 1).
    */
   public setTouchMove(vec: TouchVector): void {
+    if (this.isTouchLayoutState) {
+      this.recordTouchEvent();
+    }
     this.touchMoveVec = sanitizeTouchVector(vec, this.moveDeadzone);
   }
 
@@ -253,6 +285,9 @@ export class DualInputController {
    * - Holding/tapping with `firing === true` inside deadzone delegates to Auto-Aim Assist when enabled.
    */
   public setTouchAim(vec: TouchVector, firing: boolean): void {
+    if (this.isTouchLayoutState) {
+      this.recordTouchEvent();
+    }
     const sanitized = sanitizeTouchVector(vec, this.aimDeadzone);
     const len = Math.hypot(sanitized.x, sanitized.y);
     this.touchAimVec = sanitized;
@@ -275,6 +310,9 @@ export class DualInputController {
    * Consumed exactly once on the next `consumeTickSnapshot()` call.
    */
   public triggerTouchAction(action: TouchActionKind): void {
+    if (this.isTouchLayoutState) {
+      this.recordTouchEvent();
+    }
     switch (action) {
       case "dodge":
         this.rollPressedBuffer = true;
@@ -481,6 +519,10 @@ export class BrowserInputManager {
     this.controller.triggerTouchAction(action);
   }
 
+  public clearAllHeld(): void {
+    this.controller.clearAllHeld();
+  }
+
   public consumeTickSnapshot(aimContext?: AimResolutionContext): InputSnapshot {
     return this.controller.consumeTickSnapshot(aimContext);
   }
@@ -489,6 +531,10 @@ export class BrowserInputManager {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
+    window.removeEventListener("touchstart", this.onTouchActivity);
+    window.removeEventListener("touchmove", this.onTouchActivity);
+    window.removeEventListener("touchend", this.onTouchActivity);
+    window.removeEventListener("pointerdown", this.onTouchPointer);
     this.canvas.removeEventListener("mousemove", this.onMouseMove);
     this.canvas.removeEventListener("mousedown", this.onMouseDown);
     window.removeEventListener("mouseup", this.onMouseUp);
@@ -500,12 +546,26 @@ export class BrowserInputManager {
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
+    window.addEventListener("touchstart", this.onTouchActivity, { passive: true });
+    window.addEventListener("touchmove", this.onTouchActivity, { passive: true });
+    window.addEventListener("touchend", this.onTouchActivity, { passive: true });
+    window.addEventListener("pointerdown", this.onTouchPointer, { passive: true });
     this.canvas.addEventListener("mousemove", this.onMouseMove);
     this.canvas.addEventListener("mousedown", this.onMouseDown);
     window.addEventListener("mouseup", this.onMouseUp);
     this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
     this.canvas.addEventListener("contextmenu", this.onContextMenu);
   }
+
+  private readonly onTouchActivity = (): void => {
+    this.controller.recordTouchEvent();
+  };
+
+  private readonly onTouchPointer = (e: PointerEvent): void => {
+    if (e.pointerType === "touch") {
+      this.controller.recordTouchEvent();
+    }
+  };
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     const code = e.code;
@@ -532,6 +592,9 @@ export class BrowserInputManager {
   };
 
   private readonly onMouseMove = (e: MouseEvent): void => {
+    if (this.controller.isWithinSyntheticMouseWindow()) {
+      return;
+    }
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       return;
@@ -548,6 +611,9 @@ export class BrowserInputManager {
   };
 
   private readonly onMouseDown = (e: MouseEvent): void => {
+    if (this.controller.isWithinSyntheticMouseWindow()) {
+      return;
+    }
     this.onMouseMove(e);
     this.controller.setMouseButton(e.button, true);
   };

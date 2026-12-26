@@ -3,11 +3,22 @@ import type {
   ElementReactionConfig,
   EnemyConfig,
   ItemConfig,
+  MetaUnlockConfig,
   ProjectileConfig,
   RoomTemplateConfig,
   SpriteManifestConfig,
+  SynergyConfig,
   WeaponConfig,
 } from "./types/schemas.js";
+import {
+  P3_FALLBACK_CHARACTERS,
+  P3_FALLBACK_ENEMIES,
+  P3_FALLBACK_ITEMS,
+  P3_FALLBACK_META_UNLOCKS,
+  P3_FALLBACK_PROJECTILES,
+  P3_FALLBACK_SYNERGIES,
+  P3_FALLBACK_WEAPONS,
+} from "./p3FallbackData.js";
 import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
@@ -20,6 +31,8 @@ import {
 
 export type DataCategory =
   | "element-reaction"
+  | "synergy"
+  | "meta-unlock"
   | "character"
   | "weapon"
   | "projectile"
@@ -31,6 +44,8 @@ export type DataCategory =
 export interface GameDataBundle {
   readonly source: "runtime" | "fs" | "fallback";
   readonly elementReactions: ElementReactionConfig;
+  readonly synergies: SynergyConfig;
+  readonly metaUnlocks: MetaUnlockConfig;
   readonly characters: ReadonlyMap<string, CharacterConfig>;
   readonly weapons: ReadonlyMap<string, WeaponConfig>;
   readonly projectiles: ReadonlyMap<string, ProjectileConfig>;
@@ -143,6 +158,12 @@ export function resolveDataCategory(relPath: string): DataCategory | null {
   if (normalized === "element-reactions.json") {
     return "element-reaction";
   }
+  if (normalized === "synergies.json") {
+    return "synergy";
+  }
+  if (normalized === "meta-unlocks.json") {
+    return "meta-unlock";
+  }
   const topDir = normalized.split("/")[0];
   switch (topDir) {
     case "characters":
@@ -171,6 +192,48 @@ export function resolveDataCategory(relPath: string): DataCategory | null {
 export function validateRuntimeEntity(category: DataCategory, raw: unknown): string | null {
   if (!isRecord(raw)) {
     return "root must be a JSON object";
+  }
+  if (category === "synergy") {
+    if (raw.schemaVersion !== "1.2.0") {
+      return `synergy schemaVersion must be "1.2.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.synergies) || raw.synergies.length === 0) {
+      return "synergy requires non-empty synergies array";
+    }
+    for (let i = 0; i < raw.synergies.length; i++) {
+      const s = raw.synergies[i];
+      if (!isRecord(s) || typeof s.id !== "string" || typeof s.name !== "string" || !isRecord(s.effects)) {
+        return `synergies[${i}] missing required id/name/effects`;
+      }
+    }
+    return null;
+  }
+  if (category === "meta-unlock") {
+    if (raw.schemaVersion !== "1.2.0") {
+      return `meta-unlock schemaVersion must be "1.2.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (
+      typeof raw.startingDaoEssence !== "number" ||
+      typeof raw.bossDropEssence !== "number" ||
+      !Array.isArray(raw.unlocks) ||
+      raw.unlocks.length === 0
+    ) {
+      return "meta-unlock requires numeric startingDaoEssence, bossDropEssence, and non-empty unlocks array";
+    }
+    for (let i = 0; i < raw.unlocks.length; i++) {
+      const u = raw.unlocks[i];
+      if (
+        !isRecord(u) ||
+        typeof u.id !== "string" ||
+        typeof u.name !== "string" ||
+        typeof u.category !== "string" ||
+        typeof u.targetId !== "string" ||
+        typeof u.cost !== "number"
+      ) {
+        return `unlocks[${i}] missing required id/name/category/targetId/cost`;
+      }
+    }
+    return null;
   }
   if (raw.schemaVersion !== "1.1.0") {
     return `schemaVersion must be "1.1.0", got ${String(raw.schemaVersion)}`;
@@ -790,6 +853,22 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
     ),
   );
 
+  for (const ch of P3_FALLBACK_CHARACTERS) {
+    if (!characters.has(ch.id)) characters.set(ch.id, ch);
+  }
+  for (const wpn of P3_FALLBACK_WEAPONS) {
+    if (!weapons.has(wpn.id)) weapons.set(wpn.id, wpn);
+  }
+  for (const proj of P3_FALLBACK_PROJECTILES) {
+    if (!projectiles.has(proj.id)) projectiles.set(proj.id, proj);
+  }
+  for (const enemy of P3_FALLBACK_ENEMIES) {
+    if (!enemies.has(enemy.id)) enemies.set(enemy.id, enemy);
+  }
+  for (const item of P3_FALLBACK_ITEMS) {
+    if (!items.has(item.id)) items.set(item.id, item);
+  }
+
   const sprites = new Map<string, SpriteManifestConfig>(
     SANDBOX_SPRITE_MANIFESTS.map((s) => [s.id, s]),
   );
@@ -797,6 +876,8 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
   return {
     source: "fallback",
     elementReactions: SANDBOX_ELEMENT_REACTIONS,
+    synergies: P3_FALLBACK_SYNERGIES,
+    metaUnlocks: P3_FALLBACK_META_UNLOCKS,
     characters,
     weapons,
     projectiles,
@@ -817,6 +898,8 @@ export function assembleGameDataBundle(
   const fallback = createFallbackGameDataBundle();
 
   let elementReactions: ElementReactionConfig | null = null;
+  let synergies: SynergyConfig | null = null;
+  let metaUnlocks: MetaUnlockConfig | null = null;
   const characters = new Map<string, CharacterConfig>();
   const weapons = new Map<string, WeaponConfig>();
   const projectiles = new Map<string, ProjectileConfig>();
@@ -842,6 +925,12 @@ export function assembleGameDataBundle(
     switch (category) {
       case "element-reaction":
         elementReactions = entry.data as ElementReactionConfig;
+        break;
+      case "synergy":
+        synergies = entry.data as SynergyConfig;
+        break;
+      case "meta-unlock":
+        metaUnlocks = entry.data as MetaUnlockConfig;
         break;
       case "character": {
         const cfg = entry.data as CharacterConfig;
@@ -920,9 +1009,35 @@ export function assembleGameDataBundle(
     for (const [k, v] of fallback.sprites) sprites.set(k, v);
   }
 
+  // Gracefully merge missing P3-B entities from schema-compliant in-memory fallbacks
+  // when real data/ has not yet merged P3-B assets; real data/ files always take precedence.
+  if (!synergies) {
+    synergies = P3_FALLBACK_SYNERGIES;
+  }
+  if (!metaUnlocks) {
+    metaUnlocks = P3_FALLBACK_META_UNLOCKS;
+  }
+  for (const ch of P3_FALLBACK_CHARACTERS) {
+    if (!characters.has(ch.id)) characters.set(ch.id, ch);
+  }
+  for (const wpn of P3_FALLBACK_WEAPONS) {
+    if (!weapons.has(wpn.id)) weapons.set(wpn.id, wpn);
+  }
+  for (const proj of P3_FALLBACK_PROJECTILES) {
+    if (!projectiles.has(proj.id)) projectiles.set(proj.id, proj);
+  }
+  for (const enemy of P3_FALLBACK_ENEMIES) {
+    if (!enemies.has(enemy.id)) enemies.set(enemy.id, enemy);
+  }
+  for (const item of P3_FALLBACK_ITEMS) {
+    if (!items.has(item.id)) items.set(item.id, item);
+  }
+
   return {
     source,
     elementReactions,
+    synergies,
+    metaUnlocks,
     characters,
     weapons,
     projectiles,

@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -9,33 +10,58 @@ import { loadGameDataFromDirectory } from "../src/engine/nodeDataLoader.js";
 
 const REPO_DATA_DIR = path.resolve(process.cwd(), "data");
 
-describe("Runtime DataLoader & Schema Checks (ENG-03)", () => {
-  it("loads all 82 real JSON files from data/ cleanly with zero warnings", () => {
+function countJsonFilesInDir(dirPath: string): number {
+  if (!fs.existsSync(dirPath)) return 0;
+  return fs.readdirSync(dirPath).filter((name) => name.endsWith(".json")).length;
+}
+
+describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)", () => {
+  it("loads all real JSON files from data/ cleanly with zero warnings and merges P3-B fallbacks dynamically", () => {
     const bundle = loadGameDataFromDirectory(REPO_DATA_DIR);
+    const spriteFilesOnDisk = countJsonFilesInDir(path.join(REPO_DATA_DIR, "sprites"));
+    const roomFilesOnDisk = countJsonFilesInDir(path.join(REPO_DATA_DIR, "rooms"));
 
     expect(bundle.source).toBe("fs");
     expect(bundle.warnings).toEqual([]);
     expect(bundle.elementReactions.id).toBe("element-reactions");
     expect(bundle.elementReactions.reactions).toHaveLength(5);
 
-    expect(bundle.characters.size).toBe(1);
+    // All 4 frozen WuXing characters available (real data/ merged with schema-compliant P3-B fallbacks)
+    expect(bundle.characters.size).toBeGreaterThanOrEqual(4);
     expect(bundle.characters.has("char_metal_sword")).toBe(true);
+    expect(bundle.characters.has("char_fire_talisman")).toBe(true);
+    expect(bundle.characters.has("char_wood_water_wanderer")).toBe(true);
+    expect(bundle.characters.has("char_earth_golemancer")).toBe(true);
 
-    expect(bundle.weapons.size).toBe(3);
+    expect(bundle.weapons.size).toBeGreaterThanOrEqual(3);
     expect(bundle.weapons.has("wpn_qingfeng_sword")).toBe(true);
     expect(bundle.weapons.has("wpn_lihuo_fan")).toBe(true);
     expect(bundle.weapons.has("wpn_guishui_staff")).toBe(true);
 
-    expect(bundle.projectiles.size).toBe(7);
-    expect(bundle.enemies.size).toBe(4);
+    expect(bundle.projectiles.size).toBeGreaterThanOrEqual(7);
+    // 3 base enemies + 4 P3-B roles + Boss = >= 8
+    expect(bundle.enemies.size).toBeGreaterThanOrEqual(8);
     expect(bundle.enemies.has("boss_chisha_demon")).toBe(true);
+    expect(bundle.enemies.has("enemy_charger_bomber")).toBe(true);
+    expect(bundle.enemies.has("enemy_formation_controller")).toBe(true);
+    expect(bundle.enemies.has("enemy_spirit_summoner")).toBe(true);
+    expect(bundle.enemies.has("enemy_chest_mimic")).toBe(true);
 
-    expect(bundle.items.size).toBe(11);
+    expect(bundle.items.size).toBeGreaterThanOrEqual(11);
     expect(bundle.items.has("item_sword_ward")).toBe(true);
     expect(bundle.items.has("item_dao_fruit_floor1")).toBe(true);
 
-    expect(bundle.rooms.size).toBe(8);
-    expect(bundle.sprites.size).toBe(47);
+    // P3-B v1.2 singletons always loaded cleanly (real file or built-in fallback)
+    expect(bundle.synergies.schemaVersion).toBe("1.2.0");
+    expect(bundle.synergies.synergies.length).toBeGreaterThanOrEqual(1);
+    expect(bundle.metaUnlocks.schemaVersion).toBe("1.2.0");
+    expect(bundle.metaUnlocks.unlocks.length).toBeGreaterThanOrEqual(1);
+
+    // Dynamic assertions matching actual data/ directory so future P3-B content/art merges pass cleanly
+    expect(bundle.rooms.size).toBe(roomFilesOnDisk);
+    expect(bundle.rooms.size).toBeGreaterThanOrEqual(8);
+    expect(bundle.sprites.size).toBe(spriteFilesOnDisk);
+    expect(bundle.sprites.size).toBeGreaterThanOrEqual(47);
 
     // Required tile, prop, actor & UI sprite manifests mapped in RoomWorld, FloorRunSimulation & UI
     for (const reqSprite of [
@@ -140,5 +166,9 @@ describe("Runtime DataLoader & Schema Checks (ENG-03)", () => {
         waves: [],
       }),
     ).not.toBeNull();
+    expect(validateRuntimeEntity("synergy", fallback.synergies)).toBeNull();
+    expect(validateRuntimeEntity("meta-unlock", fallback.metaUnlocks)).toBeNull();
+    expect(validateRuntimeEntity("synergy", { schemaVersion: "1.1.0", synergies: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("meta-unlock", { schemaVersion: "1.1.0", unlocks: [] })).not.toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 export type SchemaVersion = "1.1.0";
+export type SchemaVersionV12 = "1.2.0";
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth";
 export type ElementType = WuXingElement | "none";
@@ -497,6 +498,74 @@ export interface RoomTemplateConfig {
   }>;
   difficultyTier?: number;
   tags?: string[];
+}
+
+export interface SynergyEffectsConfig {
+  damageMultiplier?: number;
+  fireRateMultiplier?: number;
+  reloadTimeMultiplier?: number;
+  projectilePierceBonus?: number;
+  projectileBounceBonus?: number;
+  bonusElementMark?: WuXingElement | null;
+  bonusElementMarkDurationMs?: number;
+  activeCooldownReductionRatio?: number;
+  reactionDamageBonus?: number;
+  shieldBreakBonus?: number;
+  blankRadiusBonusPx?: number;
+  blankDamage?: number;
+  extraBlankOnFloorStart?: number;
+  dodgeCooldownReductionRatio?: number;
+  armorOnRoomClearChance?: number;
+  curseDelta?: number;
+}
+
+export interface SynergyRuleConfig {
+  id: string;
+  name: string;
+  description: string;
+  requiredWeaponIds?: string[];
+  requiredItemIds?: string[];
+  requiredTags?: string[];
+  minMatchingTags?: number;
+  elements: ElementType[];
+  effects: SynergyEffectsConfig;
+}
+
+export interface SynergyConfig {
+  schemaVersion: SchemaVersionV12;
+  id?: "synergies";
+  synergies: SynergyRuleConfig[];
+}
+
+export interface MetaBlessingEffectConfig {
+  startingCoinsBonus?: number;
+  startingKeysBonus?: number;
+  maxHalfHeartsBonus?: number;
+  startingArmorBonus?: number;
+  shopDiscountBonus?: number;
+  daoEssenceGainMultiplier?: number;
+}
+
+export interface MetaUnlockEntryConfig {
+  id: string;
+  name: string;
+  description: string;
+  category: "weapon" | "item" | "character" | "blessing";
+  cost: number;
+  targetId: string;
+  spriteId: string;
+  defaultUnlocked: boolean;
+  blessingEffect?: MetaBlessingEffectConfig;
+}
+
+export interface MetaUnlockConfig {
+  schemaVersion: SchemaVersionV12;
+  id?: "meta-unlocks";
+  startingDaoEssence: number;
+  bossDropEssence: number;
+  flawlessBossBonusEssence?: number;
+  roomClearEssence?: number;
+  unlocks: MetaUnlockEntryConfig[];
 }
 
 /**

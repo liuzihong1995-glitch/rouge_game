@@ -16,6 +16,8 @@ export interface DodgeRollStepResult {
  */
 export class DodgeRollMachine {
   private readonly config: CharacterConfig["dodgeRoll"];
+  private bonusInvulnerableMs = 0;
+  private cooldownReductionRatio = 0;
   private currentState: DodgeRollState = "IDLE";
   private phaseRemainingMs = 0;
   private cooldownRemainingMs = 0;
@@ -67,6 +69,22 @@ export class DodgeRollMachine {
     return 1;
   }
 
+  public setBonusInvulnerableMs(bonusMs: number): void {
+    this.bonusInvulnerableMs = Math.max(0, bonusMs);
+  }
+
+  public setCooldownReductionRatio(ratio: number): void {
+    this.cooldownReductionRatio = Math.min(0.8, Math.max(0, ratio));
+  }
+
+  public get effectiveInvulnerableMs(): number {
+    return this.config.invulnerableMs + this.bonusInvulnerableMs;
+  }
+
+  public get effectiveCooldownMs(): number {
+    return Math.max(0, Math.round(this.config.cooldownMs * (1 - this.cooldownReductionRatio)));
+  }
+
   /**
    * Attempts to start a dodge roll. Locks normalized direction for the entire roll.
    * Rejects if already rolling, on cooldown, or direction vector is zero.
@@ -82,7 +100,7 @@ export class DodgeRollMachine {
 
     this.lockedDir = { x: dirX / len, y: dirY / len };
     this.currentState = "ROLL_INVULNERABLE";
-    this.phaseRemainingMs = this.config.invulnerableMs;
+    this.phaseRemainingMs = this.effectiveInvulnerableMs;
     return true;
   }
 
@@ -111,7 +129,7 @@ export class DodgeRollMachine {
       } else {
         this.currentState = "IDLE";
         this.phaseRemainingMs = 0;
-        this.cooldownRemainingMs = Math.max(0, this.config.cooldownMs - overflowMs);
+        this.cooldownRemainingMs = Math.max(0, this.effectiveCooldownMs - overflowMs);
         justFinished = true;
       }
     }
@@ -120,7 +138,7 @@ export class DodgeRollMachine {
       const overflowMs = -this.phaseRemainingMs;
       this.currentState = "IDLE";
       this.phaseRemainingMs = 0;
-      this.cooldownRemainingMs = Math.max(0, this.config.cooldownMs - overflowMs);
+      this.cooldownRemainingMs = Math.max(0, this.effectiveCooldownMs - overflowMs);
       justFinished = true;
     }
 
