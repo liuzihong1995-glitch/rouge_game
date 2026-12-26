@@ -57,7 +57,9 @@ export class MinimapController {
         continue;
       }
       visibleRooms.push(room);
-      if (room.isCurrent || room.id === currentRoomId) {
+      if (room.id === currentRoomId) {
+        currentRoom = room;
+      } else if (!currentRoom && room.isCurrent) {
         currentRoom = room;
       }
     }
@@ -196,11 +198,12 @@ export class MinimapController {
       tile.style.top = `${ry}px`;
       tile.style.setProperty("--rg-rm-border", meta.borderColor);
       tile.style.setProperty("--rg-rm-fill", meta.fillColor);
+      const isCurrentRoom = currentRoom ? room === currentRoom : room.isCurrent;
       tile.dataset.roomType = room.roomType;
       tile.dataset.visited = room.visited ? "true" : "false";
       tile.dataset.cleared = room.cleared ? "true" : "false";
-      tile.dataset.current = room.isCurrent ? "true" : "false";
-      tile.title = `${meta.label}${room.isCurrent ? "（当前）" : room.cleared ? "（已清）" : ""}`;
+      tile.dataset.current = isCurrentRoom ? "true" : "false";
+      tile.title = `${meta.label}${isCurrentRoom ? "（当前）" : room.cleared ? "（已清）" : ""}`;
 
       const icon = this.doc.createElement("span");
       icon.className = this.iconsLoaded
