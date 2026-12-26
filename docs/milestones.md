@@ -49,11 +49,15 @@
   - 确定性单层秘境生成器、Boss 招式/无伤道果判定、经济交互与 HUD 快照单测全绿（12 文件 64/64 用例）。
   - 完整垂直切片已通过全链路构建与实机预览验收，打标 `milestone/p1-p2-floor1` 作为 P3 全量扩充基线。
 
-### P3：1.0.0 全量修仙内容扩充、局外洞府与移动端转型（进行中 · P3-A 契约冻结中）
+### P3：1.0.0 全量修仙内容扩充、局外洞府与移动端转型（进行中 · 移动端 H5+PWA 专项已完成，联合集成 `d74fe8b` / 标签 `milestone/p3-mobile-v1`）
 
+- **阶段状态**：
+  - **P3 移动端移植专项（H5 + PWA 横屏触控与修仙音画）— ✅ 已完成并合入集成基线**（`MOB-ENG-01/02` `29b0526` + `MOB-UI-01/02` `d29cf56` → 零冲突联合集成 `d74fe8b`，里程碑标签 `milestone/p3-mobile-v1`）。
+  - **P3-A 全量修仙内容扩充（4 角色 / 7 生态位妖傀 / 6 地形交互 / 羁绊 / 宗门洞府局外）— 待推进**（契约与 10 份 Schema v1.2.0 已于 `838d562` 冻结）。
 - **阶段目标**：在单层秘境 MVP 底座（`milestone/p1-p2-floor1`）上完成**移动端横屏触控与 H5/PWA 转型**，并扩充至 4 位五行灵根修士、全 7 类妖傀生态位、全量 6 大地形元素交互、法宝羁绊与心魔煞气、宗门洞府局外成长（Meta）及 Web Audio 古风像素音画，达到 1.0.0 移动端+桌面双端可玩品质。
 - **阶段分期**：
-  - **P3-A（当前启动）**：向后兼容契约与 Schema v1.2 冻结（`P3-CONTRACT`）→ 并行推进引擎扩充与移动端底座（`ENG-05` / `ENG-06`）以及全量角色/妖傀/羁绊/洞府资产与移动端双摇杆 HUD（`ART-05` / `UI-02`）。
+  - **P3-Mobile（✅ 已完成）**：向后兼容契约与 Schema v1.2 冻结（`P3-CONTRACT` `838d562`）→ 移动端 PWA 底座、双摇杆输入融合/智能自动锁敌与 Web Audio 古风 SFX/BGM（`MOB-ENG-01/02` `29b0526`）+ 虚拟双摇杆/拇指技能弧、安全区紧凑 HUD 与竖屏横置提示遮罩（`MOB-UI-01/02` `d29cf56`）→ 联合集成 `d74fe8b` / `milestone/p3-mobile-v1`。
+  - **P3-A（内容与洞府扩充）**：并行推进 4 角色/7 生态位妖傀/6 地形交互/羁绊/洞府局外引擎（`ENG-05` / `ENG-06` 洞府部分）以及全量角色/妖傀/羁绊/洞府资产与洞府 UI（`ART-05` / `UI-02` 洞府部分）。
   - **P3-B（后续收口）**：多重五行主题秘境（2~3 层及以上与对应镇殿 Boss）、全量数值平衡、真机横屏性能压测与 Capacitor 原生封装评估。
 - **核心交付物**：
   1. 补齐全部 4 位五行灵根修士（`char_metal_sword`、`char_fire_talisman`、`char_wood_water_wanderer`、`char_earth_golemancer`）及专属初始法器/主动技/被动道法。
@@ -160,7 +164,15 @@
 
 | 任务 ID | 阶段 | 状态 | 任务目标 | 目录边界 | 验收标准 |
 | :--- | :---: | :---: | :--- | :--- | :--- |
-| `P3-CONTRACT` | P3-A 准备 | ✅ 已完成 | 向后兼容扩展 `src/ui/contract.ts`（v1.2：新增 `'hub'`、`HubCharacterOption`、`MetaUnlockOption`、`HubStateSnapshot`、`SynergyBadgeSnapshot`、`TouchActionKind`、`TouchVector`、`InteractableHintSnapshot` 及可选快照字段/回调）与 `docs/ui-contract.md`；新增 `synergy.schema.json` 与 `meta-unlock.schema.json`（v1.2.0）并更新 `docs/schemas/README.md`；冻结 `docs/p3-contract.md`（含移动端 H5+PWA 横屏响应式与触控分工）并更新本里程碑文档。 | `src/ui/contract.ts`、`src/ui/index.ts`、`src/ui/modals.ts`（仅 `'hub'` 最小兼容）、`docs/`、`tests/schemaValidation.test.ts`（同步 10 Schema 计数） | 既有 64 单测、82 份数据校验、`typecheck` 与 `build` 100% 退出码 0；零改动业务玩法与美术资产。 |
+| `P3-CONTRACT` | P3-A 准备 | ✅ 已完成（`838d562`） | 向后兼容扩展 `src/ui/contract.ts`（v1.2：新增 `'hub'`、`HubCharacterOption`、`MetaUnlockOption`、`HubStateSnapshot`、`SynergyBadgeSnapshot`、`TouchActionKind`、`TouchVector`、`InteractableHintSnapshot` 及可选快照字段/回调）与 `docs/ui-contract.md`；新增 `synergy.schema.json` 与 `meta-unlock.schema.json`（v1.2.0）并更新 `docs/schemas/README.md`；冻结 `docs/p3-contract.md`（含移动端 H5+PWA 横屏响应式与触控分工）并更新本里程碑文档。 | `src/ui/contract.ts`、`src/ui/index.ts`、`src/ui/modals.ts`（仅 `'hub'` 最小兼容）、`docs/`、`tests/schemaValidation.test.ts`（同步 10 Schema 计数） | 既有 64 单测、82 份数据校验、`typecheck` 与 `build` 100% 退出码 0；零改动业务玩法与美术资产。 |
+
+### 4.1.1 P3 移动端移植专项交付记录（H5 + PWA 横屏触控与修仙音画 · ✅ 已完成）
+
+| 任务 ID | 负责人 | 阶段 | 状态 | 交付提交 / 标签 | 核心交付摘要 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `MOB-ENG-01/02` | 小陈（Engine-Dev） | P3-Mobile | ✅ 已完成 | `29b0526` | 落地 PWA `manifest.webmanifest` 与 `viewport-fit=cover` 移动端视口（含 `?touch=1` 模拟开关）、DPR `<= 2` 限频自适应、双端触控输入融合（`onTouchMove`/`onTouchAim`/`onTouchAction`/`onToggleAutoAim` 与零向量智能锁敌）、`nearbyInteractable` 实时邻近探测与纯 Web Audio API 古风五声音阶 SFX/BGM（含首次触控解锁与静音持久化），单测扩展至 14 文件 77/77 全绿。 |
+| `MOB-UI-01/02` | 小刘（Content-Art-Dev） | P3-Mobile | ✅ 已完成 | `d29cf56` | 新增 `src/ui/touchControls.ts`（`pointerId` 严格隔离双摇杆、右摇杆轻点自动锁敌/拖拽手瞄、`pointercancel`/`blur`/非游玩态强制归零、右侧拇指弧形 6 技能键与 `nearbyInteractable` 动态高亮带价文案）；升级 `hud.ts`/`minimap.ts`/`modals.ts`/`styles.ts`（安全区 `env(safe-area-inset-*)` 紧凑布局、静音/锁敌顶栏键、竖屏旋转提示遮罩与 PC/触控暂停键位指引）并扩充 `ui_ornaments.png` 至 `208×16`（13 帧 RGBA）。 |
+| `INT-P3-MOB` | 小猪（Lead） | P3-Mobile 收口 | ✅ 已完成 | `d74fe8b` / tag `milestone/p3-mobile-v1` | `MOB-ENG-01/02`（`29b0526`）与 `MOB-UI-01/02`（`d29cf56`）零冲突联合集成，全量 10 Schema / 82 JSON 校验、类型检查、14 文件 77/77 单测与生产构建（含 `manifest.webmanifest`、83 JSON、47 PNG）全绿。 |
 
 ### 4.2 引擎、系统与移动端底座（小陈 / Engine-Dev）
 
