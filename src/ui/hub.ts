@@ -1,19 +1,28 @@
 import type {
+  DailyRecordSnapshot,
   GamePhase,
   HubCharacterOption,
   HubStateSnapshot,
   MetaUnlockCategory,
   MetaUnlockOption,
+  RunMode,
+  TowerAnomalySeverity,
+  TowerAnomalySnapshot,
   UiCallbacks,
   WuXingElement,
 } from "./contract.js";
 import {
+  ANOMALY_SEVERITY_META,
+  CHARACTER_NAME_FALLBACK,
+  formatElapsedTime,
   META_UNLOCK_CATEGORY_META,
+  RUN_MODE_META,
   toChineseFloorLabel,
   WUXING_THEMES,
 } from "./constants.js";
 import {
   applySpriteSlice,
+  resolveAnomalyIcon,
   resolveMetaUnlockSprite,
   resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
@@ -67,6 +76,31 @@ interface MetaUnlockCardNode {
   state: "unlocked" | "affordable" | "locked" | null;
 }
 
+interface ModeTabNode {
+  readonly mode: RunMode;
+  readonly buttonEl: HTMLButtonElement;
+  readonly subEl: HTMLSpanElement;
+  readonly onClick: () => void;
+  selected: boolean | null;
+  subText: string;
+}
+
+interface DailyAnomalyNode {
+  readonly badgeEl: HTMLDivElement;
+  readonly iconEl: HTMLSpanElement;
+  readonly fallbackEl: HTMLSpanElement;
+  readonly nameEl: HTMLSpanElement;
+  readonly sevEl: HTMLSpanElement;
+  unwatchIcon: (() => void) | null;
+  id: string;
+  name: string;
+  description: string;
+  severity: TowerAnomalySeverity | null;
+  spriteKey: string;
+}
+
+const RUN_MODES_ORDER: readonly RunMode[] = ["standard", "endless", "daily"];
+
 function formatCharacterVitals(ch: HubCharacterOption): string {
   const safeHp = Math.max(0, Math.floor(ch.maxHp));
   const safeArmor = Math.max(0, Math.floor(ch.startingArmor));
@@ -100,6 +134,18 @@ export class HubOverlayController {
   private readonly vaultEmptyEl: HTMLDivElement;
   private readonly vaultCountEl: HTMLSpanElement;
 
+  // Run mode switcher & Endless / Daily Trial panel (V11-UI-02)
+  private readonly modeTabs: ModeTabNode[] = [];
+  private readonly modeDetailEl: HTMLDivElement;
+  private readonly modeDescEl: HTMLDivElement;
+  private readonly endlessBestBadgeEl: HTMLSpanElement;
+  private readonly dailyBoxEl: HTMLDivElement;
+  private readonly dailyDateValEl: HTMLSpanElement;
+  private readonly dailySeedValEl: HTMLSpanElement;
+  private readonly dailyAnomaliesEl: HTMLDivElement;
+  private readonly dailyRecordsListEl: HTMLDivElement;
+  private readonly dailyAnomalyPool: DailyAnomalyNode[] = [];
+
   private readonly selectedSummaryNameEl: HTMLSpanElement;
   private readonly selectedSummaryMetaEl: HTMLSpanElement;
   private readonly startRunBtnEl: HTMLButtonElement;
@@ -124,6 +170,11 @@ export class HubOverlayController {
   private lastSelectedMeta = "";
   private lastStartEnabled: boolean | null = null;
   private lastVaultProgress = "";
+  private lastRunMode: RunMode | null = null;
+  private lastEndlessBestFloor = -1;
+  private lastDailyDateKey = "";
+  private lastDailySeedText = "";
+  private lastDailyRecordsKey = "";
   private disposed = false;
 
   public constructor(
@@ -224,6 +275,119 @@ export class HubOverlayController {
 
     headerRightEl.append(daoChip, runsChip, floorChip, this.muteBtnEl);
     headerEl.append(brandEl, headerRightEl);
+
+    // ==================== Three-Mode Challenge Bar & Detail Strip (V11-UI-02) ====================
+    const modeSectionEl = doc.createElement("section");
+    modeSectionEl.className = "rg-panel rg-hub-mode-section";
+    modeSectionEl.setAttribute("aria-label", "秘境挑战模式选择");
+    attachCorners(modeSectionEl);
+
+    const modeBarEl = doc.createElement("div");
+    modeBarEl.className = "rg-hub-mode-bar";
+    modeBarEl.setAttribute("role", "tablist");
+    modeBarEl.setAttribute("aria-label", "秘境模式切换");
+
+    for (const mode of RUN_MODES_ORDER) {
+      const meta = RUN_MODE_META[mode];
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "rg-hub-mode-btn";
+      btn.dataset.mode = mode;
+      btn.dataset.selected = mode === "standard" ? "true" : "false";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", mode === "standard" ? "true" : "false");
+      btn.style.setProperty("--rg-mode-accent", meta.accentColor);
+      btn.style.setProperty("--rg-mode-dark", meta.darkColor);
+
+      const titleSpan = doc.createElement("span");
+      titleSpan.className = "rg-hub-mode-title";
+      titleSpan.textContent = meta.label;
+
+      const subSpan = doc.createElement("span");
+      subSpan.className = "rg-hub-mode-sub";
+      subSpan.textContent =
+        mode === "standard"
+          ? "3 层飞升试炼"
+          : mode === "endless"
+            ? "暂未登塔"
+            : "今日固定种子";
+
+      btn.append(titleSpan, subSpan);
+
+      const onClick = (): void => {
+        this.callbacks.onSelectRunMode?.(mode);
+      };
+      btn.addEventListener("click", onClick);
+
+      modeBarEl.appendChild(btn);
+      this.modeTabs.push({
+        mode,
+        buttonEl: btn,
+        subEl: subSpan,
+        onClick,
+        selected: null,
+        subText: "",
+      });
+    }
+
+    this.modeDetailEl = doc.createElement("div");
+    this.modeDetailEl.className = "rg-hub-mode-detail";
+    this.modeDetailEl.dataset.mode = "standard";
+
+    const modeOverviewRow = doc.createElement("div");
+    modeOverviewRow.className = "rg-hub-mode-overview";
+
+    this.modeDescEl = doc.createElement("div");
+    this.modeDescEl.className = "rg-hub-mode-desc";
+    this.modeDescEl.textContent = RUN_MODE_META.standard.summary;
+
+    this.endlessBestBadgeEl = doc.createElement("span");
+    this.endlessBestBadgeEl.className = "rg-hub-endless-best";
+    this.endlessBestBadgeEl.dataset.visible = "false";
+    this.endlessBestBadgeEl.textContent = "历史最高：第 0 层";
+
+    modeOverviewRow.append(this.modeDescEl, this.endlessBestBadgeEl);
+
+    this.dailyBoxEl = doc.createElement("div");
+    this.dailyBoxEl.className = "rg-hub-daily-box";
+    this.dailyBoxEl.dataset.visible = "false";
+
+    const dailyMetaRow = doc.createElement("div");
+    dailyMetaRow.className = "rg-hub-daily-meta";
+
+    const dateChip = doc.createElement("span");
+    dateChip.className = "rg-hub-daily-chip";
+    const dateLabel = doc.createElement("span");
+    dateLabel.className = "rg-hub-daily-chip-label";
+    dateLabel.textContent = "试炼日期";
+    this.dailyDateValEl = doc.createElement("span");
+    this.dailyDateValEl.className = "rg-hub-daily-chip-val";
+    this.dailyDateValEl.textContent = "—";
+    dateChip.append(dateLabel, this.dailyDateValEl);
+
+    const seedChip = doc.createElement("span");
+    seedChip.className = "rg-hub-daily-chip";
+    const seedLabel = doc.createElement("span");
+    seedLabel.className = "rg-hub-daily-chip-label";
+    seedLabel.textContent = "固定种子";
+    this.dailySeedValEl = doc.createElement("span");
+    this.dailySeedValEl.className = "rg-hub-daily-chip-val";
+    this.dailySeedValEl.textContent = "—";
+    seedChip.append(seedLabel, this.dailySeedValEl);
+
+    this.dailyAnomaliesEl = doc.createElement("div");
+    this.dailyAnomaliesEl.className = "rg-hub-daily-anomalies";
+    this.dailyAnomaliesEl.setAttribute("aria-label", "今日天地异象预览");
+
+    dailyMetaRow.append(dateChip, seedChip, this.dailyAnomaliesEl);
+
+    this.dailyRecordsListEl = doc.createElement("div");
+    this.dailyRecordsListEl.className = "rg-hub-daily-records";
+    this.dailyRecordsListEl.setAttribute("aria-label", "每日天劫本地战绩榜");
+
+    this.dailyBoxEl.append(dailyMetaRow, this.dailyRecordsListEl);
+    this.modeDetailEl.append(modeOverviewRow, this.dailyBoxEl);
+    modeSectionEl.append(modeBarEl, this.modeDetailEl);
 
     // ==================== Middle Dual-Column Body ====================
     const bodyEl = doc.createElement("div");
@@ -332,7 +496,7 @@ export class HubOverlayController {
 
     footerEl.append(selectedSummary, this.startRunBtnEl);
 
-    shellEl.append(headerEl, bodyEl, footerEl);
+    shellEl.append(headerEl, modeSectionEl, bodyEl, footerEl);
     this.overlayEl.appendChild(shellEl);
 
     this.unwatchOrnaments = preloader.watch(UI_SPRITE_SHEETS.ornaments.relativePath, (ok) => {
@@ -392,7 +556,8 @@ export class HubOverlayController {
     }
 
     if (!hub) {
-      this.updateCharacters([], "");
+      this.updateRunModeSection(null, []);
+      this.updateCharacters([], "", "standard");
       this.updateMetaUnlocks([]);
       return;
     }
@@ -416,7 +581,9 @@ export class HubOverlayController {
         safeBestFloor > 0 ? toChineseFloorLabel(safeBestFloor) : "未入秘境";
     }
 
-    this.updateCharacters(hub.characters, hub.selectedCharacterId);
+    const activeMode: RunMode = hub.selectedRunMode ?? "standard";
+    this.updateRunModeSection(hub, hub.characters);
+    this.updateCharacters(hub.characters, hub.selectedCharacterId, activeMode);
     this.updateMetaUnlocks(hub.metaUnlocks);
   }
 
@@ -448,12 +615,271 @@ export class HubOverlayController {
       }
     }
     this.unlockPool.length = 0;
+
+    for (const tab of this.modeTabs) {
+      tab.buttonEl.removeEventListener("click", tab.onClick);
+    }
+    this.modeTabs.length = 0;
+
+    for (const anom of this.dailyAnomalyPool) {
+      if (anom.unwatchIcon) {
+        anom.unwatchIcon();
+        anom.unwatchIcon = null;
+      }
+    }
+    this.dailyAnomalyPool.length = 0;
+
     this.wuxingIconEls.clear();
+  }
+
+  private updateRunModeSection(
+    hub: HubStateSnapshot | null,
+    characters: ReadonlyArray<HubCharacterOption>,
+  ): void {
+    const selectedMode: RunMode = hub?.selectedRunMode ?? "standard";
+    const endlessBest = Math.max(
+      0,
+      Math.floor(
+        typeof hub?.endlessBestFloor === "number" && Number.isFinite(hub.endlessBestFloor)
+          ? hub.endlessBestFloor
+          : 0,
+      ),
+    );
+    const dateKey =
+      typeof hub?.dailyDateKey === "string" && hub.dailyDateKey.trim().length > 0
+        ? hub.dailyDateKey.trim()
+        : "";
+    const seedText =
+      typeof hub?.dailySeed === "number" && Number.isFinite(hub.dailySeed)
+        ? `#${Math.floor(hub.dailySeed)}`
+        : "待推导";
+
+    for (const tab of this.modeTabs) {
+      const isSelected = tab.mode === selectedMode;
+      if (isSelected !== tab.selected) {
+        tab.selected = isSelected;
+        tab.buttonEl.dataset.selected = isSelected ? "true" : "false";
+        tab.buttonEl.setAttribute("aria-selected", isSelected ? "true" : "false");
+      }
+
+      let subText: string;
+      if (tab.mode === "standard") {
+        subText = "3 层飞升试炼";
+      } else if (tab.mode === "endless") {
+        subText = endlessBest > 0 ? `最高第 ${endlessBest} 层` : "暂未登塔";
+      } else {
+        subText = dateKey.length > 0 ? dateKey : "固定种子试炼";
+      }
+      if (subText !== tab.subText) {
+        tab.subText = subText;
+        tab.subEl.textContent = subText;
+      }
+    }
+
+    if (selectedMode !== this.lastRunMode) {
+      this.lastRunMode = selectedMode;
+      this.modeDetailEl.dataset.mode = selectedMode;
+      this.modeDescEl.textContent = RUN_MODE_META[selectedMode].summary;
+      this.endlessBestBadgeEl.dataset.visible = selectedMode === "endless" ? "true" : "false";
+      this.dailyBoxEl.dataset.visible = selectedMode === "daily" ? "true" : "false";
+    }
+
+    if (endlessBest !== this.lastEndlessBestFloor) {
+      this.lastEndlessBestFloor = endlessBest;
+      this.endlessBestBadgeEl.textContent =
+        endlessBest > 0 ? `无尽最高纪录：第 ${endlessBest} 层` : "无尽最高纪录：暂未登塔";
+    }
+
+    const displayDate = dateKey.length > 0 ? dateKey : "今日";
+    if (displayDate !== this.lastDailyDateKey) {
+      this.lastDailyDateKey = displayDate;
+      this.dailyDateValEl.textContent = displayDate;
+    }
+
+    if (seedText !== this.lastDailySeedText) {
+      this.lastDailySeedText = seedText;
+      this.dailySeedValEl.textContent = seedText;
+    }
+
+    if (selectedMode === "daily") {
+      this.updateDailyAnomalies(hub?.dailyAnomalies ?? []);
+      this.updateDailyRecords(hub?.dailyRecords ?? [], characters);
+    }
+  }
+
+  private updateDailyAnomalies(
+    anomalies: ReadonlyArray<TowerAnomalySnapshot>,
+  ): void {
+    while (this.dailyAnomalyPool.length < anomalies.length) {
+      const badgeEl = this.doc.createElement("div");
+      badgeEl.className = "rg-hub-daily-anom";
+
+      const iconEl = this.doc.createElement("span");
+      iconEl.className = "rg-spr rg-hub-daily-anom-icon";
+      const fallbackEl = this.doc.createElement("span");
+      fallbackEl.className = "rg-spr-fallback";
+      fallbackEl.textContent = "劫";
+      iconEl.appendChild(fallbackEl);
+
+      const sevEl = this.doc.createElement("span");
+      sevEl.className = "rg-hub-daily-anom-sev";
+
+      const nameEl = this.doc.createElement("span");
+      nameEl.className = "rg-hub-daily-anom-name";
+
+      badgeEl.append(iconEl, sevEl, nameEl);
+      this.dailyAnomaliesEl.appendChild(badgeEl);
+
+      this.dailyAnomalyPool.push({
+        badgeEl,
+        iconEl,
+        fallbackEl,
+        nameEl,
+        sevEl,
+        unwatchIcon: null,
+        id: "",
+        name: "",
+        description: "",
+        severity: null,
+        spriteKey: "",
+      });
+    }
+
+    while (this.dailyAnomalyPool.length > anomalies.length) {
+      const popped = this.dailyAnomalyPool.pop()!;
+      if (popped.unwatchIcon) {
+        popped.unwatchIcon();
+        popped.unwatchIcon = null;
+      }
+      popped.badgeEl.remove();
+    }
+
+    for (let i = 0; i < anomalies.length; i++) {
+      const anom = anomalies[i]!;
+      const node = this.dailyAnomalyPool[i]!;
+
+      if (anom.id !== node.id) {
+        node.id = anom.id;
+        node.badgeEl.dataset.anomalyId = anom.id;
+      }
+
+      const sevChanged = anom.severity !== node.severity;
+      if (sevChanged) {
+        node.severity = anom.severity;
+        const sevMeta = ANOMALY_SEVERITY_META[anom.severity];
+        node.badgeEl.dataset.severity = anom.severity;
+        node.badgeEl.style.setProperty("--rg-anom-border", sevMeta.borderColor);
+        node.badgeEl.style.setProperty("--rg-anom-bg", sevMeta.bgColor);
+        node.badgeEl.style.setProperty("--rg-anom-text", sevMeta.textColor);
+        node.sevEl.textContent = sevMeta.label;
+      }
+
+      if (anom.name !== node.name || anom.description !== node.description || sevChanged) {
+        node.name = anom.name;
+        node.description = anom.description;
+        node.nameEl.textContent = anom.name;
+        node.fallbackEl.textContent = anom.name.length > 0 ? anom.name.slice(0, 1) : "劫";
+        const sevLabel = ANOMALY_SEVERITY_META[anom.severity].label;
+        const tooltip = `【${sevLabel}】${anom.name}：${anom.description}`;
+        node.badgeEl.title = tooltip;
+        node.badgeEl.setAttribute("aria-label", tooltip);
+      }
+
+      const spriteKey = `${anom.id}|${anom.spriteId}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchIcon) {
+          node.unwatchIcon();
+          node.unwatchIcon = null;
+        }
+        node.iconEl.classList.remove("rg-spr-loaded");
+        const slice = resolveAnomalyIcon(anom.id, anom.spriteId);
+        if (slice) {
+          applySpriteSlice(node.iconEl, slice.sheet, slice.col, slice.row);
+          node.unwatchIcon = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.disposed) {
+              node.iconEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.iconEl.style.backgroundImage = "";
+        }
+      }
+    }
+  }
+
+  private updateDailyRecords(
+    records: ReadonlyArray<DailyRecordSnapshot>,
+    characters: ReadonlyArray<HubCharacterOption>,
+  ): void {
+    const charNameById = new Map<string, string>();
+    for (const ch of characters) {
+      charNameById.set(ch.id, ch.name);
+    }
+
+    const key =
+      records.length === 0
+        ? "empty"
+        : records
+            .map(
+              (r) =>
+                `${r.dateKey}:${r.characterId}:${charNameById.get(r.characterId) ?? ""}:${r.floorReached}:${r.enemiesDefeated}:${Math.floor(r.elapsedSec)}:${r.cleared ? 1 : 0}`,
+            )
+            .join("|");
+
+    if (key === this.lastDailyRecordsKey) {
+      return;
+    }
+    this.lastDailyRecordsKey = key;
+
+    this.dailyRecordsListEl.replaceChildren();
+    if (records.length === 0) {
+      const emptyEl = this.doc.createElement("div");
+      emptyEl.className = "rg-hub-daily-empty";
+      emptyEl.textContent = "宗门玉简尚无每日天劫战绩，择日破劫即可铭刻芳名。";
+      this.dailyRecordsListEl.appendChild(emptyEl);
+      return;
+    }
+
+    const visibleRecords = records.slice(0, 5);
+    for (let i = 0; i < visibleRecords.length; i++) {
+      const rec = visibleRecords[i]!;
+      const row = this.doc.createElement("div");
+      row.className = "rg-hub-daily-row";
+      row.dataset.cleared = rec.cleared ? "true" : "false";
+
+      const rankEl = this.doc.createElement("span");
+      rankEl.className = "rg-hub-daily-rank";
+      rankEl.textContent = `#${i + 1}`;
+
+      const dateEl = this.doc.createElement("span");
+      dateEl.className = "rg-hub-daily-date";
+      dateEl.textContent = rec.dateKey;
+
+      const charEl = this.doc.createElement("span");
+      charEl.className = "rg-hub-daily-char";
+      charEl.textContent =
+        charNameById.get(rec.characterId) ??
+        CHARACTER_NAME_FALLBACK[rec.characterId] ??
+        rec.characterId;
+
+      const statsEl = this.doc.createElement("span");
+      statsEl.className = "rg-hub-daily-stats";
+      statsEl.textContent = `第${Math.max(1, Math.floor(rec.floorReached))}层 · 斩妖${Math.max(0, Math.floor(rec.enemiesDefeated))} · ${formatElapsedTime(rec.elapsedSec)}`;
+
+      const statusEl = this.doc.createElement("span");
+      statusEl.className = "rg-hub-daily-status";
+      statusEl.textContent = rec.cleared ? "飞升通关" : "陨落止步";
+
+      row.append(rankEl, dateEl, charEl, statsEl, statusEl);
+      this.dailyRecordsListEl.appendChild(row);
+    }
   }
 
   private updateCharacters(
     characters: ReadonlyArray<HubCharacterOption>,
     selectedCharacterId: string,
+    selectedRunMode: RunMode,
   ): void {
     const emptyVisible = characters.length === 0 ? "true" : "false";
     if (this.rosterEmptyEl.dataset.visible !== emptyVisible) {
@@ -583,10 +1009,11 @@ export class HubOverlayController {
     }
 
     const canStart = selectedChar !== null && selectedChar.unlocked;
+    const modeLabel = RUN_MODE_META[selectedRunMode].label;
     const summaryName = selectedChar ? selectedChar.name : "未选择修士";
     const summaryMeta = selectedChar
-      ? `${selectedChar.sectTitle} · ${selectedChar.starterWeaponName}`
-      : "请先选择一名已解锁修士";
+      ? `${modeLabel} · ${selectedChar.sectTitle} · ${selectedChar.starterWeaponName}`
+      : `${modeLabel} · 请先选择一名已解锁修士`;
 
     if (summaryName !== this.lastSelectedSummary) {
       this.lastSelectedSummary = summaryName;
