@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.4/forge-affix.schema.json",
+  "title": "ForgeAffixConfig",
+  "description": "五行相生连携与九霄炼器炉法器淬炼工坊全局数据契约（v1.4.0，向后兼容 v1.1.0 / v1.2.0 / v1.3.0），对应 data/forge-affixes.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generationCooldownMs",
+    "generationLinks",
+    "spiritOrbs",
+    "affixes",
+    "expandAmmoCostCoins",
+    "expandAmmoMultiplier",
+    "rerollCostCoins"
+  ],
+  "$defs": {
+    "wuxingElement": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth"],
+      "description": "纯五行属性枚举（金/木/水/火/土）。"
+    },
+    "elementType": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"],
+      "description": "五行属性枚举（含无属性 none）。"
+    },
+    "rarityTier": {
+      "type": "string",
+      "enum": ["white", "green", "blue", "purple", "gold"],
+      "description": "品质分层（凡品白/灵品绿/玄品蓝/地品紫/仙品金）。"
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "6 位十六进制 RGB 颜色字符串（如 #FF6B35）。"
+    },
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    },
+    "generationLinkId": {
+      "type": "string",
+      "enum": [
+        "gen_wood_to_fire",
+        "gen_fire_to_earth",
+        "gen_earth_to_metal",
+        "gen_metal_to_water",
+        "gen_water_to_wood"
+      ],
+      "description": "冻结的 5 组五行相生连携 ID（木生火→火生土→土生金→金生水→水生木）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.4.0",
+      "description": "v1.1.0 Sprint 2 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "forge-affixes",
+      "default": "forge-affixes",
+      "description": "可选单例标识（若填写须与文件名 forge-affixes.json 对齐为 forge-affixes）。"
+    },
+    "generationCooldownMs": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 6000,
+      "description": "五行相生连携全局触发内置冷却时长（毫秒），防止频繁切宝无限续杯。"
+    },
+    "generationLinks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "description": "五行相生连携增益配置列表（生产配置须完整提供全部 5 组相生环：木生火/火生土/土生金/金生水/水生木）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "fromElement",
+          "toElement",
+          "durationMs",
+          "summary",
+          "effects"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/generationLinkId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "相生连携古风名称（薪火燎原 / 熔金固岳 / 聚灵淬锋 / 寒渊涌流 / 生生不息）。"
+          },
+          "fromElement": {
+            "$ref": "#/$defs/wuxingElement",
+            "description": "切出法器（生方）五行属性。"
+          },
+          "toElement": {
+            "$ref": "#/$defs/wuxingElement",
+            "description": "切入法器（受生方）五行属性。"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 15000,
+            "default": 4000,
+            "description": "相生连携短时爆发增益持续时长（毫秒，建议 3500~4500ms）。"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "description": "用于战斗 HUD 实时展示的精简效果摘要（同步写入 GenerationLinkSnapshot.summary）。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：相生连携详细机制说明。"
+          },
+          "color": {
+            "$ref": "#/$defs/hexColor",
+            "description": "可选：相生灵涌爆发特效与 HUD 徽标主色调。"
+          },
+          "effects": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "相生连携持续期间或触发瞬间的战斗数值修饰器（至少声明 1 项）。",
+            "properties": {
+              "damageMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 1,
+                "description": "连携期间最终伤害倍率（如 1.25 表示 +25% 伤害）。"
+              },
+              "fireRateMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 1,
+                "description": "连携期间施法攻速倍率（如 1.25 表示 +25% 攻速）。"
+              },
+              "moveSpeedMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 1,
+                "description": "连携期间修士移速倍率。"
+              },
+              "reloadTimeMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 1,
+                "description": "连携期间换弹耗时倍率（小于 1 表示加速调息）。"
+              },
+              "pierceBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "连携期间我方弹幕额外穿透次数。"
+              },
+              "bounceBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "连携期间我方弹幕额外墙壁反弹次数。"
+              },
+              "extraProjectiles": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "连携期间每次施法额外发射弹幕数。"
+              },
+              "counterMultiplierBonus": {
+                "type": "number",
+                "minimum": 0,
+                "default": 0,
+                "description": "连携期间五行相克增伤倍率额外加成。"
+              },
+              "reactionDamageBonus": {
+                "type": "number",
+                "minimum": 0,
+                "default": 0,
+                "description": "连携期间双元素反应伤害额外增幅比例。"
+              },
+              "noAmmoConsume": {
+                "type": "boolean",
+                "default": false,
+                "description": "连携期间是否免消耗弹匣灵力（不扣弹药）。"
+              },
+              "instantArmorGrant": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "触发瞬间赋予的护体罡气层数（如熔金固岳 +1 罡气）。"
+              },
+              "instantHealHalfHearts": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "触发瞬间回复的气血半格数（纯罡气角色自动等价转化为护体罡气）。"
+              },
+              "instantMagRefillRatio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 0,
+                "description": "触发瞬间按比例回充当前法器弹匣（如 1.0 表示立即补满当前弹匣）。"
+              },
+              "bonusElementMark": {
+                "type": ["string", "null"],
+                "enum": ["metal", "wood", "water", "fire", "earth", null],
+                "default": null,
+                "description": "连携期间弹幕命中额外附着的五行元素印记（null 表示不额外附着）。"
+              }
+            }
+          }
+        }
+      }
+    },
+    "spiritOrbs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "description": "九霄炼器炉可供灌注的五行灵珠清单（为当前手持法器铭刻副元素印记 infusedElement，实现单把法器自触发双元素反应）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "element",
+          "costCoins",
+          "spriteId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^orb_[a-z][a-z0-9_]*$",
+            "description": "全局唯一灵珠 ID，以 orb_ 为前缀（如 orb_metal、orb_wood、orb_water、orb_fire、orb_earth）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "灵珠古风展示名称（如：庚金灵珠、丙火灵珠）。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "灵珠灌注效果说明（展示于炼器工坊选项卡）。"
+          },
+          "element": {
+            "$ref": "#/$defs/wuxingElement",
+            "description": "灌注后写入当前法器的副元素印记（infusedElement）。"
+          },
+          "costCoins": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "灌注该五行灵珠所需的灵石费用。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "灵珠图标对应的精灵清单 ID（外键引用 data/sprites/）。"
+          },
+          "markDurationMs": {
+            "type": "integer",
+            "minimum": 200,
+            "default": 4000,
+            "description": "可选：副元素印记附着持续时长（毫秒，默认 4000ms）。"
+          },
+          "bonusDamageMultiplier": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 1,
+            "description": "可选：灌注后附加的基础伤害倍率微调（默认 1.0）。"
+          }
+        }
+      }
+    },
+    "affixes": {
+      "type": "array",
+      "minItems": 1,
+      "description": "九霄炼器炉法器淬炼词条池（生产配置建议 8~10 种强力可叠加词条）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "element",
+          "costCoins",
+          "maxStacks",
+          "spriteId",
+          "effects"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^affix_[a-z][a-z0-9_]*$",
+            "description": "全局唯一淬炼词条 ID，以 affix_ 为前缀（如 affix_keen_edge、affix_twin_stream）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "淬炼词条古风展示名称（如：赤霄淬刃、灵脉连珠、破阵穿甲）。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "单层词条效果清晰描述（展示于炼器工坊卡片）。"
+          },
+          "element": {
+            "$ref": "#/$defs/elementType",
+            "description": "词条所属五行标签（none 表示全法器通用淬炼词条）。"
+          },
+          "rarity": {
+            "$ref": "#/$defs/rarityTier",
+            "default": "blue",
+            "description": "可选：词条品质分层（用于 UI 卡片边框配色）。"
+          },
+          "costCoins": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "铭刻 1 层该词条所需的基础灵石费用。"
+          },
+          "maxStacks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "单把法器可叠加该词条的最大层数上限。"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 1,
+            "description": "可选：工坊随机刷出该词条的加权抽取权重（大于 0，默认 1）。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "词条卡片图标对应的精灵清单 ID（外键引用 data/sprites/）。"
+          },
+          "effects": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "每铭刻 1 层该词条为目标法器提供的永久修饰器（至少声明 1 项）。",
+            "properties": {
+              "damageMultiplierBonus": {
+                "type": "number",
+                "description": "法器最终伤害倍率增量（如 0.22 表示 +22% 伤害）。"
+              },
+              "fireRateBonus": {
+                "type": "number",
+                "description": "法器施法攻速倍率增量（如 0.18 表示 +18% 攻速）。"
+              },
+              "reloadSpeedBonus": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.7,
+                "description": "调息换弹耗时缩减比例（如 0.2 表示换弹加快 20%，多叠加上限钳位 0.7）。"
+              },
+              "magazineSizeBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "单次弹匣容量固定增量（整数）。"
+              },
+              "magazineSizeMultiplierBonus": {
+                "type": "number",
+                "minimum": 0,
+                "description": "单次弹匣容量比例增量（如 0.25 表示 +25% 弹匣）。"
+              },
+              "extraProjectiles": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "每次施法额外发射弹幕数（扇形微展开叠加）。"
+              },
+              "projectilePierceBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "该法器弹幕额外穿透敌方次数。"
+              },
+              "projectileBounceBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "该法器弹幕额外墙壁反弹次数。"
+              },
+              "projectileSpeedMultiplierBonus": {
+                "type": "number",
+                "description": "该法器弹幕飞行速度倍率增量（如 0.2 表示 +20% 弹速）。"
+              },
+              "spreadReductionRatio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.9,
+                "description": "弹道散布缩减比例（提升精准度）。"
+              },
+              "counterMultiplierBonus": {
+                "type": "number",
+                "minimum": 0,
+                "description": "该法器触发五行相克时的额外增伤倍率。"
+              },
+              "reactionDamageBonus": {
+                "type": "number",
+                "minimum": 0,
+                "description": "该法器触发双元素反应时的额外伤害增幅。"
+              },
+              "shieldBreakBonus": {
+                "type": "number",
+                "minimum": 0,
+                "description": "该法器攻击五行护盾时的额外破盾倍率。"
+              },
+              "critAmmoRefundChance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "命中触发相克或元素反应时返还 1 发弹匣灵力的概率（0~1）。"
+              },
+              "reserveAmmoMultiplierBonus": {
+                "type": "number",
+                "minimum": 0,
+                "description": "该法器最大备弹上限比例增量。"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expandAmmoCostCoins": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 35,
+      "description": "九霄炼器炉「灵能拓容」选项消耗的灵石数量。"
+    },
+    "expandAmmoMultiplier": {
+      "type": "number",
+      "exclusiveMinimum": 1,
+      "default": 1.35,
+      "description": "「灵能拓容」对最大备弹上限的扩容倍率（默认 1.35 即 +35% 并立即补满全部备弹与弹匣）。"
+    },
+    "rerollCostCoins": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 20,
+      "description": "在当前炼器炉刷新候选灵珠与词条选项的基础灵石消耗。"
+    },
+    "rerollCostStepCoins": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 10,
+      "description": "可选：同一座炼器炉每次连续刷新后的灵石递增步长（0 表示恒定费用）。"
+    },
+    "maxAffixesPerWeapon": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "default": 6,
+      "description": "可选：单把法器允许累计铭刻的淬炼词条总层数上限。"
+    }
+  }
+}

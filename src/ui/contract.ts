@@ -1,15 +1,15 @@
 /**
- * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.3 · 1.1.0 Sprint 1 Multi-Floor & Breakthrough Baseline)
+ * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.4 · 1.1.0 Sprint 2 Generation/Forge/Tower Baseline)
  *
  * Ownership & Freeze Policy:
  * - This file is owned and frozen by Lead (小猪).
  * - Neither Engine-Dev (小陈) nor Content-Art-Dev (小刘) may modify this file
  *   without explicit Lead approval and synchronized version review.
  * - Pure TypeScript type definitions only; zero runtime code or side effects.
- * - Backward-compatible with v1.1 (P1/P2) and v1.2 (P3 / 1.0.0): all 1.1.0 Sprint 1
- *   Multi-Floor and Cultivation Breakthrough additions are additive types or optional
- *   fields/callbacks.
- * - See `docs/ui-contract.md` and `docs/v1.1-roadmap.md` for full semantics.
+ * - Backward-compatible with v1.1 (P1/P2), v1.2 (P3 / 1.0.0), and v1.3 (1.1.0 Sprint 1):
+ *   all 1.1.0 Sprint 2 Generation Cycle, Spirit Forge Workshop, Endless Tower & Daily Trial
+ *   additions are additive types or optional fields/callbacks.
+ * - See `docs/ui-contract.md`, `docs/v1.1-roadmap.md`, and `docs/v1.1-s2-contract.md` for full semantics.
  */
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth" | "none";
@@ -47,6 +47,9 @@ export interface WeaponSlotSnapshot {
   readonly isReloading: boolean;
   readonly reloadProgress01: number;
   readonly isActive: boolean;
+  // v1.1.0 Sprint 2 backward-compatible optional extensions (Spirit Forge infusion & affixes)
+  readonly infusedElement?: WuXingElement | null;
+  readonly affixCount?: number;
 }
 
 export interface ActiveItemSnapshot {
@@ -131,6 +134,13 @@ export interface HubStateSnapshot {
   readonly metaUnlocks: ReadonlyArray<MetaUnlockOption>;
   readonly totalRuns: number;
   readonly bestFloor: number;
+  // v1.1.0 Sprint 2 backward-compatible optional extensions (Run Mode / Endless / Daily Trial)
+  readonly selectedRunMode?: RunMode;
+  readonly dailyDateKey?: string;
+  readonly dailySeed?: number;
+  readonly dailyAnomalies?: ReadonlyArray<TowerAnomalySnapshot>;
+  readonly endlessBestFloor?: number;
+  readonly dailyRecords?: ReadonlyArray<DailyRecordSnapshot>;
 }
 
 export interface SynergyBadgeSnapshot {
@@ -158,6 +168,7 @@ export type InteractableKind =
   | "chest"
   | "shop_item"
   | "shrine"
+  | "forge"
   | "exit"
   | "pickup";
 
@@ -218,10 +229,68 @@ export interface BreakthroughStateSnapshot {
   readonly choices: ReadonlyArray<CultivationArtChoiceSnapshot>;
 }
 
+export type RunMode = "standard" | "endless" | "daily";
+
+export interface GenerationLinkSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly fromElement: WuXingElement;
+  readonly toElement: WuXingElement;
+  readonly remainingMs: number;
+  readonly durationMs: number;
+  readonly summary: string;
+}
+
+export type TowerAnomalySeverity = "mild" | "moderate" | "extreme";
+
+export interface TowerAnomalySnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly element: WuXingElement;
+  readonly severity: TowerAnomalySeverity;
+  readonly spriteId: string;
+}
+
+export type ForgeOptionKind = "infuse_orb" | "reforge_affix" | "expand_ammo";
+
+export interface ForgeOptionSnapshot {
+  readonly id: string;
+  readonly kind: ForgeOptionKind;
+  readonly name: string;
+  readonly description: string;
+  readonly element: WuXingElement;
+  readonly costCoins: number;
+  readonly canAfford: boolean;
+  readonly applied: boolean;
+  readonly spriteId: string;
+}
+
+export interface ForgeStateSnapshot {
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly weaponElement: WuXingElement;
+  readonly infusedElement: WuXingElement | null;
+  readonly appliedAffixNames: ReadonlyArray<string>;
+  readonly coins: number;
+  readonly options: ReadonlyArray<ForgeOptionSnapshot>;
+  readonly rerollCostCoins: number;
+}
+
+export interface DailyRecordSnapshot {
+  readonly dateKey: string;
+  readonly characterId: string;
+  readonly floorReached: number;
+  readonly enemiesDefeated: number;
+  readonly elapsedSec: number;
+  readonly cleared: boolean;
+}
+
 export type GamePhase =
   | "hub"
   | "playing"
   | "breakthrough"
+  | "forge"
   | "paused"
   | "victory"
   | "gameover";
@@ -260,6 +329,11 @@ export interface HudStateSnapshot {
   readonly totalFloors?: number;
   readonly cultivation?: CultivationProgressSnapshot | null;
   readonly breakthrough?: BreakthroughStateSnapshot | null;
+  // v1.1.0 Sprint 2 backward-compatible optional extensions (Generation / Forge / Endless & Daily Tower)
+  readonly runMode?: RunMode;
+  readonly activeGenerationLink?: GenerationLinkSnapshot | null;
+  readonly activeAnomalies?: ReadonlyArray<TowerAnomalySnapshot>;
+  readonly forge?: ForgeStateSnapshot | null;
 }
 
 export interface UiCallbacks {
@@ -279,6 +353,11 @@ export interface UiCallbacks {
   readonly onToggleAutoAim?: () => void;
   // v1.1.0 Sprint 1 backward-compatible optional callback (Breakthrough Art Selection)
   readonly onSelectBreakthroughArt?: (artId: string) => void;
+  // v1.1.0 Sprint 2 backward-compatible optional callbacks (Run Mode & Spirit Forge Workshop)
+  readonly onSelectRunMode?: (mode: RunMode) => void;
+  readonly onForgeSelectOption?: (optionId: string) => void;
+  readonly onForgeReroll?: () => void;
+  readonly onForgeClose?: () => void;
 }
 
 export interface GameUiHandle {

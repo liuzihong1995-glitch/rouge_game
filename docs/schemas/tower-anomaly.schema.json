@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.4/tower-anomaly.schema.json",
+  "title": "TowerAnomalyConfig",
+  "description": "无尽镇魔塔与每日天劫试炼「随机天地异象词缀」全局数据契约（v1.4.0，向后兼容 v1.1.0 / v1.2.0 / v1.3.0），对应 data/tower-anomalies.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "anomalies"],
+  "$defs": {
+    "elementType": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth", "none"],
+      "description": "五行属性枚举（含无属性 none）。"
+    },
+    "anomalySeverity": {
+      "type": "string",
+      "enum": ["mild", "moderate", "extreme"],
+      "description": "天地异象烈度分级（轻劫 mild / 重劫 moderate / 灭世天劫 extreme），与 TowerAnomalySnapshot.severity 严格对齐。"
+    },
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.4.0",
+      "description": "v1.1.0 Sprint 2 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "tower-anomalies",
+      "default": "tower-anomalies",
+      "description": "可选单例标识（若填写须与文件名 tower-anomalies.json 对齐为 tower-anomalies）。"
+    },
+    "endlessScaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "可选：无尽镇魔塔跨循环阶梯成长与双 Boss 同堂规则基线（缺省由引擎使用冻结默认常数）。",
+      "properties": {
+        "hpGrowthPerCycle": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.45,
+          "description": "每完成 1 轮 3 层大循环（第 4/7/10... 层起）妖傀与 Boss 血量额外阶梯增幅。"
+        },
+        "damageGrowthPerCycle": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.25,
+          "description": "每完成 1 轮 3 层大循环敌方伤害额外阶梯增幅。"
+        },
+        "doubleBossStartFloor": {
+          "type": "integer",
+          "minimum": 2,
+          "default": 4,
+          "description": "无尽镇魔塔固定开启「双 Boss 同堂」的起始层数（默认第 4 层）。"
+        },
+        "doubleBossIntervalFloors": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "自 doubleBossStartFloor 起每隔多少层固定触发双 Boss 同堂（默认每 3 层：第 4/7/10... 层）。"
+        },
+        "twoAnomalyMinFloor": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "无尽镇魔塔每层叠加 2 条天地异象的起始层数（此前每层 1 条，默认第 3 层起 2 条）。"
+        }
+      }
+    },
+    "dailyAnomalyCount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3,
+      "default": 2,
+      "description": "可选：每日天劫试炼基于当日确定性种子抽取的天地异象数量（默认 2 条）。"
+    },
+    "anomalies": {
+      "type": "array",
+      "minItems": 1,
+      "description": "无尽镇魔塔与每日天劫试炼可抽取的天地异象词缀池。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "element",
+          "severity",
+          "minFloor",
+          "weight",
+          "spriteId",
+          "modifiers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^anom_[a-z][a-z0-9_]*$",
+            "description": "全局唯一天地异象 ID，以 anom_ 为前缀（如 anom_crimson_skyfire、anom_abyss_frost、anom_twin_demon_tribulation）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "天地异象古风展示名称（如：赤炎焚空、玄渊冰潮、煞潮双尊）。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "双向战场规则变化清晰描述（同时展示于洞府每日预览与局内 HUD 异象徽标）。"
+          },
+          "element": {
+            "$ref": "#/$defs/elementType",
+            "description": "天地异象主导五行属性（若配置 playerElementDamageBonus，则对该五行法器生效；none 表示全属性通用）。"
+          },
+          "severity": {
+            "$ref": "#/$defs/anomalySeverity"
+          },
+          "minFloor": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "无尽镇魔塔中允许抽到该异象的最低层数（1 表示首层即可出现）。"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "加权随机抽取权重（大于 0）。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "异象徽标图标对应的精灵清单 ID（外键引用 data/sprites/）。"
+          },
+          "modifiers": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "该天地异象施加于本层或本局的全局数值修正项（至少声明 1 项）。",
+            "properties": {
+              "enemyHpMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "妖傀与镇殿 Boss 生命值倍率修正（如 1.25 表示 +25% 血量）。"
+              },
+              "enemyDamageMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "敌方弹幕与接触伤害倍率修正。"
+              },
+              "enemyBulletSpeedMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "敌方弹幕飞行速度倍率修正（如 1.2 表示弹幕提速 20%）。"
+              },
+              "enemyMoveSpeedMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "敌方移动速度倍率修正。"
+              },
+              "playerDamageMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "修士全法器通用伤害倍率修正。"
+              },
+              "playerElementDamageBonus": {
+                "type": "number",
+                "description": "修士使用与该异象同五行（element）法器时的额外伤害倍率增量（如 0.35 表示 +35%）。"
+              },
+              "playerMoveSpeedMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "修士基础移动速度倍率修正。"
+              },
+              "reactionDamageBonus": {
+                "type": "number",
+                "description": "双元素反应最终伤害额外倍率增量。"
+              },
+              "mimicChanceBonus": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "秘境宝箱变异为噬宝傀儡（Mimic）的额外概率加成（0~1）。"
+              },
+              "doubleBossChance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "非固定双 Boss 层额外触发「双 Boss 同堂」的概率加成（0~1）。"
+              },
+              "blankCooldownBonus": {
+                "type": "number",
+                "description": "破阵符触发间隔或保底补给修正（正值增加额外冷却或层初补给，具体符号语义见 docs/v1.1-s2-contract.md）。"
+              },
+              "coinDropMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "妖傀与房间灵石掉落倍率修正（如 1.4 表示灵石掉落 +40%）。"
+              },
+              "expGainMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "局内修仙修为获取倍率修正。"
+              },
+              "shopPriceMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "坊市与炼器炉灵石标价倍率修正（如 0.85 表示八五折）。"
+              },
+              "hazardDamageMultiplier": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "地形机关（爆裂丹炉/阵刺/毒瘴/灵油爆燃）伤害倍率修正。"
+              },
+              "curseDelta": {
+                "type": "number",
+                "description": "本层生效期间附加的临时心魔煞气值变化。"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

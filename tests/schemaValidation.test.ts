@@ -56,10 +56,10 @@ function readJson(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, "utf-8"));
 }
 
-describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 v1.1 Sprint 1 — 12 schemas)", () => {
+describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 S1 + v1.4.0 S2 — 14 schemas)", () => {
   const registry = createSchemaValidator();
 
-  it("dynamically loads all 8 frozen v1.1 schemas, 2 P3 v1.2 schemas, and 2 v1.3 Sprint 1 schemas from docs/schemas", () => {
+  it("dynamically loads all 8 frozen v1.1 schemas, 2 P3 v1.2 schemas, 2 v1.3 Sprint 1 schemas, and 2 v1.4 Sprint 2 schemas from docs/schemas", () => {
     for (const schema of ALL_SCHEMAS) {
       expect(registry.schemaNames).toContain(schema);
     }
@@ -67,7 +67,9 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
     expect(registry.schemaNames).toContain("meta-unlock");
     expect(registry.schemaNames).toContain("floor-theme");
     expect(registry.schemaNames).toContain("cultivation-art");
-    expect(registry.schemaNames.length).toBe(12);
+    expect(registry.schemaNames).toContain("forge-affix");
+    expect(registry.schemaNames).toContain("tower-anomaly");
+    expect(registry.schemaNames.length).toBe(14);
   });
 
   for (const schema of ALL_SCHEMAS) {
