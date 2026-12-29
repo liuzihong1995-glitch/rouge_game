@@ -1,8 +1,8 @@
-# UI 与引擎接口契约（`docs/ui-contract.md` · v1.2 P3-A 冻结版）
+# UI 与引擎接口契约（`docs/ui-contract.md` · v1.3 1.1.0 Sprint 1 冻结版）
 
-> 本文档定义并冻结 `rouge_game` 1.0.0（v1.2 五行修仙 P3-A 基线，含宗门洞府、法宝羁绊、音效静音与**移动端触控/横屏响应式契约**）中**引擎核心层**与**古风像素 HUD / 洞府 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
+> 本文档定义并冻结 `rouge_game` 1.1.0 Sprint 1（v1.3 五行修仙基线，在 1.0.0 宗门洞府、法宝羁绊、音效静音与移动端横屏双摇杆触控基础上，向后兼容扩展**多层秘境信息**与**局内境界突破三选一心法**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
 >
-> **向后兼容承诺**：v1.2 对 v1.1（P1/P2）保持 100% 向后兼容。所有新增字段（`HudStateSnapshot` 可选属性）与新增回调（`UiCallbacks` 可选方法）均带安全默认值或可选签名，既有 P1/P2 测试与代码无需修改即可通过严格类型检查。
+> **向后兼容承诺**：v1.3 对 v1.1（P1/P2）与 v1.2（P3 / 1.0.0）保持 100% 向后兼容。所有新增类型均为增量导出，新增字段（`HudStateSnapshot` 可选属性）与新增回调（`UiCallbacks` 可选方法）均带安全默认值或可选签名，既有 1.0.0 测试与代码无需修改即可通过严格类型检查。
 
 ---
 
@@ -33,8 +33,13 @@
   - 与 `room-template.schema.json` 一致，供小地图区分房间节点图标与配色。
 - **`DoorDirection`**：`'north' | 'south' | 'east' | 'west'`
   - 房间已发现/连通的门朝向数组，供小地图绘制走廊连线。
-- **`GamePhase`**：`'hub' | 'playing' | 'paused' | 'victory' | 'gameover'`
+- **`GamePhase`**：`'hub' | 'playing' | 'breakthrough' | 'paused' | 'victory' | 'gameover'`
   - v1.2 新增 `'hub'`（宗门洞府主界面：选角、查看战绩、道源局外解锁与启程入秘境）；`'hub'` 阶段不展示战斗暂停/结算弹窗。
+  - v1.3（1.1.0 Sprint 1）新增 `'breakthrough'`（局内境界突破三选一心法阶段）：引擎暂停战斗模拟并下推 `breakthrough` 快照，UI 隐藏并归零移动端触控双摇杆、不弹出暂停/结算弹窗，展示三选一心法大卡片叠层，待玩家选择后调用 `onSelectBreakthroughArt` 恢复 `'playing'`。
+- **`CultivationRealmId`**（v1.3 新增）：`'qi_refining' | 'foundation' | 'golden_core' | 'nascent_soul' | 'deity_transformation'`
+  - 五大局内修仙境界冻结 ID（炼气 → 筑基 → 金丹 → 元婴 → 化神），与 `docs/schemas/cultivation-art.schema.json` 严格对齐。
+- **`CultivationArtRarity`**（v1.3 新增）：`'white' | 'green' | 'blue' | 'purple' | 'gold'`
+  - 心法卡片品质分层枚举（凡品白 / 灵品绿 / 玄品蓝 / 地品紫 / 仙品金）。
 - **`MetaUnlockCategory`**：`'weapon' | 'item' | 'character' | 'blessing'`
   - 宗门洞府局外道源解锁分类，与 `meta-unlock.schema.json` 对齐。
 - **`TouchActionKind`**（v1.2 移动端新增）：`'dodge' | 'blank' | 'interact' | 'active_item' | 'reload' | 'cycle_weapon'`
@@ -76,6 +81,15 @@
 | `autoAimEnabled?` | `boolean` | `true`（触控态） | 移动端辅助自动锁敌开关状态；UI 层可渲染锁敌状态指示与切换按钮。 |
 | `nearbyInteractable?` | `InteractableHintSnapshot \| null` | `null` | 角色靠近可交互对象（石案、宝箱、坊市商品、祭坛、出口传送阵、特殊拾取物）时由引擎实时推送，用于高亮移动端互动键并显示动态文案及灵石价格（`costCoins`）。 |
 
+#### v1.3 向后兼容可选扩展字段（1.1.0 Sprint 1 多层秘境 / 境界修为 / 突破三选一）
+
+| 字段 | 类型 | 缺省安全语义 | 语义与约定 |
+| :--- | :--- | :---: | :--- |
+| `floorName?` | `string` | `undefined`（回退层号中文标签） | 当前所在秘境层的古风名称（如 `"赤煞古殿"`、`"玄渊青林"`、`"太虚天劫殿"`），用于右上角层数铭牌与结算页展示。 |
+| `totalFloors?` | `number` | `1`（或省略不显示分母） | 本局秘境总层数（1.1.0 Sprint 1 固定为 `3`），与 `runStats.floor` 配合渲染如 `第二重·玄渊青林 (2/3)`。 |
+| `cultivation?` | `CultivationProgressSnapshot \| null` | `null` | 当前局内修仙境界、修为经验进度与已获心法列表快照；为 `null` 或省略时不渲染境界修为条。 |
+| `breakthrough?` | `BreakthroughStateSnapshot \| null` | `null` | 当且仅当 `gamePhase === 'breakthrough'` 时推送的境界突破三选一状态快照（目标境界与 1~3 张待选心法卡）；其余阶段为 `null`。 |
+
 ### 2.3 新增子快照类型说明
 
 1. **`HubCharacterOption`**：
@@ -92,6 +106,14 @@
    - 字段：`x: number`、`y: number`，必须归一化到 `[-1, 1]`（向量模长 `<= 1`）；松手归零时推送 `{ x: 0, y: 0 }`。
 6. **`InteractableHintSnapshot`**：
    - 字段：`kind`（`'table' | 'chest' | 'shop_item' | 'shrine' | 'exit' | 'pickup'`）、`label`（如 `"掀翻石案"`、`"开启法器匣"`、`"购入离火扇"`、`"踏入传送阵"`）、可选 `costCoins?: number`（坊市商品价格，非消费类省略）。
+7. **`CultivationArtChoiceSnapshot`**（v1.3 新增）：
+   - 字段：`id`、`name`、`description`、`rarity`（`'white' | 'green' | 'blue' | 'purple' | 'gold'`）、`element`（`WuXingElement`）、`spriteId`、`currentStacks`（当前已叠加层数，未拥有为 `0`）、`maxStacks`（上限层数）、`tagLabel`（流派标签，如 `"弹幕强化"`）。
+8. **`AcquiredCultivationArtSnapshot`**（v1.3 新增）：
+   - 字段：`id`、`name`、`element`、`stacks`（`>= 1`）、`spriteId`。用于 HUD 精简展示已领悟心法徽记与层数。
+9. **`CultivationProgressSnapshot`**（v1.3 新增）：
+   - 字段：`realmId`（`CultivationRealmId`）、`realmName`（如 `"筑基"`）、`level`（`1..5`）、`exp`（当前累计修为）、`nextLevelExp`（下一境界门槛；`isMaxRealm === true` 时等于当前门槛或满条）、`isMaxRealm`、`acquiredArts: ReadonlyArray<AcquiredCultivationArtSnapshot>`。
+10. **`BreakthroughStateSnapshot`**（v1.3 新增）：
+    - 字段：`targetRealmId`、`targetRealmName`、`level`（突破后的目标境界等级 `2..5`）、`choices: ReadonlyArray<CultivationArtChoiceSnapshot>`（通常为 3 张不重复且未满层的心法卡）。
 
 ### 2.4 既有子快照数值区间约定（保持不变）
 
@@ -119,6 +141,7 @@
 | `onTouchAim?(vec, firing)` | 可选（P3 移动端） | 右侧虚拟瞄准发射摇杆拖动/点击/释放时推送瞄准向量 `vec` 与开火态 `firing`。**特殊契约：当 `vec` 为零向量（`|vec| < 0.05`）且 `firing === true` 时，若 `autoAimEnabled` 开启，引擎自动触发辅助锁敌朝向当前房间最近存活目标施法**；抬起时推送 `({ x: 0, y: 0 }, false)`。 |
 | `onTouchAction?(action)` | 可选（P3 移动端） | 右侧拇指弧形技能键按下时单次触发对应动作（`dodge` / `blank` / `interact` / `active_item` / `reload` / `cycle_weapon`），由引擎在下一固定步长消费。 |
 | `onToggleAutoAim?()` | 可选（P3 移动端） | 点击移动端辅助锁敌开关按钮，由引擎切换 `autoAimEnabled` 并持久化。 |
+| `onSelectBreakthroughArt?(artId)` | 可选（v1.3 / 1.1.0 Sprint 1） | 在 `gamePhase === 'breakthrough'` 突破三选一界面点击某张心法卡片或触屏选中时触发，传入选中的 `artId`。引擎校验该 `artId` 属于当前待选池后立即叠加心法效果、晋升境界并恢复 `'playing'`（或进入连续下一次突破）。PC 端键盘 `1/2/3` 快捷键在 `breakthrough` 阶段由引擎直接响应或经同一回调触发，严禁误触发法器槽位切换。 |
 
 ---
 
@@ -144,6 +167,8 @@ const ui = mountGameUi(uiRoot, {
   onTouchAim: (vec, firing) => input.setTouchAim(vec, firing),
   onTouchAction: (action) => input.triggerTouchAction(action),
   onToggleAutoAim: () => toggleAutoAim(),
+  // v1.1.0 Sprint 1 可选回调（境界突破三选一心法）
+  onSelectBreakthroughArt: (artId) => simulation.selectBreakthroughArt(artId),
 });
 
 // 在 GameLoop.onRender 中每帧推送只读快照：

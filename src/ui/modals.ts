@@ -219,7 +219,8 @@ export class ModalController {
       this.lastPhase = phase;
       this.cardEl.dataset.phase = phase;
 
-      const isModalOpen = phase !== "playing" && phase !== "hub";
+      const isModalOpen =
+        phase === "paused" || phase === "victory" || phase === "gameover";
       this.backdropEl.dataset.visible = isModalOpen ? "true" : "false";
       this.returnHubBtnEl.dataset.visible =
         isModalOpen && this.hasReturnToHub ? "true" : "false";
@@ -254,7 +255,7 @@ export class ModalController {
       }
     }
 
-    if (phase === "playing" || phase === "hub") {
+    if (phase === "playing" || phase === "hub" || phase === "breakthrough") {
       return;
     }
 

@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.3/floor-theme.schema.json",
+  "title": "FloorThemeConfig",
+  "description": "多层秘境主题、生态瓦片、阶梯 Boss 与难度递进数据契约（v1.3.0，向后兼容 v1.1.0 / v1.2.0），对应 data/floors.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "floors"],
+  "$defs": {
+    "wuxingElement": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth"],
+      "description": "纯五行属性枚举（金/木/水/火/土）。"
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "6 位十六进制 RGB 颜色字符串（如 #1C2029）。"
+    },
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.3.0",
+      "description": "v1.1.0 Sprint 1 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "floors",
+      "default": "floors",
+      "description": "可选单例标识（若填写须与文件名 floors.json 对齐为 floors）。"
+    },
+    "floors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "description": "按 floorIndex 1..3 递增排列的多层秘境主题配置列表。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "floorIndex",
+          "id",
+          "name",
+          "subtitle",
+          "themeElements",
+          "bossEnemyId",
+          "flawlessRewardItemId",
+          "tilePalette",
+          "tileSpriteIds",
+          "enemyPool",
+          "combatRoomCount",
+          "enemyHpMultiplier",
+          "enemyDamageMultiplier",
+          "shopHighRarityBonus",
+          "bossDropEssence",
+          "minBlanksPerFloor"
+        ],
+        "properties": {
+          "floorIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "秘境层数序号（1..3，对应第一重至第三重秘境）。"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^floor_[1-9][0-9]*_[a-z][a-z0-9_]*$",
+            "description": "全局唯一秘境层 ID（如 floor_1_chisha_hall、floor_2_xuanyuan_grove、floor_3_taixu_tribulation）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "秘境层古风名称（如：赤煞古殿、玄渊青林、太虚天劫殿）。"
+          },
+          "subtitle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "入层横幅与结算展示副标题（如：第一重秘境 · 炎木残阵）。"
+          },
+          "themeElements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/wuxingElement" },
+            "description": "本层主导五行生态元素列表。"
+          },
+          "bossEnemyId": {
+            "type": "string",
+            "pattern": "^boss_[a-z][a-z0-9_]*$",
+            "description": "本层镇殿 Boss 实体 ID（外键引用 data/enemies/）。"
+          },
+          "flawlessRewardItemId": {
+            "type": "string",
+            "pattern": "^item_[a-z][a-z0-9_]*$",
+            "description": "本层 Boss 战零伤通关必掉的本命道果 ID（外键引用 data/items/）。"
+          },
+          "tilePalette": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["floor", "floorAlt", "wall", "wallTop", "wallBorder"],
+            "description": "本层低饱和暗色调色板，用于瓦片回退渲染与环境色调统一（确保高对比前景与弹幕可读性）。",
+            "properties": {
+              "floor": {
+                "$ref": "#/$defs/hexColor",
+                "description": "主地板低饱和底色。"
+              },
+              "floorAlt": {
+                "$ref": "#/$defs/hexColor",
+                "description": "交错纹路副地板色。"
+              },
+              "wall": {
+                "$ref": "#/$defs/hexColor",
+                "description": "秘境石墙立面主色。"
+              },
+              "wallTop": {
+                "$ref": "#/$defs/hexColor",
+                "description": "秘境石墙顶沿高光色。"
+              },
+              "wallBorder": {
+                "$ref": "#/$defs/hexColor",
+                "description": "墙砖接缝与边框色。"
+              },
+              "pit": {
+                "$ref": "#/$defs/hexColor",
+                "default": "#0B0D12",
+                "description": "可选：本层虚空深渊底色。"
+              },
+              "accent": {
+                "$ref": "#/$defs/hexColor",
+                "description": "可选：本层五行生态点缀光晕色（如传送阵/门楣发光）。"
+              }
+            }
+          },
+          "tileSpriteIds": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["floor", "wall"],
+            "description": "本层生态瓦片与机关精灵清单映射（外键引用 data/sprites/）。",
+            "properties": {
+              "floor": {
+                "$ref": "#/$defs/spriteIdRef",
+                "description": "本层地板瓦片图集精灵 ID（如 spr_tile_dungeon_floor）。"
+              },
+              "wall": {
+                "$ref": "#/$defs/spriteIdRef",
+                "description": "本层石墙瓦片图集精灵 ID（如 spr_tile_dungeon_wall）。"
+              },
+              "hazards": {
+                "$ref": "#/$defs/spriteIdRef",
+                "description": "可选：本层覆盖使用的地形机关瓦片精灵 ID（缺省复用 spr_tile_hazards）。"
+              }
+            }
+          },
+          "enemyPool": {
+            "type": "array",
+            "minItems": 1,
+            "description": "本层妖阵试炼房刷怪加权妖傀池。",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enemyId", "weight"],
+              "properties": {
+                "enemyId": {
+                  "type": "string",
+                  "pattern": "^enemy_[a-z][a-z0-9_]*$",
+                  "description": "常规妖傀实体 ID（外键引用 data/enemies/）。"
+                },
+                "weight": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "本层该妖傀的抽取权重（大于 0）。"
+                },
+                "maxPerRoom": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "可选：单个试炼房内该妖傀的最大刷新数量上限。"
+                }
+              }
+            }
+          },
+          "combatRoomCount": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 12,
+            "description": "本层生成的妖阵试炼房（combat）目标数量。"
+          },
+          "enemyHpMultiplier": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "本层妖傀与 Boss 基础血量倍率（如 1 层 1.0、2 层 1.35、3 层 1.75）。"
+          },
+          "enemyDamageMultiplier": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "本层敌方伤害缩放系数（如 1 层 1.0、2 层 1.15、3 层 1.35）。"
+          },
+          "shopHighRarityBonus": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "本层坊市与宝箱高品质（蓝/紫/金）权重额外加成（0~1）。"
+          },
+          "bossDropEssence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "击败本层镇殿 Boss 掉落的局外道源基础数量。"
+          },
+          "minBlanksPerFloor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 2,
+            "description": "踏入本层引灵台时破阵符保底补齐数量（默认 2 发）。"
+          },
+          "roomTemplateTags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "default": [],
+            "description": "可选：优先挑选带指定语义标签的房间模板（缺省使用通用房间池）。"
+          }
+        }
+      }
+    }
+  }
+}

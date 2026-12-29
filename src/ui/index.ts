@@ -6,9 +6,15 @@ import type {
 import { GameHudController } from "./hud.js";
 
 export type {
+  AcquiredCultivationArtSnapshot,
   ActiveItemSnapshot,
   ArtifactForm,
   BossHudSnapshot,
+  BreakthroughStateSnapshot,
+  CultivationArtChoiceSnapshot,
+  CultivationArtRarity,
+  CultivationProgressSnapshot,
+  CultivationRealmId,
   DoorDirection,
   GamePhase,
   GameUiHandle,

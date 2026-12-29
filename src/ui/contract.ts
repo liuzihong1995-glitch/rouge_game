@@ -1,14 +1,15 @@
 /**
- * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.2 · P3-A Mobile & Hub Baseline)
+ * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.3 · 1.1.0 Sprint 1 Multi-Floor & Breakthrough Baseline)
  *
  * Ownership & Freeze Policy:
  * - This file is owned and frozen by Lead (小猪).
  * - Neither Engine-Dev (小陈) nor Content-Art-Dev (小刘) may modify this file
  *   without explicit Lead approval and synchronized version review.
  * - Pure TypeScript type definitions only; zero runtime code or side effects.
- * - Backward-compatible with v1.1 (P1/P2): all P3 Hub, Synergy, Meta, Audio,
- *   and Mobile Touch additions are additive types or optional fields/callbacks.
- * - See `docs/ui-contract.md` and `docs/p3-contract.md` for full semantics.
+ * - Backward-compatible with v1.1 (P1/P2) and v1.2 (P3 / 1.0.0): all 1.1.0 Sprint 1
+ *   Multi-Floor and Cultivation Breakthrough additions are additive types or optional
+ *   fields/callbacks.
+ * - See `docs/ui-contract.md` and `docs/v1.1-roadmap.md` for full semantics.
  */
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth" | "none";
@@ -166,7 +167,64 @@ export interface InteractableHintSnapshot {
   readonly costCoins?: number;
 }
 
-export type GamePhase = "hub" | "playing" | "paused" | "victory" | "gameover";
+export type CultivationRealmId =
+  | "qi_refining"
+  | "foundation"
+  | "golden_core"
+  | "nascent_soul"
+  | "deity_transformation";
+
+export type CultivationArtRarity =
+  | "white"
+  | "green"
+  | "blue"
+  | "purple"
+  | "gold";
+
+export interface CultivationArtChoiceSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly rarity: CultivationArtRarity;
+  readonly element: WuXingElement;
+  readonly spriteId: string;
+  readonly currentStacks: number;
+  readonly maxStacks: number;
+  readonly tagLabel: string;
+}
+
+export interface AcquiredCultivationArtSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly element: WuXingElement;
+  readonly stacks: number;
+  readonly spriteId: string;
+}
+
+export interface CultivationProgressSnapshot {
+  readonly realmId: CultivationRealmId;
+  readonly realmName: string;
+  readonly level: number;
+  readonly exp: number;
+  readonly nextLevelExp: number;
+  readonly isMaxRealm: boolean;
+  readonly acquiredArts: ReadonlyArray<AcquiredCultivationArtSnapshot>;
+}
+
+export interface BreakthroughStateSnapshot {
+  readonly targetRealmId: CultivationRealmId;
+  readonly targetRealmName: string;
+  readonly level: number;
+  readonly choices: ReadonlyArray<CultivationArtChoiceSnapshot>;
+}
+
+export type GamePhase =
+  | "hub"
+  | "playing"
+  | "breakthrough"
+  | "paused"
+  | "victory"
+  | "gameover";
 
 export interface HudStateSnapshot {
   readonly hp: number;
@@ -197,6 +255,11 @@ export interface HudStateSnapshot {
   readonly isTouchLayout?: boolean;
   readonly autoAimEnabled?: boolean;
   readonly nearbyInteractable?: InteractableHintSnapshot | null;
+  // v1.1.0 Sprint 1 backward-compatible optional extensions (Multi-Floor & Breakthrough)
+  readonly floorName?: string;
+  readonly totalFloors?: number;
+  readonly cultivation?: CultivationProgressSnapshot | null;
+  readonly breakthrough?: BreakthroughStateSnapshot | null;
 }
 
 export interface UiCallbacks {
@@ -214,6 +277,8 @@ export interface UiCallbacks {
   readonly onTouchAim?: (vec: TouchVector, firing: boolean) => void;
   readonly onTouchAction?: (action: TouchActionKind) => void;
   readonly onToggleAutoAim?: () => void;
+  // v1.1.0 Sprint 1 backward-compatible optional callback (Breakthrough Art Selection)
+  readonly onSelectBreakthroughArt?: (artId: string) => void;
 }
 
 export interface GameUiHandle {
