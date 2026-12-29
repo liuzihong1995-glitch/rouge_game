@@ -28,6 +28,7 @@ export interface WeaponStatModifiers {
   reloadTimeMultiplier?: number;
   spreadMultiplier?: number;
   fireRateMultiplier?: number;
+  extraProjectiles?: number;
 }
 
 export interface FiredShotResult {
@@ -180,6 +181,30 @@ export class WeaponSystem {
     const before = target.reserveAmmo;
     target.reserveAmmo = Math.min(target.config.maxReserveAmmo, target.reserveAmmo + add);
     return target.reserveAmmo - before;
+  }
+
+  /**
+   * Refunds ammo directly into the active weapon's current magazine (clamped to magazineSize),
+   * or dissipates heat on overheat weapons. Used by `crit_ammo_refund` cultivation arts.
+   */
+  public refundActiveMagazineAmmo(amount = 1): number {
+    const count = Math.max(0, Math.floor(amount));
+    if (count <= 0) {
+      return 0;
+    }
+    const slot = this.activeSlot;
+    if (slot.isOverheatWeapon) {
+      const cooled = Math.min(slot.heat, count * 15);
+      slot.heat = Math.max(0, slot.heat - cooled);
+      if (slot.heat <= 0) {
+        slot.overheated = false;
+      }
+      slot.magazineAmmo = Math.max(0, Math.round(100 - slot.heat));
+      return cooled > 0 ? 1 : 0;
+    }
+    const before = slot.magazineAmmo;
+    slot.magazineAmmo = Math.min(slot.config.magazineSize, slot.magazineAmmo + count);
+    return slot.magazineAmmo - before;
   }
 
   public switchToSlot(index: number): boolean {
@@ -409,8 +434,14 @@ export class WeaponSystem {
 
     const totalSpreadDeg = (cfg.spreadDeg + slot.dynamicSpreadDeg) * spreadMult;
     const spreadRad = (totalSpreadDeg * Math.PI) / 180;
-    const count = isChargedShot ? Math.max(3, cfg.projectilesPerShot) : cfg.projectilesPerShot;
-    const effectiveSpreadRad = isChargedShot ? Math.max(spreadRad, (26 * Math.PI) / 180) : spreadRad;
+    const extraProjectiles = Math.max(0, Math.floor(options.modifiers?.extraProjectiles ?? 0));
+    const baseCount = isChargedShot ? Math.max(3, cfg.projectilesPerShot) : cfg.projectilesPerShot;
+    const count = baseCount + extraProjectiles;
+    let effectiveSpreadRad = isChargedShot ? Math.max(spreadRad, (26 * Math.PI) / 180) : spreadRad;
+    if (extraProjectiles > 0 && count > 1) {
+      const minFanRad = (Math.min(54, (count - 1) * 9) * Math.PI) / 180;
+      effectiveSpreadRad = Math.max(effectiveSpreadRad, minFanRad);
+    }
     const anglesRad: number[] = [];
 
     if (count === 1) {

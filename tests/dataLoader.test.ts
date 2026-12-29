@@ -20,6 +20,8 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     const bundle = loadGameDataFromDirectory(REPO_DATA_DIR);
     const spriteFilesOnDisk = countJsonFilesInDir(path.join(REPO_DATA_DIR, "sprites"));
     const roomFilesOnDisk = countJsonFilesInDir(path.join(REPO_DATA_DIR, "rooms"));
+    const enemyFilesOnDisk = countJsonFilesInDir(path.join(REPO_DATA_DIR, "enemies"));
+    const itemFilesOnDisk = countJsonFilesInDir(path.join(REPO_DATA_DIR, "items"));
 
     expect(bundle.source).toBe("fs");
     expect(bundle.warnings).toEqual([]);
@@ -51,11 +53,20 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(bundle.items.has("item_sword_ward")).toBe(true);
     expect(bundle.items.has("item_dao_fruit_floor1")).toBe(true);
 
-    // P3-B v1.2 singletons always loaded cleanly (real file or built-in fallback)
+    // P3-B v1.2 & v1.1 Sprint 1 v1.3 singletons always loaded cleanly (real file or built-in fallback)
     expect(bundle.synergies.schemaVersion).toBe("1.2.0");
     expect(bundle.synergies.synergies.length).toBeGreaterThanOrEqual(1);
     expect(bundle.metaUnlocks.schemaVersion).toBe("1.2.0");
     expect(bundle.metaUnlocks.unlocks.length).toBeGreaterThanOrEqual(1);
+    expect(bundle.floors.schemaVersion).toBe("1.3.0");
+    expect(bundle.floors.floors.length).toBeGreaterThanOrEqual(3);
+    expect(bundle.cultivationArts.schemaVersion).toBe("1.3.0");
+    expect(bundle.cultivationArts.realms.length).toBe(5);
+    expect(bundle.cultivationArts.arts.length).toBeGreaterThanOrEqual(15);
+
+    // Real Data Single Source of Truth: real data/ entity collections are NEVER polluted with unused fallback entries
+    expect(bundle.enemies.size).toBe(enemyFilesOnDisk);
+    expect(bundle.items.size).toBe(itemFilesOnDisk);
 
     // Dynamic assertions matching actual data/ directory so future P3-B content/art merges pass cleanly
     expect(bundle.rooms.size).toBe(roomFilesOnDisk);
@@ -170,5 +181,9 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(validateRuntimeEntity("meta-unlock", fallback.metaUnlocks)).toBeNull();
     expect(validateRuntimeEntity("synergy", { schemaVersion: "1.1.0", synergies: [] })).not.toBeNull();
     expect(validateRuntimeEntity("meta-unlock", { schemaVersion: "1.1.0", unlocks: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("floor-theme", fallback.floors)).toBeNull();
+    expect(validateRuntimeEntity("cultivation-art", fallback.cultivationArts)).toBeNull();
+    expect(validateRuntimeEntity("floor-theme", { schemaVersion: "1.2.0", floors: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("cultivation-art", { schemaVersion: "1.2.0", realms: [], arts: [] })).not.toBeNull();
   });
 });

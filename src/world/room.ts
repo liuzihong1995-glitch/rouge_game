@@ -2,6 +2,7 @@ import { PALETTE, TILE_SIZE } from "../engine/constants.js";
 import type { IRenderer } from "../engine/renderer/IRenderer.js";
 import type {
   Direction4,
+  FloorThemeEntryConfig,
   Rect,
   RoomTemplateConfig,
   Vec2,
@@ -38,6 +39,7 @@ export interface RoomDoorRuntime {
  */
 export class RoomWorld implements SecretWallHost {
   public readonly template: RoomTemplateConfig;
+  public readonly floorTheme?: FloorThemeEntryConfig;
   public readonly tileSize: number;
   public readonly widthPx: number;
   public readonly heightPx: number;
@@ -45,8 +47,13 @@ export class RoomWorld implements SecretWallHost {
   private readonly tiles: string[][];
   private readonly doorTileLookup = new Map<string, RoomDoorRuntime>();
 
-  constructor(template: RoomTemplateConfig, activeDoors?: readonly RoomDoorRuntime[]) {
+  constructor(
+    template: RoomTemplateConfig,
+    activeDoors?: readonly RoomDoorRuntime[],
+    floorTheme?: FloorThemeEntryConfig,
+  ) {
     this.template = template;
+    this.floorTheme = floorTheme;
     this.tileSize = template.tileSizePx || TILE_SIZE;
     this.widthPx = template.widthTiles * this.tileSize;
     this.heightPx = template.heightTiles * this.tileSize;
@@ -392,6 +399,18 @@ export class RoomWorld implements SecretWallHost {
     const s = this.tileSize;
     const half = s / 2;
     const hazardFrame = Math.floor(tick / 15) % 2;
+    const palette = this.floorTheme?.tilePalette;
+    const floorColor = palette?.floor ?? PALETTE.background.floor;
+    const floorAltColor = palette?.floorAlt ?? PALETTE.background.floorAlt;
+    const wallColor = palette?.wall ?? PALETTE.background.wall;
+    const wallTopColor = palette?.wallTop ?? PALETTE.background.wallTop;
+    const wallBorderColor = palette?.wallBorder ?? PALETTE.background.wallBorder;
+    const pitColor = palette?.pit ?? PALETTE.background.pit;
+    const accentColor = palette?.accent ?? "#5EEAD4";
+
+    const floorSpriteId = this.floorTheme?.tileSpriteIds.floor ?? "spr_tile_dungeon_floor";
+    const wallSpriteId = this.floorTheme?.tileSpriteIds.wall ?? "spr_tile_dungeon_wall";
+    const hazardsSpriteId = this.floorTheme?.tileSpriteIds.hazards ?? "spr_tile_hazards";
 
     for (let ty = 0; ty < this.template.heightTiles; ty++) {
       for (let tx = 0; tx < this.template.widthTiles; tx++) {
@@ -418,15 +437,15 @@ export class RoomWorld implements SecretWallHost {
                 : "wall_trim";
 
           renderer.drawSprite({
-            spriteId: "spr_tile_dungeon_wall",
+            spriteId: wallSpriteId,
             animation: wallAnim,
             frameIndex: 0,
             x: cx,
             y: cy,
             fallbackOverride: {
               shape: "rect",
-              fillColor: PALETTE.background.wall,
-              outlineColor: showCrack ? "#7DD3FC" : PALETTE.background.wallBorder,
+              fillColor: wallAnim === "wall_top" ? wallTopColor : wallColor,
+              outlineColor: showCrack ? "#7DD3FC" : wallBorderColor,
               widthPx: s,
               heightPx: s,
             },
@@ -447,14 +466,14 @@ export class RoomWorld implements SecretWallHost {
 
         if (ch === "P") {
           renderer.drawSprite({
-            spriteId: "spr_tile_hazards",
+            spriteId: hazardsSpriteId,
             animation: "abyss",
             frameIndex: hazardFrame,
             x: cx,
             y: cy,
             fallbackOverride: {
               shape: "rect",
-              fillColor: PALETTE.background.pit,
+              fillColor: pitColor,
               outlineColor: PALETTE.background.pitRim,
               widthPx: s,
               heightPx: s,
@@ -475,15 +494,15 @@ export class RoomWorld implements SecretWallHost {
                 : "plain";
         const checker = (tx + ty) % 2 === 0;
         renderer.drawSprite({
-          spriteId: "spr_tile_dungeon_floor",
+          spriteId: floorSpriteId,
           animation: floorAnim,
           frameIndex: 0,
           x: cx,
           y: cy,
           fallbackOverride: {
             shape: "rect",
-            fillColor: checker ? PALETTE.background.floor : PALETTE.background.floorAlt,
-            outlineColor: "#14171F",
+            fillColor: checker ? floorColor : floorAltColor,
+            outlineColor: wallBorderColor,
             widthPx: s,
             heightPx: s,
           },
@@ -492,7 +511,7 @@ export class RoomWorld implements SecretWallHost {
         // Hazard overlays
         if (ch === "W") {
           renderer.drawSprite({
-            spriteId: "spr_tile_hazards",
+            spriteId: hazardsSpriteId,
             animation: "spirit_pool",
             frameIndex: hazardFrame,
             x: cx,
@@ -507,7 +526,7 @@ export class RoomWorld implements SecretWallHost {
           });
         } else if (ch === "O") {
           renderer.drawSprite({
-            spriteId: "spr_tile_hazards",
+            spriteId: hazardsSpriteId,
             animation: "spirit_oil",
             frameIndex: 0,
             x: cx,
@@ -522,7 +541,7 @@ export class RoomWorld implements SecretWallHost {
           });
         } else if (ch === "T") {
           renderer.drawSprite({
-            spriteId: "spr_tile_hazards",
+            spriteId: hazardsSpriteId,
             animation: "poison_mist",
             frameIndex: 0,
             x: cx,
@@ -537,7 +556,7 @@ export class RoomWorld implements SecretWallHost {
           });
         } else if (ch === "^") {
           renderer.drawSprite({
-            spriteId: "spr_tile_hazards",
+            spriteId: hazardsSpriteId,
             animation: spikesExtended ? "spike_extended" : "spike_retracted",
             frameIndex: 0,
             x: cx,
@@ -582,9 +601,9 @@ export class RoomWorld implements SecretWallHost {
           y: ry + 2,
           width: rw - 4,
           height: rh - 4,
-          strokeColor: door.isSecret ? "#7DD3FC" : "#5EEAD4",
+          strokeColor: door.isSecret ? "#7DD3FC" : accentColor,
           lineWidth: 1,
-          alpha: 0.45,
+          alpha: 0.55,
         });
       }
     }

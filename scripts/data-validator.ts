@@ -14,7 +14,9 @@ export type SchemaName =
   | "room-template"
   | "sprite-manifest"
   | "synergy"
-  | "meta-unlock";
+  | "meta-unlock"
+  | "floor-theme"
+  | "cultivation-art";
 
 export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   characters: "character",
@@ -30,6 +32,8 @@ export const SINGLETON_FILE_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   "element-reactions.json": "element-reaction",
   "synergies.json": "synergy",
   "meta-unlocks.json": "meta-unlock",
+  "floors.json": "floor-theme",
+  "cultivation-arts.json": "cultivation-art",
 };
 
 export interface ValidationIssue {
@@ -471,6 +475,134 @@ export function validateMetaUnlockRules(filePath: string, data: unknown): Valida
   return issues;
 }
 
+export function validateFloorThemeRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !Array.isArray(data.floors)) {
+    return issues;
+  }
+
+  const seenIds = new Set<string>();
+  const seenIndices = new Set<number>();
+  for (let i = 0; i < data.floors.length; i++) {
+    const entry = data.floors[i];
+    if (!isRecord(entry)) continue;
+    if (typeof entry.id === "string") {
+      if (seenIds.has(entry.id)) {
+        issues.push({
+          filePath,
+          schemaName: "floor-theme",
+          code: "DUPLICATE_FLOOR_ID",
+          message: `Duplicate floor id "${entry.id}" in floors array`,
+        });
+      }
+      seenIds.add(entry.id);
+    }
+    if (typeof entry.floorIndex === "number") {
+      if (seenIndices.has(entry.floorIndex)) {
+        issues.push({
+          filePath,
+          schemaName: "floor-theme",
+          code: "DUPLICATE_FLOOR_INDEX",
+          message: `Duplicate floorIndex ${entry.floorIndex} in floors array`,
+        });
+      }
+      seenIndices.add(entry.floorIndex);
+    }
+  }
+
+  const sortedIndices = [...seenIndices].sort((a, b) => a - b);
+  for (let i = 0; i < sortedIndices.length; i++) {
+    if (sortedIndices[i] !== i + 1) {
+      issues.push({
+        filePath,
+        schemaName: "floor-theme",
+        code: "NON_CONSECUTIVE_FLOOR_INDEX",
+        message: `floors[].floorIndex must cover consecutive 1..${sortedIndices.length}, got [${sortedIndices.join(", ")}]`,
+      });
+      break;
+    }
+  }
+
+  return issues;
+}
+
+export function validateCultivationArtRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return issues;
+  }
+
+  if (Array.isArray(data.realms)) {
+    const seenRealmIds = new Set<string>();
+    const seenLevels = new Set<number>();
+    const realmsByLevel: Array<{ level: number; expRequired: number; id: string }> = [];
+
+    for (let i = 0; i < data.realms.length; i++) {
+      const r = data.realms[i];
+      if (!isRecord(r)) continue;
+      const rid = typeof r.id === "string" ? r.id : `realms[${i}]`;
+      if (typeof r.id === "string") {
+        if (seenRealmIds.has(r.id)) {
+          issues.push({
+            filePath,
+            schemaName: "cultivation-art",
+            code: "DUPLICATE_REALM_ID",
+            message: `Duplicate realm id "${r.id}" in realms array`,
+          });
+        }
+        seenRealmIds.add(r.id);
+      }
+      if (typeof r.level === "number") {
+        if (seenLevels.has(r.level)) {
+          issues.push({
+            filePath,
+            schemaName: "cultivation-art",
+            code: "DUPLICATE_REALM_LEVEL",
+            message: `Duplicate realm level ${r.level} in realms array`,
+          });
+        }
+        seenLevels.add(r.level);
+        if (typeof r.expRequired === "number") {
+          realmsByLevel.push({ level: r.level, expRequired: r.expRequired, id: rid });
+        }
+      }
+    }
+
+    realmsByLevel.sort((a, b) => a.level - b.level);
+    for (let i = 1; i < realmsByLevel.length; i++) {
+      const prev = realmsByLevel[i - 1]!;
+      const curr = realmsByLevel[i]!;
+      if (curr.expRequired < prev.expRequired) {
+        issues.push({
+          filePath,
+          schemaName: "cultivation-art",
+          code: "REALM_EXP_NOT_INCREASING",
+          message: `Realm "${curr.id}" (level ${curr.level}) expRequired (${curr.expRequired}) must be >= level ${prev.level} (${prev.expRequired})`,
+        });
+      }
+    }
+  }
+
+  if (Array.isArray(data.arts)) {
+    const seenArtIds = new Set<string>();
+    for (let i = 0; i < data.arts.length; i++) {
+      const a = data.arts[i];
+      if (!isRecord(a) || typeof a.id !== "string") continue;
+      if (seenArtIds.has(a.id)) {
+        issues.push({
+          filePath,
+          schemaName: "cultivation-art",
+          code: "DUPLICATE_CULTIVATION_ART_ID",
+          message: `Duplicate cultivation art id "${a.id}" in arts array`,
+        });
+      }
+      seenArtIds.add(a.id);
+    }
+  }
+
+  return issues;
+}
+
 export function validateWeaponAmmoConsistency(
   filePath: string,
   data: unknown,
@@ -625,6 +757,12 @@ export function validateDataDirectory(options?: {
       if (schemaName === "meta-unlock") {
         errors.push(...validateMetaUnlockRules(relPath, parsed));
       }
+      if (schemaName === "floor-theme") {
+        errors.push(...validateFloorThemeRules(relPath, parsed));
+      }
+      if (schemaName === "cultivation-art") {
+        errors.push(...validateCultivationArtRules(relPath, parsed));
+      }
       if (schemaName === "room-template") {
         errors.push(...validateRoomGeometry(relPath, parsed));
       }
@@ -644,10 +782,11 @@ export function validateDataDirectory(options?: {
     }
   }
 
-  // Duplicate ID check across all parsed files + collect known reaction IDs
+  // Duplicate ID check across all parsed files + collect known reaction IDs & boss flags
   const idOwner = new Map<string, string>();
   const idsBySchema = new Map<string, Set<string>>();
   const reactionIds = new Set<string>();
+  const enemyIsBossById = new Map<string, boolean>();
   for (const name of registry.schemaNames) {
     idsBySchema.set(name, new Set());
   }
@@ -666,6 +805,9 @@ export function validateDataDirectory(options?: {
       } else {
         idOwner.set(id, rec.relPath);
         idsBySchema.get(rec.schemaName)?.add(id);
+      }
+      if (rec.schemaName === "enemy") {
+        enemyIsBossById.set(id, rec.data.isBoss === true);
       }
     }
 
@@ -829,6 +971,49 @@ export function validateDataDirectory(options?: {
             } else if (u.category === "character") {
               requireRef(rec, "character", `unlocks[${ui}].targetId`, u.targetId);
             }
+          }
+        });
+      }
+
+      if (rec.schemaName === "floor-theme" && Array.isArray(d.floors)) {
+        d.floors.forEach((floor, fi) => {
+          if (!isRecord(floor)) return;
+          if (typeof floor.bossEnemyId === "string") {
+            requireRef(rec, "enemy", `floors[${fi}].bossEnemyId`, floor.bossEnemyId);
+            if (enemyIsBossById.has(floor.bossEnemyId) && !enemyIsBossById.get(floor.bossEnemyId)) {
+              errors.push({
+                filePath: rec.relPath,
+                schemaName: rec.schemaName,
+                code: "FLOOR_BOSS_NOT_MARKED_BOSS",
+                message: `floors[${fi}].bossEnemyId "${floor.bossEnemyId}" must reference an enemy with isBoss === true`,
+              });
+            }
+          }
+          if (typeof floor.flawlessRewardItemId === "string") {
+            requireRef(rec, "item", `floors[${fi}].flawlessRewardItemId`, floor.flawlessRewardItemId);
+          }
+          if (isRecord(floor.tileSpriteIds)) {
+            requireRef(rec, "sprite-manifest", `floors[${fi}].tileSpriteIds.floor`, floor.tileSpriteIds.floor);
+            requireRef(rec, "sprite-manifest", `floors[${fi}].tileSpriteIds.wall`, floor.tileSpriteIds.wall);
+            if (typeof floor.tileSpriteIds.hazards === "string") {
+              requireRef(rec, "sprite-manifest", `floors[${fi}].tileSpriteIds.hazards`, floor.tileSpriteIds.hazards);
+            }
+          }
+          if (Array.isArray(floor.enemyPool)) {
+            floor.enemyPool.forEach((poolEntry, pi) => {
+              if (isRecord(poolEntry)) {
+                requireRef(rec, "enemy", `floors[${fi}].enemyPool[${pi}].enemyId`, poolEntry.enemyId);
+              }
+            });
+          }
+        });
+      }
+
+      if (rec.schemaName === "cultivation-art" && Array.isArray(d.arts)) {
+        d.arts.forEach((art, ai) => {
+          if (!isRecord(art)) return;
+          if (typeof art.spriteId === "string") {
+            requireRef(rec, "sprite-manifest", `arts[${ai}].spriteId`, art.spriteId);
           }
         });
       }

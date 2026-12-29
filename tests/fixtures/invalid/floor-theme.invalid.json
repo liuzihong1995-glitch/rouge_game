@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "floors",
+  "floors": [
+    {
+      "floorIndex": 4,
+      "id": "bad_floor_id",
+      "name": "",
+      "subtitle": "无效楼层",
+      "themeElements": [],
+      "bossEnemyId": "enemy_not_boss",
+      "flawlessRewardItemId": "not_item",
+      "tilePalette": {
+        "floor": "not-a-hex",
+        "floorAlt": "#222733",
+        "wall": "#363E4F",
+        "wallTop": "#49536A",
+        "wallBorder": "#232936"
+      },
+      "tileSpriteIds": {
+        "floor": "bad_sprite",
+        "wall": "spr_tile_dungeon_wall"
+      },
+      "enemyPool": [],
+      "combatRoomCount": 2,
+      "enemyHpMultiplier": 0,
+      "enemyDamageMultiplier": -1,
+      "shopHighRarityBonus": 2,
+      "bossDropEssence": 0,
+      "minBlanksPerFloor": -1
+    }
+  ]
+}

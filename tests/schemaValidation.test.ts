@@ -21,6 +21,12 @@ import {
   P3_FALLBACK_WEAPONS,
 } from "../src/engine/p3FallbackData.js";
 import {
+  V11_FALLBACK_BOSSES,
+  V11_FALLBACK_CULTIVATION_ARTS,
+  V11_FALLBACK_FLOORS,
+  V11_FALLBACK_ITEMS,
+} from "../src/engine/v11FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -42,6 +48,8 @@ const ALL_SCHEMAS: readonly SchemaName[] = [
   "sprite-manifest",
   "synergy",
   "meta-unlock",
+  "floor-theme",
+  "cultivation-art",
 ];
 
 function readJson(filePath: string): unknown {
@@ -137,6 +145,25 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
     expect(synRes.valid, synRes.errors.join("\n")).toBe(true);
     const metaRes = registry.validate("meta-unlock", P3_FALLBACK_META_UNLOCKS);
     expect(metaRes.valid, metaRes.errors.join("\n")).toBe(true);
+  });
+
+  it("validates all built-in v1.1 Sprint 1 fallback entities (floors, cultivation-arts, Floor 2/3 bosses & dao fruits) against frozen schemas", () => {
+    const floorRes = registry.validate("floor-theme", V11_FALLBACK_FLOORS);
+    expect(floorRes.valid, floorRes.errors.join("\n")).toBe(true);
+
+    const artRes = registry.validate("cultivation-art", V11_FALLBACK_CULTIVATION_ARTS);
+    expect(artRes.valid, artRes.errors.join("\n")).toBe(true);
+
+    for (const boss of V11_FALLBACK_BOSSES) {
+      const res = registry.validate("enemy", boss);
+      expect(res.valid, `${boss.id}: ${res.errors.join("\n")}`).toBe(true);
+      expect(validateEnemyLootRanges(boss.id, boss)).toHaveLength(0);
+    }
+
+    for (const item of V11_FALLBACK_ITEMS) {
+      const res = registry.validate("item", item);
+      expect(res.valid, `${item.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
   });
 
   it("gracefully passes when data directory does not exist", () => {
@@ -304,6 +331,127 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
       expect(badRes.errors.some((e) => e.code === "DUPLICATE_META_UNLOCK_ID")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "synergy")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "meta-unlock")).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("maps floors.json -> floor-theme and cultivation-arts.json -> cultivation-art singletons and enforces cross-reference & uniqueness rules", () => {
+    expect(SINGLETON_FILE_TO_SCHEMA["floors.json"]).toBe("floor-theme");
+    expect(SINGLETON_FILE_TO_SCHEMA["cultivation-arts.json"]).toBe("cultivation-art");
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-v13-"));
+    try {
+      const write = (rel: string, obj: unknown) => {
+        const full = path.join(tmpDir, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, JSON.stringify(obj, null, 2), "utf-8");
+      };
+
+      const baseSprite = readJson(
+        path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json"),
+      ) as Record<string, unknown>;
+      const baseEnemy = readJson(
+        path.join(FIXTURES_DIR, "valid", "enemy.valid.json"),
+      ) as Record<string, unknown>;
+      const baseItem = readJson(
+        path.join(FIXTURES_DIR, "valid", "item.valid.json"),
+      ) as Record<string, unknown>;
+
+      write("sprites/spr_char_metal_sword.json", baseSprite);
+      write("sprites/spr_wpn_qingfeng_sword.json", { ...baseSprite, id: "spr_wpn_qingfeng_sword" });
+      write("sprites/spr_enemy_wood_puppet.json", { ...baseSprite, id: "spr_enemy_wood_puppet" });
+      write("sprites/spr_item_sword_ward.json", { ...baseSprite, id: "spr_item_sword_ward" });
+      write("sprites/spr_tile_dungeon_floor.json", { ...baseSprite, id: "spr_tile_dungeon_floor", paletteLayer: "background" });
+      write("sprites/spr_tile_dungeon_wall.json", { ...baseSprite, id: "spr_tile_dungeon_wall", paletteLayer: "background" });
+      write("sprites/spr_tile_hazards.json", { ...baseSprite, id: "spr_tile_hazards", paletteLayer: "background" });
+      write("sprites/spr_vfx_react_fenlin.json", { ...baseSprite, id: "spr_vfx_react_fenlin", paletteLayer: "element_vfx" });
+      write("sprites/spr_vfx_react_hanfeng.json", { ...baseSprite, id: "spr_vfx_react_hanfeng", paletteLayer: "element_vfx" });
+
+      write("element-reactions.json", readJson(path.join(FIXTURES_DIR, "valid", "element-reaction.valid.json")));
+      write("projectiles/proj_player_qingfeng.json", readJson(path.join(FIXTURES_DIR, "valid", "projectile.valid.json")));
+      write("weapons/wpn_qingfeng_sword.json", readJson(path.join(FIXTURES_DIR, "valid", "weapon.valid.json")));
+      write("items/item_sword_ward.json", baseItem);
+      write("items/item_dao_fruit_floor1.json", {
+        ...baseItem,
+        id: "item_dao_fruit_floor1",
+        cultivationCategory: "dao_fruit",
+        itemType: "relic",
+        category: "stat_relic",
+      });
+      write("characters/char_metal_sword.json", readJson(path.join(FIXTURES_DIR, "valid", "character.valid.json")));
+      write("enemies/enemy_wood_puppet.json", baseEnemy);
+      write("enemies/boss_chisha_demon.json", {
+        ...baseEnemy,
+        id: "boss_chisha_demon",
+        role: "boss",
+        isBoss: true,
+      });
+      write("floors.json", readJson(path.join(FIXTURES_DIR, "valid", "floor-theme.valid.json")));
+      write("cultivation-arts.json", readJson(path.join(FIXTURES_DIR, "valid", "cultivation-art.valid.json")));
+
+      const okRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(okRes.ok, okRes.errors.map((e) => e.message).join("\n")).toBe(true);
+      expect(okRes.countsBySchema["floor-theme"]).toBe(1);
+      expect(okRes.countsBySchema["cultivation-art"]).toBe(1);
+
+      // Inject cross-reference & uniqueness failures into floors.json and cultivation-arts.json
+      const validFloors = readJson(path.join(FIXTURES_DIR, "valid", "floor-theme.valid.json")) as {
+        schemaVersion: string;
+        id: string;
+        floors: Array<Record<string, unknown>>;
+      };
+      write("floors.json", {
+        ...validFloors,
+        floors: [
+          {
+            ...validFloors.floors[0],
+            floorIndex: 2, // non-consecutive (skips 1)
+            bossEnemyId: "boss_missing_dragon",
+            flawlessRewardItemId: "item_missing_fruit",
+            tileSpriteIds: {
+              floor: "spr_missing_floor",
+              wall: "spr_tile_dungeon_wall",
+            },
+            enemyPool: [{ enemyId: "enemy_missing_puppet", weight: 1 }],
+          },
+          {
+            ...validFloors.floors[0],
+            floorIndex: 2, // duplicate floorIndex & duplicate id
+          },
+        ],
+      });
+
+      const validArts = readJson(path.join(FIXTURES_DIR, "valid", "cultivation-art.valid.json")) as {
+        schemaVersion: string;
+        id: string;
+        realms: Array<Record<string, unknown>>;
+        arts: Array<Record<string, unknown>>;
+      };
+      write("cultivation-arts.json", {
+        ...validArts,
+        realms: [
+          { id: "qi_refining", name: "炼气", level: 1, expRequired: 100 },
+          { id: "foundation", name: "筑基", level: 2, expRequired: 50 }, // decreasing exp!
+        ],
+        arts: [
+          ...validArts.arts,
+          {
+            ...validArts.arts[0], // duplicate art id + broken spriteId
+            spriteId: "spr_missing_art_icon",
+          },
+        ],
+      });
+
+      const badRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(badRes.ok).toBe(false);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_FLOOR_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_FLOOR_INDEX")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "NON_CONSECUTIVE_FLOOR_INDEX")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "floor-theme")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "REALM_EXP_NOT_INCREASING")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_CULTIVATION_ART_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "cultivation-art")).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

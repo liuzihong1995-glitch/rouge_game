@@ -140,6 +140,10 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_water_staff")).toBe(false);
     expect(engine.playSfx("sfx_shield_break")).toBe(false);
     expect(engine.playSfx("sfx_victory")).toBe(false);
+    expect(engine.playSfx("sfx_breakthrough")).toBe(false);
+    expect(engine.playSfx("sfx_floor_teleport")).toBe(false);
+    expect(() => engine.handleSimulationEvent({ type: "breakthrough" })).not.toThrow();
+    expect(() => engine.handleSimulationEvent({ type: "floor_transition", floorNumber: 2 })).not.toThrow();
 
     engine.setBgmTrack("dungeon");
     expect(engine.activeBgmTrack).toBe("dungeon");
@@ -199,6 +203,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_victory")).toBe(true);
     expect(engine.playSfx("sfx_gameover")).toBe(true);
     expect(engine.playSfx("sfx_ui_click")).toBe(true);
+    expect(engine.playSfx("sfx_breakthrough")).toBe(true);
+    expect(engine.playSfx("sfx_floor_teleport")).toBe(true);
 
     expect(mock.oscStarts.mock.calls.length).toBeGreaterThan(20);
     expect(mock.noiseStarts.mock.calls.length).toBeGreaterThan(5);
@@ -208,6 +214,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     engine.setBgmTrack("boss");
     expect(engine.toggleMute()).toBe(true);
     expect(engine.playSfx("sfx_sword_cast")).toBe(false);
+    expect(engine.playSfx("sfx_breakthrough")).toBe(false);
+    expect(engine.playSfx("sfx_floor_teleport")).toBe(false);
 
     engine.dispose();
     expect(mock.closeSpy).toHaveBeenCalledTimes(1);

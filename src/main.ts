@@ -60,6 +60,8 @@ function parseUrlParams(): {
   allWeapons: boolean;
   debug: boolean;
   skipHub: boolean;
+  floorNumber: number;
+  startExp: number;
 } {
   const params = new URLSearchParams(window.location.search);
   const seedParam = params.get("seed");
@@ -68,11 +70,17 @@ function parseUrlParams(): {
     const numeric = Number(seedParam);
     seed = Number.isFinite(numeric) ? numeric : seedParam.trim();
   }
+  const rawFloor = Number.parseInt(params.get("floor") ?? "1", 10);
+  const floorNumber = Number.isFinite(rawFloor) && rawFloor >= 1 ? rawFloor : 1;
+  const rawExp = Number.parseInt(params.get("exp") ?? "0", 10);
+  const startExp = Number.isFinite(rawExp) && rawExp > 0 ? rawExp : 0;
   return {
     seed,
     allWeapons: params.get("allWeapons") === "1",
     debug: params.get("debug") === "1",
     skipHub: params.get("skipHub") === "1",
+    floorNumber,
+    startExp,
   };
 }
 
@@ -143,6 +151,7 @@ async function bootstrap(): Promise<void> {
 
   const simulation = new FloorRunSimulation(bundle, {
     seed: urlOpts.seed,
+    floorNumber: urlOpts.floorNumber,
     viewportWidthPx: LOGICAL_WIDTH,
     viewportHeightPx: LOGICAL_HEIGHT,
     startingWeaponIds,
@@ -153,6 +162,10 @@ async function bootstrap(): Promise<void> {
     startInHub: !urlOpts.skipHub,
     metaManager,
   });
+
+  if (urlOpts.skipHub && urlOpts.startExp > 0) {
+    simulation.grantCultivationExp(urlOpts.startExp);
+  }
 
   const renderer = new Canvas2DRenderer(canvas, {
     assetBasePath: `${baseUrl}assets/`,
@@ -296,11 +309,23 @@ async function bootstrap(): Promise<void> {
       }
       pushSnapshot();
     },
+    onSelectBreakthroughArt: (artId: string) => {
+      audio.unlock();
+      if (simulation.selectBreakthroughArt(artId)) {
+        input.clearAllHeld();
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+        audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      }
+      pushSnapshot();
+    },
   });
 
   audio.setBgmTrack(resolveBgmForSimulation(simulation));
   pushSnapshot();
 
+  let prevPhase = simulation.gamePhase;
   const loop = new GameLoop({
     onFixedUpdate(dtSec) {
       const nearestEnemy = simulation.findNearestAliveEnemy();
@@ -313,6 +338,10 @@ async function bootstrap(): Promise<void> {
         autoAimEnabled: simulation.autoAimEnabled,
       });
       simulation.step(dtSec, snapshot);
+      if (simulation.gamePhase === "breakthrough" && prevPhase !== "breakthrough") {
+        input.clearAllHeld();
+      }
+      prevPhase = simulation.gamePhase;
 
       const audioEvents = simulation.drainAudioEvents();
       for (const ev of audioEvents) {

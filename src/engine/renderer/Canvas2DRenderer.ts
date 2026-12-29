@@ -1,6 +1,7 @@
 import { PALETTE, TILE_SIZE, WUXING_PALETTE } from "../constants.js";
 import type {
   FallbackShape,
+  FloorTilePalette,
   SpriteAnimationSpec,
   SpriteManifestConfig,
 } from "../types/schemas.js";
@@ -38,6 +39,7 @@ export class Canvas2DRenderer implements IRenderer {
   private logicalWidth: number;
   private logicalHeight: number;
   private dpr = 1;
+  private activeFloorPalette: FloorTilePalette | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -87,6 +89,18 @@ export class Canvas2DRenderer implements IRenderer {
 
   public getSpriteRegistry(): SpriteRegistry {
     return this.sprites;
+  }
+
+  /**
+   * Configures the active floor's ecological tile palette for crisp pixel-art fallback rendering
+   * when floor-specific tile sprite PNGs are not yet loaded.
+   */
+  public setFloorTilePalette(palette: FloorTilePalette | null): void {
+    this.activeFloorPalette = palette ? { ...palette } : null;
+  }
+
+  public getFloorTilePalette(): Readonly<FloorTilePalette> | null {
+    return this.activeFloorPalette;
   }
 
   public getViewportSize(): { width: number; height: number } {
@@ -224,7 +238,7 @@ export class Canvas2DRenderer implements IRenderer {
       return;
     }
 
-    if (!entry) {
+    if (!entry && !cmd.fallbackOverride) {
       this.sprites.warnMissingOnce(cmd.spriteId, `unregistered:${cmd.spriteId}`);
     }
 
@@ -252,6 +266,29 @@ export class Canvas2DRenderer implements IRenderer {
         "#0F172A");
 
     this.drawFallbackShape(shape, widthPx, heightPx, fillColor, outlineColor);
+
+    // Subtle ecological tile bevel & rune accent when rendering floor/wall tile fallbacks
+    if (
+      !cmd.flashWhite &&
+      this.activeFloorPalette &&
+      cmd.spriteId.startsWith("spr_tile_")
+    ) {
+      const hw = Math.round(widthPx / 2);
+      const hh = Math.round(heightPx / 2);
+      if (cmd.spriteId.includes("wall") && cmd.animation === "wall_front") {
+        ctx.fillStyle = this.activeFloorPalette.wallTop;
+        ctx.fillRect(-hw + 1, -hh + 1, Math.max(1, widthPx - 2), 3);
+      } else if (
+        cmd.spriteId.includes("floor") &&
+        cmd.animation === "rune" &&
+        this.activeFloorPalette.accent
+      ) {
+        ctx.fillStyle = this.activeFloorPalette.accent;
+        ctx.globalAlpha = (cmd.alpha ?? 1) * 0.28;
+        ctx.fillRect(-3, -3, 6, 6);
+        ctx.globalAlpha = cmd.alpha ?? 1;
+      }
+    }
 
     if (cmd.facingAngleRad !== undefined && !cmd.flashWhite) {
       const dist = Math.min(widthPx, heightPx) * 0.28;

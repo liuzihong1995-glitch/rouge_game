@@ -1,7 +1,9 @@
 import type {
   CharacterConfig,
+  CultivationArtConfig,
   ElementReactionConfig,
   EnemyConfig,
+  FloorThemeConfig,
   ItemConfig,
   MetaUnlockConfig,
   ProjectileConfig,
@@ -20,6 +22,12 @@ import {
   P3_FALLBACK_WEAPONS,
 } from "./p3FallbackData.js";
 import {
+  V11_FALLBACK_BOSSES,
+  V11_FALLBACK_CULTIVATION_ARTS,
+  V11_FALLBACK_FLOORS,
+  V11_FALLBACK_ITEMS,
+} from "./v11FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -33,6 +41,8 @@ export type DataCategory =
   | "element-reaction"
   | "synergy"
   | "meta-unlock"
+  | "floor-theme"
+  | "cultivation-art"
   | "character"
   | "weapon"
   | "projectile"
@@ -46,6 +56,8 @@ export interface GameDataBundle {
   readonly elementReactions: ElementReactionConfig;
   readonly synergies: SynergyConfig;
   readonly metaUnlocks: MetaUnlockConfig;
+  readonly floors: FloorThemeConfig;
+  readonly cultivationArts: CultivationArtConfig;
   readonly characters: ReadonlyMap<string, CharacterConfig>;
   readonly weapons: ReadonlyMap<string, WeaponConfig>;
   readonly projectiles: ReadonlyMap<string, ProjectileConfig>;
@@ -164,6 +176,12 @@ export function resolveDataCategory(relPath: string): DataCategory | null {
   if (normalized === "meta-unlocks.json") {
     return "meta-unlock";
   }
+  if (normalized === "floors.json") {
+    return "floor-theme";
+  }
+  if (normalized === "cultivation-arts.json") {
+    return "cultivation-art";
+  }
   const topDir = normalized.split("/")[0];
   switch (topDir) {
     case "characters":
@@ -231,6 +249,69 @@ export function validateRuntimeEntity(category: DataCategory, raw: unknown): str
         typeof u.cost !== "number"
       ) {
         return `unlocks[${i}] missing required id/name/category/targetId/cost`;
+      }
+    }
+    return null;
+  }
+  if (category === "floor-theme") {
+    if (raw.schemaVersion !== "1.3.0") {
+      return `floor-theme schemaVersion must be "1.3.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.floors) || raw.floors.length === 0) {
+      return "floor-theme requires non-empty floors array";
+    }
+    for (let i = 0; i < raw.floors.length; i++) {
+      const f = raw.floors[i];
+      if (
+        !isRecord(f) ||
+        typeof f.floorIndex !== "number" ||
+        typeof f.id !== "string" ||
+        typeof f.name !== "string" ||
+        typeof f.bossEnemyId !== "string" ||
+        typeof f.flawlessRewardItemId !== "string" ||
+        !isRecord(f.tilePalette) ||
+        !isRecord(f.tileSpriteIds) ||
+        !Array.isArray(f.enemyPool)
+      ) {
+        return `floors[${i}] missing required floorIndex/id/name/bossEnemyId/flawlessRewardItemId/tilePalette/tileSpriteIds/enemyPool`;
+      }
+    }
+    return null;
+  }
+  if (category === "cultivation-art") {
+    if (raw.schemaVersion !== "1.3.0") {
+      return `cultivation-art schemaVersion must be "1.3.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.realms) || raw.realms.length === 0) {
+      return "cultivation-art requires non-empty realms array";
+    }
+    if (!Array.isArray(raw.arts) || raw.arts.length < 3) {
+      return "cultivation-art requires arts array with at least 3 entries";
+    }
+    for (let i = 0; i < raw.realms.length; i++) {
+      const r = raw.realms[i];
+      if (
+        !isRecord(r) ||
+        typeof r.id !== "string" ||
+        typeof r.name !== "string" ||
+        typeof r.level !== "number" ||
+        typeof r.expRequired !== "number"
+      ) {
+        return `realms[${i}] missing required id/name/level/expRequired`;
+      }
+    }
+    for (let i = 0; i < raw.arts.length; i++) {
+      const a = raw.arts[i];
+      if (
+        !isRecord(a) ||
+        typeof a.id !== "string" ||
+        typeof a.name !== "string" ||
+        typeof a.description !== "string" ||
+        typeof a.spriteId !== "string" ||
+        !Array.isArray(a.effects) ||
+        a.effects.length === 0
+      ) {
+        return `arts[${i}] missing required id/name/description/spriteId/effects`;
       }
     }
     return null;
@@ -865,7 +946,13 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
   for (const enemy of P3_FALLBACK_ENEMIES) {
     if (!enemies.has(enemy.id)) enemies.set(enemy.id, enemy);
   }
+  for (const bossCfg of V11_FALLBACK_BOSSES) {
+    if (!enemies.has(bossCfg.id)) enemies.set(bossCfg.id, bossCfg);
+  }
   for (const item of P3_FALLBACK_ITEMS) {
+    if (!items.has(item.id)) items.set(item.id, item);
+  }
+  for (const item of V11_FALLBACK_ITEMS) {
     if (!items.has(item.id)) items.set(item.id, item);
   }
 
@@ -878,6 +965,8 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
     elementReactions: SANDBOX_ELEMENT_REACTIONS,
     synergies: P3_FALLBACK_SYNERGIES,
     metaUnlocks: P3_FALLBACK_META_UNLOCKS,
+    floors: V11_FALLBACK_FLOORS,
+    cultivationArts: V11_FALLBACK_CULTIVATION_ARTS,
     characters,
     weapons,
     projectiles,
@@ -900,6 +989,8 @@ export function assembleGameDataBundle(
   let elementReactions: ElementReactionConfig | null = null;
   let synergies: SynergyConfig | null = null;
   let metaUnlocks: MetaUnlockConfig | null = null;
+  let floors: FloorThemeConfig | null = null;
+  let cultivationArts: CultivationArtConfig | null = null;
   const characters = new Map<string, CharacterConfig>();
   const weapons = new Map<string, WeaponConfig>();
   const projectiles = new Map<string, ProjectileConfig>();
@@ -931,6 +1022,12 @@ export function assembleGameDataBundle(
         break;
       case "meta-unlock":
         metaUnlocks = entry.data as MetaUnlockConfig;
+        break;
+      case "floor-theme":
+        floors = entry.data as FloorThemeConfig;
+        break;
+      case "cultivation-art":
+        cultivationArts = entry.data as CultivationArtConfig;
         break;
       case "character": {
         const cfg = entry.data as CharacterConfig;
@@ -1009,7 +1106,7 @@ export function assembleGameDataBundle(
     for (const [k, v] of fallback.sprites) sprites.set(k, v);
   }
 
-  // Gracefully fall back ONLY for missing singleton v1.2 configs; never pollute
+  // Gracefully fall back ONLY for missing singleton v1.2/v1.3 configs; never pollute
   // real data/ entity collections with unused fallback entries when real data exists.
   if (!synergies) {
     synergies = P3_FALLBACK_SYNERGIES;
@@ -1017,12 +1114,20 @@ export function assembleGameDataBundle(
   if (!metaUnlocks) {
     metaUnlocks = P3_FALLBACK_META_UNLOCKS;
   }
+  if (!floors) {
+    floors = V11_FALLBACK_FLOORS;
+  }
+  if (!cultivationArts) {
+    cultivationArts = V11_FALLBACK_CULTIVATION_ARTS;
+  }
 
   return {
     source,
     elementReactions,
     synergies,
     metaUnlocks,
+    floors,
+    cultivationArts,
     characters,
     weapons,
     projectiles,

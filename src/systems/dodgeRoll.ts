@@ -18,6 +18,7 @@ export class DodgeRollMachine {
   private readonly config: CharacterConfig["dodgeRoll"];
   private bonusInvulnerableMs = 0;
   private cooldownReductionRatio = 0;
+  private recoveryReductionRatio = 0;
   private currentState: DodgeRollState = "IDLE";
   private phaseRemainingMs = 0;
   private cooldownRemainingMs = 0;
@@ -77,8 +78,16 @@ export class DodgeRollMachine {
     this.cooldownReductionRatio = Math.min(0.8, Math.max(0, ratio));
   }
 
+  public setRecoveryReductionRatio(ratio: number): void {
+    this.recoveryReductionRatio = Math.min(0.6, Math.max(0, ratio));
+  }
+
   public get effectiveInvulnerableMs(): number {
     return this.config.invulnerableMs + this.bonusInvulnerableMs;
+  }
+
+  public get effectiveRecoveryMs(): number {
+    return Math.max(0, Math.round(this.config.recoveryMs * (1 - this.recoveryReductionRatio)));
   }
 
   public get effectiveCooldownMs(): number {
@@ -123,9 +132,10 @@ export class DodgeRollMachine {
     if (this.currentState === "ROLL_INVULNERABLE" && this.phaseRemainingMs <= 0) {
       const overflowMs = -this.phaseRemainingMs;
       justLanded = true;
-      if (this.config.recoveryMs > 0) {
+      const effRecoveryMs = this.effectiveRecoveryMs;
+      if (effRecoveryMs > 0) {
         this.currentState = "ROLL_RECOVERY";
-        this.phaseRemainingMs = this.config.recoveryMs - overflowMs;
+        this.phaseRemainingMs = effRecoveryMs - overflowMs;
       } else {
         this.currentState = "IDLE";
         this.phaseRemainingMs = 0;

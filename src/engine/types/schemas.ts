@@ -1,5 +1,6 @@
 export type SchemaVersion = "1.1.0";
 export type SchemaVersionV12 = "1.2.0";
+export type SchemaVersionV13 = "1.3.0";
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth";
 export type ElementType = WuXingElement | "none";
@@ -566,6 +567,125 @@ export interface MetaUnlockConfig {
   flawlessBossBonusEssence?: number;
   roomClearEssence?: number;
   unlocks: MetaUnlockEntryConfig[];
+}
+
+export interface FloorTilePalette {
+  floor: string;
+  floorAlt: string;
+  wall: string;
+  wallTop: string;
+  wallBorder: string;
+  pit?: string;
+  accent?: string;
+}
+
+export interface FloorTileSpriteIds {
+  floor: string;
+  wall: string;
+  hazards?: string;
+}
+
+export interface FloorEnemyPoolEntry {
+  enemyId: string;
+  weight: number;
+  maxPerRoom?: number;
+}
+
+export interface FloorThemeEntryConfig {
+  floorIndex: number;
+  id: string;
+  name: string;
+  subtitle: string;
+  themeElements: WuXingElement[];
+  bossEnemyId: string;
+  flawlessRewardItemId: string;
+  tilePalette: FloorTilePalette;
+  tileSpriteIds: FloorTileSpriteIds;
+  enemyPool: FloorEnemyPoolEntry[];
+  combatRoomCount: number;
+  enemyHpMultiplier: number;
+  enemyDamageMultiplier: number;
+  shopHighRarityBonus: number;
+  bossDropEssence: number;
+  minBlanksPerFloor: number;
+  roomTemplateTags?: string[];
+}
+
+export interface FloorThemeConfig {
+  schemaVersion: SchemaVersionV13;
+  id?: "floors";
+  floors: FloorThemeEntryConfig[];
+}
+
+export type CultivationRealmId =
+  | "qi_refining"
+  | "foundation"
+  | "golden_core"
+  | "nascent_soul"
+  | "deity_transformation";
+
+export type CultivationArtEffectType =
+  | "extra_projectiles"
+  | "roll_frost_clone"
+  | "blank_thunder_strike"
+  | "counter_multiplier_bonus"
+  | "crit_ammo_refund"
+  | "projectile_bounce_bonus"
+  | "projectile_pierce_bonus"
+  | "furnace_chain_radius"
+  | "kill_armor_chance"
+  | "fire_rate_bonus"
+  | "move_speed_bonus"
+  | "max_hp_bonus"
+  | "reaction_damage_bonus"
+  | "damage_multiplier_bonus"
+  | "dodge_cooldown_reduction";
+
+export interface CultivationExpRulesConfig {
+  normalKillExp?: number;
+  eliteKillExp?: number;
+  bossKillExp?: number;
+  roomClearExp?: number;
+}
+
+export interface CultivationRealmConfig {
+  id: CultivationRealmId;
+  name: string;
+  level: number;
+  expRequired: number;
+  bannerSubtitle?: string;
+}
+
+export interface CultivationArtEffectConfig {
+  type: CultivationArtEffectType;
+  value: number;
+  elementFilter?: ElementType;
+  radiusPx?: number;
+  durationMs?: number;
+  cooldownMs?: number;
+}
+
+export interface CultivationArtEntryConfig {
+  id: string;
+  name: string;
+  description: string;
+  rarity: Rarity;
+  element: ElementType;
+  minRealmLevel: number;
+  maxStacks: number;
+  weight?: number;
+  tagLabel: string;
+  spriteId: string;
+  effects: CultivationArtEffectConfig[];
+}
+
+export interface CultivationArtConfig {
+  schemaVersion: SchemaVersionV13;
+  id?: "cultivation-arts";
+  choicesPerBreakthrough?: number;
+  expRules?: CultivationExpRulesConfig;
+  realms: CultivationRealmConfig[];
+  arts: CultivationArtEntryConfig[];
 }
 
 /**

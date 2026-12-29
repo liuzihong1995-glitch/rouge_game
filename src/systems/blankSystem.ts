@@ -67,12 +67,16 @@ export class BlankSystem {
   }
 
   /**
-   * Floor transition refill rule: replenish to `minBlanksPerFloor` if below,
-   * keep surplus if already >= `minBlanksPerFloor`.
+   * Floor transition refill rule: replenish to `targetMin` (default `minBlanksPerFloor`) if below,
+   * keep surplus if already >= `targetMin`.
    */
-  public refillForNewFloor(): number {
-    if (this.count < this.minPerFloor) {
-      this.count = this.minPerFloor;
+  public refillForNewFloor(overrideMinBlanks?: number): number {
+    const target =
+      overrideMinBlanks !== undefined
+        ? Math.max(0, Math.floor(overrideMinBlanks))
+        : this.minPerFloor;
+    if (this.count < target) {
+      this.count = target;
     }
     return this.count;
   }

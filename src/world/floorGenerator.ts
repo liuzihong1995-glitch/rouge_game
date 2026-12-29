@@ -57,6 +57,7 @@ function coordKey(x: number, y: number): string {
 function getTemplatesByType(
   templates: ReadonlyMap<string, RoomTemplateConfig>,
   type: RoomType,
+  preferredTags?: readonly string[],
 ): RoomTemplateConfig[] {
   const list: RoomTemplateConfig[] = [];
   for (const t of templates.values()) {
@@ -72,6 +73,14 @@ function getTemplatesByType(
     }
   }
   list.sort((a, b) => a.id.localeCompare(b.id));
+
+  if (preferredTags && preferredTags.length > 0 && list.length > 1) {
+    const tagSet = new Set(preferredTags);
+    const tagged = list.filter((t) => (t.tags ?? []).some((tag) => tagSet.has(tag)));
+    if (tagged.length > 0) {
+      return tagged;
+    }
+  }
   return list;
 }
 
@@ -88,19 +97,24 @@ function getTemplatesByType(
 export function generateFloorLayout(
   seed: number | string,
   roomTemplates: ReadonlyMap<string, RoomTemplateConfig>,
-  options?: { floorNumber?: number; combatRoomCount?: number },
+  options?: {
+    floorNumber?: number;
+    combatRoomCount?: number;
+    roomTemplateTags?: readonly string[];
+  },
 ): GeneratedFloorLayout {
   const rng = createSeededRng(seed);
   const floorNumber = options?.floorNumber ?? 1;
   const targetCombatCount = options?.combatRoomCount ?? rng.int(6, 8);
+  const tags = options?.roomTemplateTags;
 
-  const startTemplates = getTemplatesByType(roomTemplates, "start");
-  const combatTemplates = getTemplatesByType(roomTemplates, "combat");
-  const treasureTemplates = getTemplatesByType(roomTemplates, "treasure");
-  const shopTemplates = getTemplatesByType(roomTemplates, "shop");
-  const specialTemplates = getTemplatesByType(roomTemplates, "special");
-  const secretTemplates = getTemplatesByType(roomTemplates, "secret");
-  const bossTemplates = getTemplatesByType(roomTemplates, "boss");
+  const startTemplates = getTemplatesByType(roomTemplates, "start", tags);
+  const combatTemplates = getTemplatesByType(roomTemplates, "combat", tags);
+  const treasureTemplates = getTemplatesByType(roomTemplates, "treasure", tags);
+  const shopTemplates = getTemplatesByType(roomTemplates, "shop", tags);
+  const specialTemplates = getTemplatesByType(roomTemplates, "special", tags);
+  const secretTemplates = getTemplatesByType(roomTemplates, "secret", tags);
+  const bossTemplates = getTemplatesByType(roomTemplates, "boss", tags);
 
   if (
     startTemplates.length === 0 ||

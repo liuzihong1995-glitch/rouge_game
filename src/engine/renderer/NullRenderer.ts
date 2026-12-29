@@ -1,4 +1,4 @@
-import type { SpriteManifestConfig } from "../types/schemas.js";
+import type { FloorTilePalette, SpriteManifestConfig } from "../types/schemas.js";
 import type {
   CameraTransform,
   CircleDrawCommand,
@@ -23,6 +23,8 @@ export class NullRenderer implements IRenderer {
   public readonly projectilesDrawn: ProjectileDrawCommand[] = [];
   public readonly ringsDrawn: RingDrawCommand[] = [];
   public readonly linesDrawn: LineDrawCommand[] = [];
+  public lastFloorPalette: FloorTilePalette | null = null;
+  public lastClearColor = "";
 
   private readonly width: number;
   private readonly height: number;
@@ -36,11 +38,16 @@ export class NullRenderer implements IRenderer {
     this.manifests.set(manifest.id, manifest);
   }
 
+  public setFloorTilePalette(palette: FloorTilePalette | null): void {
+    this.lastFloorPalette = palette ? { ...palette } : null;
+  }
+
   public getViewportSize(): { width: number; height: number } {
     return { width: this.width, height: this.height };
   }
 
-  public beginFrame(_clearColor: string, _camera: CameraTransform): void {
+  public beginFrame(clearColor: string, _camera: CameraTransform): void {
+    this.lastClearColor = clearColor;
     this.spritesDrawn.length = 0;
     this.weaponsDrawn.length = 0;
     this.projectilesDrawn.length = 0;

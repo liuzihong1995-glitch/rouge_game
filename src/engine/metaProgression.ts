@@ -48,6 +48,7 @@ export interface RunSettlementInput {
   readonly bossDefeated: boolean;
   readonly flawlessBoss: boolean;
   readonly curseLevel?: number;
+  readonly bossDropEssenceOverride?: number;
 }
 
 const PREFERRED_CHARACTER_ORDER: readonly string[] = [
@@ -244,9 +245,22 @@ export class MetaProgressionManager {
     this.saveToStorage();
   }
 
+  public recordFloorReached(floor: number): number {
+    const normalized = Math.max(0, Math.floor(floor));
+    if (normalized > this.state.bestFloor) {
+      this.state.bestFloor = normalized;
+      this.saveToStorage();
+    }
+    return this.state.bestFloor;
+  }
+
   public settleRunRewards(input: RunSettlementInput): number {
     const roomEssence = Math.max(0, this.config.roomClearEssence ?? 2) * Math.max(0, input.roomsCleared);
-    const bossEssence = input.bossDefeated ? Math.max(1, this.config.bossDropEssence) : 0;
+    const bossBase =
+      input.bossDropEssenceOverride !== undefined
+        ? Math.max(1, Math.floor(input.bossDropEssenceOverride))
+        : Math.max(1, this.config.bossDropEssence);
+    const bossEssence = input.bossDefeated ? bossBase : 0;
     const flawlessBonus =
       input.bossDefeated && input.flawlessBoss
         ? Math.max(0, this.config.flawlessBossBonusEssence ?? 15)

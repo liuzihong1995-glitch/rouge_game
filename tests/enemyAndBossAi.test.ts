@@ -184,12 +184,15 @@ describe("3 Regular Enemies AI & Floor 1 Boss「赤煞妖尊」State Machine (EN
     expect(flawlessSim.player.maxHalfHearts).toBe(maxHpBefore + 2);
     expect(flawlessSim.currentBannerText).toContain("赤霞本命道果");
 
-    // Step onto activated exit formation -> triggers victory!
+    // Step onto activated exit formation -> seamlessly transitions to Floor 2 (玄渊青林) while preserving Dao Fruit max HP!
+    expect(flawlessSim.buildHudSnapshot().runStats.flawlessBoss).toBe(true);
     flawlessSim.player.x = flawlessSim.currentRoom.exitFormation!.x;
     flawlessSim.player.y = flawlessSim.currentRoom.exitFormation!.y;
     flawlessSim.step(FIXED_DT, createEmptyInput());
-    expect(flawlessSim.gamePhase).toBe("victory");
-    expect(flawlessSim.buildHudSnapshot().runStats.flawlessBoss).toBe(true);
+    expect(flawlessSim.gamePhase).toBe("playing");
+    expect(flawlessSim.floorNumber).toBe(2);
+    expect(flawlessSim.player.maxHalfHearts).toBe(maxHpBefore + 2);
+    expect(flawlessSim.buildHudSnapshot().floorName).toBe("玄渊青林");
 
     // --- Case 2: Damaged Boss Kill (NO Dao Fruit) ---
     const damagedSim = new FloorRunSimulation(REAL_BUNDLE, { seed: 9001 });

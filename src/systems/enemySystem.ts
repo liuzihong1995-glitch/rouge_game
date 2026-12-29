@@ -39,6 +39,24 @@ export interface EnemyHazardZoneSpawnEvent {
   durationMs: number;
   damage: number;
   element: ElementType;
+  snareSlowMultiplier?: number;
+}
+
+export interface EnemyThunderStrikeSpawnEvent {
+  enemy: EnemyEntity;
+  x: number;
+  y: number;
+  radiusPx: number;
+  delayMs: number;
+  damage: number;
+  element: WuXingElement;
+}
+
+export interface EnemyPhaseTransitionEvent {
+  enemy: EnemyEntity;
+  phaseIndex: number;
+  totalPhases: number;
+  newShieldElement: WuXingElement | null;
 }
 
 export interface EnemyShieldRefreshEvent {
@@ -46,14 +64,37 @@ export interface EnemyShieldRefreshEvent {
   target: EnemyEntity;
 }
 
+export interface EnemyScalingOptions {
+  hpMultiplier?: number;
+  damageMultiplier?: number;
+}
+
 export interface EnemyStepEvents {
   summons: EnemySummonEvent[];
   killedByDot: EnemyEntity[];
   dashImpacts: Array<{ enemy: EnemyEntity; x: number; y: number }>;
   hazardZonesSpawned: EnemyHazardZoneSpawnEvent[];
+  thunderStrikesSpawned: EnemyThunderStrikeSpawnEvent[];
+  phaseTransitions: EnemyPhaseTransitionEvent[];
   shieldRefreshes: EnemyShieldRefreshEvent[];
   chargerDetonations: Array<{ enemy: EnemyEntity; x: number; y: number }>;
   pitFalls: EnemyEntity[];
+}
+
+const WUXING_SHIELD_ROTATION: readonly WuXingElement[] = [
+  "metal",
+  "wood",
+  "water",
+  "fire",
+  "earth",
+];
+
+function isTribulationBoss(enemy: EnemyEntity): boolean {
+  return enemy.config.id === "boss_taixu_wuxing_lord";
+}
+
+function isFloodDragonBoss(enemy: EnemyEntity): boolean {
+  return enemy.config.id === "boss_xuanming_flood_dragon";
 }
 
 export class EnemyEntity implements BlankAffectableEnemy {
@@ -106,25 +147,53 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public lastPatternId: string | null = null;
   public readonly executedPatternIds: string[] = [];
   public phase2Triggered = false;
+  public pendingPhaseTransition = false;
+  public phase2PatternCounter = 0;
+  public readonly damageMultiplier: number;
 
   public knockbackVx = 0;
   public knockbackVy = 0;
   public isMoving = false;
 
-  constructor(id: string, config: EnemyConfig, x: number, y: number) {
+  constructor(
+    id: string,
+    config: EnemyConfig,
+    x: number,
+    y: number,
+    scaling?: EnemyScalingOptions,
+  ) {
     this.id = id;
     this.config = config;
     this.x = x;
     this.y = y;
-    this.maxHp = config.stats.maxHp;
+    const hpMult = Math.max(0.1, scaling?.hpMultiplier ?? 1);
+    this.damageMultiplier = Math.max(0.1, scaling?.damageMultiplier ?? 1);
+    this.maxHp = Math.max(1, Math.round(config.stats.maxHp * hpMult));
     this.hp = this.maxHp;
 
     const shieldCfg = config.elementalShield ?? null;
-    this.maxShieldHp = shieldCfg ? shieldCfg.maxShieldHp : 0;
+    this.maxShieldHp = shieldCfg ? Math.max(1, Math.round(shieldCfg.maxShieldHp * hpMult)) : 0;
     this.shieldHp = this.maxShieldHp;
     this.shieldElement = shieldCfg ? shieldCfg.element : null;
     this.elementState = createTargetElementState();
     this.isMimicDisguised = config.role === "mimic";
+  }
+
+  public get effectiveContactDamage(): number {
+    if (this.config.stats.contactDamage <= 0) {
+      return 0;
+    }
+    return Math.max(1, Math.round(this.config.stats.contactDamage * this.damageMultiplier));
+  }
+
+  public rotateWuXingShield(): WuXingElement | null {
+    if (this.maxShieldHp <= 0) {
+      return null;
+    }
+    const curIdx = this.shieldElement ? WUXING_SHIELD_ROTATION.indexOf(this.shieldElement) : -1;
+    const nextElem = WUXING_SHIELD_ROTATION[(curIdx + 1) % WUXING_SHIELD_ROTATION.length]!;
+    this.shieldElement = nextElem;
+    return nextElem;
   }
 
   public get element(): ElementType {
@@ -257,8 +326,16 @@ export class EnemyEntity implements BlankAffectableEnemy {
 
     if (this.config.isBoss && !this.phase2Triggered && this.hp > 0 && this.hpRatio <= 0.5) {
       this.phase2Triggered = true;
-      // Entering phase 2 restores half shield if broken for dramatic elemental phase break
-      if (this.maxShieldHp > 0 && this.shieldHp <= 0) {
+      this.pendingPhaseTransition = true;
+      if (isTribulationBoss(this)) {
+        // TaiXu WuXing Lord rotates WuXing elemental shield on entering Phase 2 & reinforces shield
+        this.rotateWuXingShield();
+        if (this.maxShieldHp > 0) {
+          this.shieldHp = Math.max(this.shieldHp, Math.round(this.maxShieldHp * 0.75));
+          this.shieldRegenTimerMs = 0;
+        }
+      } else if (this.maxShieldHp > 0 && this.shieldHp <= 0) {
+        // Entering phase 2 restores half shield if broken for dramatic elemental phase break
         this.shieldHp = Math.round(this.maxShieldHp * 0.5);
         this.shieldRegenTimerMs = 0;
       }
@@ -358,8 +435,14 @@ export class EnemySystem {
     this.enemies.length = 0;
   }
 
-  public spawn(id: string, config: EnemyConfig, x: number, y: number): EnemyEntity {
-    const entity = new EnemyEntity(id, config, x, y);
+  public spawn(
+    id: string,
+    config: EnemyConfig,
+    x: number,
+    y: number,
+    scaling?: EnemyScalingOptions,
+  ): EnemyEntity {
+    const entity = new EnemyEntity(id, config, x, y, scaling);
     this.enemies.push(entity);
     return entity;
   }
@@ -377,6 +460,8 @@ export class EnemySystem {
       killedByDot: [],
       dashImpacts: [],
       hazardZonesSpawned: [],
+      thunderStrikesSpawned: [],
+      phaseTransitions: [],
       shieldRefreshes: [],
       chargerDetonations: [],
       pitFalls: [],
@@ -392,6 +477,16 @@ export class EnemySystem {
 
       enemy.animTimeMs += dtMs;
       enemy.isMoving = false;
+
+      if (enemy.pendingPhaseTransition) {
+        enemy.pendingPhaseTransition = false;
+        events.phaseTransitions.push({
+          enemy,
+          phaseIndex: enemy.phaseIndex,
+          totalPhases: enemy.totalPhases,
+          newShieldElement: enemy.shieldElement,
+        });
+      }
 
       if (enemy.hitFlashMs > 0) {
         enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
@@ -424,6 +519,9 @@ export class EnemySystem {
       if (shieldCfg && enemy.shieldHp <= 0 && (shieldCfg.regenDelayMs ?? 0) > 0) {
         enemy.shieldRegenTimerMs += dtMs;
         if (enemy.shieldRegenTimerMs >= (shieldCfg.regenDelayMs ?? 0)) {
+          if (isTribulationBoss(enemy)) {
+            enemy.rotateWuXingShield();
+          }
           enemy.shieldHp = enemy.maxShieldHp;
           enemy.shieldRegenTimerMs = 0;
         }
@@ -695,6 +793,14 @@ export class EnemySystem {
     enemy.executedPatternIds.push(pattern.id);
     enemy.patternCooldowns.set(pattern.id, pattern.cooldownMs);
 
+    // TaiXu WuXing Lord periodically rotates its WuXing elemental shield during Phase 2
+    if (isTribulationBoss(enemy) && enemy.phase2Triggered) {
+      enemy.phase2PatternCounter += 1;
+      if (enemy.phase2PatternCounter % 2 === 0 && enemy.shieldHp > 0) {
+        enemy.rotateWuXingShield();
+      }
+    }
+
     if (pattern.patternType === "dash_charge") {
       const dashSpeed = pattern.dashSpeedPxPerSec ?? 320;
       const dashDurationMs = pattern.dashDurationMs ?? 550;
@@ -707,15 +813,55 @@ export class EnemySystem {
 
     if (pattern.patternType === "hazard_zone") {
       const target = enemy.hazardZoneTargetPos ?? { x: enemy.x, y: enemy.y };
-      events.hazardZonesSpawned.push({
-        enemy,
-        x: target.x,
-        y: target.y,
-        radiusPx: 38,
-        durationMs: 3600,
-        damage: 1,
-        element: enemy.element,
-      });
+      const scaledDmg = Math.max(1, Math.round(1 * enemy.damageMultiplier));
+      const isThunderPattern =
+        isTribulationBoss(enemy) ||
+        pattern.id.includes("thunder") ||
+        pattern.id.includes("tribulation") ||
+        pattern.id.includes("lightning");
+
+      if (isThunderPattern) {
+        const strikeElement: WuXingElement =
+          enemy.shieldElement ?? (enemy.element !== "none" ? enemy.element : "metal");
+        events.thunderStrikesSpawned.push({
+          enemy,
+          x: target.x,
+          y: target.y,
+          radiusPx: 42,
+          delayMs: 850,
+          damage: scaledDmg,
+          element: strikeElement,
+        });
+        if (enemy.phase2Triggered) {
+          // Phase 2 summons 2 additional flanking thunder tribulation strikes
+          for (const offset of [
+            { dx: -56, dy: 22 },
+            { dx: 56, dy: -22 },
+          ]) {
+            events.thunderStrikesSpawned.push({
+              enemy,
+              x: target.x + offset.dx,
+              y: target.y + offset.dy,
+              radiusPx: 38,
+              delayMs: 980,
+              damage: scaledDmg,
+              element: strikeElement,
+            });
+          }
+        }
+      } else {
+        const isSnare = isFloodDragonBoss(enemy) || pattern.id.includes("vine") || pattern.id.includes("mire");
+        events.hazardZonesSpawned.push({
+          enemy,
+          x: target.x,
+          y: target.y,
+          radiusPx: isSnare ? 46 : 38,
+          durationMs: isSnare ? 4200 : 3600,
+          damage: scaledDmg,
+          element: enemy.element,
+          snareSlowMultiplier: isSnare ? 0.62 : undefined,
+        });
+      }
       enemy.hazardZoneTargetPos = null;
       this.enterRecovery(enemy, pattern);
       return;
@@ -791,6 +937,10 @@ export class EnemySystem {
     const bulletCount = Math.max(1, pattern.bulletCount ?? 8);
     const spawnDist = Math.max(enemy.halfW, enemy.halfH) + 4;
     const phaseOffset = burstIndex % 2 === 1 ? Math.PI / bulletCount : 0;
+    const scaledDamage =
+      enemy.damageMultiplier !== 1
+        ? Math.max(1, Math.round(projCfg.damage * enemy.damageMultiplier))
+        : undefined;
 
     for (let i = 0; i < bulletCount; i++) {
       const angle = enemy.lockedAimAngleRad + phaseOffset + (i / bulletCount) * Math.PI * 2;
@@ -800,6 +950,7 @@ export class EnemySystem {
         x: enemy.x + Math.cos(angle) * spawnDist,
         y: enemy.y + Math.sin(angle) * spawnDist,
         angleRad: angle,
+        damageOverride: scaledDamage,
       });
     }
   }
@@ -823,6 +974,11 @@ export class EnemySystem {
       return;
     }
 
+    const scaledDamage =
+      enemy.damageMultiplier !== 1
+        ? Math.max(1, Math.round(projCfg.damage * enemy.damageMultiplier))
+        : undefined;
+
     if (pattern.patternType === "spiral") {
       const bulletCount = Math.max(2, pattern.bulletCount ?? 4);
       const spawnDist = Math.max(enemy.halfW, enemy.halfH) + 4;
@@ -835,6 +991,7 @@ export class EnemySystem {
           x: enemy.x + Math.cos(angle) * spawnDist,
           y: enemy.y + Math.sin(angle) * spawnDist,
           angleRad: angle,
+          damageOverride: scaledDamage,
         });
       }
       return;
@@ -859,6 +1016,7 @@ export class EnemySystem {
         x: enemy.x + Math.cos(angle) * spawnDist,
         y: enemy.y + Math.sin(angle) * spawnDist,
         angleRad: angle,
+        damageOverride: scaledDamage,
       });
     }
   }

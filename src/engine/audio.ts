@@ -21,7 +21,9 @@ export type AudioSfxId =
   | "sfx_boss_kill"
   | "sfx_victory"
   | "sfx_gameover"
-  | "sfx_ui_click";
+  | "sfx_ui_click"
+  | "sfx_breakthrough"
+  | "sfx_floor_teleport";
 
 export type BgmTrackId = "none" | "hub" | "dungeon" | "boss";
 
@@ -47,7 +49,9 @@ export type SimulationAudioEvent =
   | { readonly type: "boss_kill" }
   | { readonly type: "victory" }
   | { readonly type: "gameover" }
-  | { readonly type: "ui_click" };
+  | { readonly type: "ui_click" }
+  | { readonly type: "breakthrough" }
+  | { readonly type: "floor_transition"; readonly floorNumber: number };
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -402,6 +406,12 @@ export class XianxiaAudioEngine {
       case "ui_click":
         this.playSfx("sfx_ui_click");
         break;
+      case "breakthrough":
+        this.playSfx("sfx_breakthrough");
+        break;
+      case "floor_transition":
+        this.playSfx("sfx_floor_teleport");
+        break;
     }
   }
 
@@ -562,6 +572,28 @@ export class XianxiaAudioEngine {
 
         case "sfx_ui_click":
           this.synthTone(ctx, this.sfxGain, "triangle", 783.99, 659.25, t, 0.045, 0.12);
+          break;
+
+        case "sfx_breakthrough":
+          // Crisp ascending Xianxia pentatonic jade-bell chime + harmonic shimmer
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98],
+            t,
+            0.055,
+            0.22,
+            "triangle",
+            0.2,
+          );
+          this.synthTone(ctx, this.sfxGain, "sine", 1046.5, 2093.0, t + 0.18, 0.34, 0.14);
+          break;
+
+        case "sfx_floor_teleport":
+          // Ethereal portal sweep + resonant harmonic chord
+          this.synthTone(ctx, this.sfxGain, "sine", 261.63, 783.99, t, 0.32, 0.2);
+          this.synthTone(ctx, this.sfxGain, "triangle", 392.0, 1046.5, t + 0.05, 0.3, 0.16);
+          this.synthNoise(ctx, this.sfxGain, t, 0.24, 0.12, 1600, "bandpass");
           break;
       }
       return true;

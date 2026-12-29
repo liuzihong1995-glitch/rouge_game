@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "cultivation-arts",
+  "realms": [
+    { "id": "unknown_realm", "name": "", "level": 9, "expRequired": -10 }
+  ],
+  "arts": [
+    {
+      "id": "invalid_art_prefix",
+      "name": "",
+      "description": "",
+      "rarity": "mythic",
+      "element": "lightning",
+      "minRealmLevel": 0,
+      "maxStacks": 0,
+      "tagLabel": "",
+      "spriteId": "bad_sprite",
+      "effects": [{ "type": "unknown_effect", "value": 1 }]
+    }
+  ]
+}

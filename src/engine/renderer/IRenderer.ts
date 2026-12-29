@@ -1,6 +1,7 @@
 import type {
   ElementType,
   FallbackShape,
+  FloorTilePalette,
   ProjectileFaction,
   SpriteManifestConfig,
   WeaponConfig,
@@ -123,6 +124,7 @@ export interface ProjectileDrawCommand {
  */
 export interface IRenderer {
   registerSpriteManifest(manifest: SpriteManifestConfig): void;
+  setFloorTilePalette?(palette: FloorTilePalette | null): void;
   getViewportSize(): { width: number; height: number };
   beginFrame(clearColor: string, camera: CameraTransform): void;
   drawRect(cmd: RectDrawCommand): void;
