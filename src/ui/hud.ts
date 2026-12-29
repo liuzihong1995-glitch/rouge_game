@@ -13,6 +13,8 @@ import type {
   SynergyBadgeSnapshot,
   TowerAnomalySeverity,
   TowerAnomalySnapshot,
+  TrainingDpsSnapshot,
+  TrainingWeaponOption,
   UiCallbacks,
   WeaponSlotSnapshot,
   WuXingElement,
@@ -27,6 +29,7 @@ import {
   WUXING_THEMES,
 } from "./constants.js";
 import { BreakthroughOverlayController } from "./breakthrough.js";
+import { EncounterOverlayController } from "./encounter.js";
 import { ForgeOverlayController } from "./forge.js";
 import { HubOverlayController } from "./hub.js";
 import { MinimapController } from "./minimap.js";
@@ -135,6 +138,24 @@ interface AcquiredArtNode {
   spriteKey: string;
 }
 
+interface TrainingWeaponNode {
+  readonly buttonEl: HTMLButtonElement;
+  readonly dotEl: HTMLSpanElement;
+  readonly nameEl: HTMLSpanElement;
+  readonly onClick: () => void;
+  weaponId: string;
+  name: string;
+  element: WuXingElement | null;
+  active: boolean | null;
+}
+
+function formatDpsMetric(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) {
+    return "0";
+  }
+  return value >= 100 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/, "");
+}
+
 const MAX_VISIBLE_ARMOR_ICONS = 8;
 
 function formatCurseValue(level: number): string {
@@ -237,6 +258,7 @@ export class GameHudController implements GameUiHandle {
   private readonly floorRoomsEl: HTMLSpanElement;
   private readonly anomaliesStripEl: HTMLDivElement;
   private readonly anomalyPool: AnomalyBadgeNode[] = [];
+  private readonly gamepadBadgeEl: HTMLDivElement;
   private readonly autoAimBtnEl: HTMLButtonElement;
   private readonly autoAimIconEl: HTMLSpanElement;
   private readonly autoAimFallbackEl: HTMLSpanElement;
@@ -257,6 +279,7 @@ export class GameHudController implements GameUiHandle {
   private lastTopRoomsCleared = -1;
   private lastTopTotalRooms = -1;
   private lastAnomaliesEmpty: boolean | null = null;
+  private lastGamepadConnected: boolean | null = null;
   private lastAudioMuted: boolean | null = null;
   private lastAutoAimEnabled: boolean | null = null;
 
@@ -281,6 +304,23 @@ export class GameHudController implements GameUiHandle {
   private readonly genSummaryEl: HTMLSpanElement;
   private readonly genTimeEl: HTMLSpanElement;
   private readonly genFillEl: HTMLDivElement;
+  private readonly trainingPanelEl: HTMLElement;
+  private readonly trainCurrentDpsEl: HTMLSpanElement;
+  private readonly trainPeakDpsEl: HTMLSpanElement;
+  private readonly trainLastHitEl: HTMLSpanElement;
+  private readonly trainTotalDmgEl: HTMLSpanElement;
+  private readonly trainDummyBadgeEl: HTMLSpanElement;
+  private readonly trainDummyElIconEl: HTMLSpanElement;
+  private readonly trainDummyElFallbackEl: HTMLSpanElement;
+  private readonly trainDummyElLabelEl: HTMLSpanElement;
+  private readonly trainCycleElBtn: HTMLButtonElement;
+  private readonly trainResetBtn: HTMLButtonElement;
+  private readonly trainReturnHubBtn: HTMLButtonElement;
+  private readonly trainWeaponsStripEl: HTMLDivElement;
+  private readonly trainWeaponPool: TrainingWeaponNode[] = [];
+  private readonly onTrainCycleElClick: () => void;
+  private readonly onTrainResetClick: () => void;
+  private readonly onTrainReturnHubClick: () => void;
   private readonly bannerEl: HTMLDivElement;
 
   private lastBossVisible: boolean | null = null;
@@ -302,12 +342,19 @@ export class GameHudController implements GameUiHandle {
   private lastGenSummary = "";
   private lastGenTimeText = "";
   private lastGenBarPct = -1;
+  private lastTrainingVisible: boolean | null = null;
+  private lastTrainCurrentDps = "";
+  private lastTrainPeakDps = "";
+  private lastTrainLastHit = "";
+  private lastTrainTotalDmg = "";
+  private lastTrainDummyElement: WuXingElement | null = null;
   private lastBannerText: string | null | undefined = undefined;
 
-  // 6. Hub, Breakthrough, Forge, Modals, Touch Controls & Portrait Guide Overlay
+  // 6. Hub, Breakthrough, Forge, Encounter, Modals, Touch Controls & Portrait Guide Overlay
   private readonly hubOverlay: HubOverlayController;
   private readonly breakthroughOverlay: BreakthroughOverlayController;
   private readonly forgeOverlay: ForgeOverlayController;
+  private readonly encounterOverlay: EncounterOverlayController;
   private readonly modals: ModalController;
   private readonly touchControls: TouchControlsController;
   private readonly portraitOverlayEl: HTMLDivElement;
@@ -576,6 +623,24 @@ export class GameHudController implements GameUiHandle {
 
     floorPill.append(this.floorLabelEl, this.floorRoomsEl);
 
+    // Gamepad connected badge (v1.2.0 Sprint 1)
+    this.gamepadBadgeEl = this.doc.createElement("div");
+    this.gamepadBadgeEl.className = "rg-gamepad-badge";
+    this.gamepadBadgeEl.dataset.visible = "false";
+    this.gamepadBadgeEl.setAttribute("role", "status");
+    this.gamepadBadgeEl.setAttribute("aria-label", "手柄已连接就绪");
+    this.gamepadBadgeEl.title = "标准手柄已就绪（左摇杆移动 / 右摇杆瞄准 / RT施法 / A翻滚 / B破阵 / X交互 / Y切宝）";
+
+    const gpGlyph = this.doc.createElement("span");
+    gpGlyph.className = "rg-gamepad-glyph";
+    gpGlyph.textContent = "柄";
+
+    const gpText = this.doc.createElement("span");
+    gpText.className = "rg-gamepad-text";
+    gpText.textContent = "手柄就绪";
+
+    this.gamepadBadgeEl.append(gpGlyph, gpText);
+
     // Auto-aim toggle button (touch layout exclusive)
     this.autoAimBtnEl = this.doc.createElement("button");
     this.autoAimBtnEl.type = "button";
@@ -652,7 +717,13 @@ export class GameHudController implements GameUiHandle {
     this.onPauseClick = () => this.callbacks.onTogglePause();
     this.pauseBtnEl.addEventListener("click", this.onPauseClick);
 
-    topRightBar.append(floorPill, this.autoAimBtnEl, this.muteBtnEl, this.pauseBtnEl);
+    topRightBar.append(
+      this.gamepadBadgeEl,
+      floorPill,
+      this.autoAimBtnEl,
+      this.muteBtnEl,
+      this.pauseBtnEl,
+    );
 
     const minimapPanel = this.doc.createElement("section");
     minimapPanel.className = "rg-panel rg-minimap-panel";
@@ -824,15 +895,105 @@ export class GameHudController implements GameUiHandle {
 
     this.genLinkBarEl.append(genTopRow, genTrack);
 
+    // Training Range Real-time DPS Panel (V12-UI-01)
+    this.trainingPanelEl = this.doc.createElement("section");
+    this.trainingPanelEl.className = "rg-panel rg-training-panel";
+    this.trainingPanelEl.dataset.visible = "false";
+    this.trainingPanelEl.setAttribute("aria-label", "宗门演武场木桩实时秒伤面板");
+    attachCorners(this.trainingPanelEl);
+
+    const trainTopRow = this.doc.createElement("div");
+    trainTopRow.className = "rg-training-top";
+
+    const trainMetrics = this.doc.createElement("div");
+    trainMetrics.className = "rg-training-metrics";
+
+    const makeMetric = (label: string, accentClass?: string): { box: HTMLDivElement; val: HTMLSpanElement } => {
+      const box = this.doc.createElement("div");
+      box.className = "rg-training-metric";
+      const lbl = this.doc.createElement("span");
+      lbl.className = "rg-training-metric-label";
+      lbl.textContent = label;
+      const val = this.doc.createElement("span");
+      val.className = accentClass
+        ? `rg-training-metric-val ${accentClass}`
+        : "rg-training-metric-val";
+      val.textContent = "0";
+      box.append(lbl, val);
+      return { box, val };
+    };
+
+    const curDpsM = makeMetric("实时秒伤", "rg-training-dps-main");
+    this.trainCurrentDpsEl = curDpsM.val;
+    const peakDpsM = makeMetric("峰值秒伤", "rg-training-dps-peak");
+    this.trainPeakDpsEl = peakDpsM.val;
+    const lastHitM = makeMetric("末击伤害");
+    this.trainLastHitEl = lastHitM.val;
+    const totalDmgM = makeMetric("累计总伤");
+    this.trainTotalDmgEl = totalDmgM.val;
+
+    trainMetrics.append(curDpsM.box, peakDpsM.box, lastHitM.box, totalDmgM.box);
+
+    this.trainDummyBadgeEl = this.doc.createElement("span");
+    this.trainDummyBadgeEl.className = "rg-training-dummy-badge";
+    this.trainDummyElIconEl = this.doc.createElement("span");
+    this.trainDummyElIconEl.className = "rg-spr rg-training-dummy-el-icon";
+    this.trainDummyElFallbackEl = this.doc.createElement("span");
+    this.trainDummyElFallbackEl.className = "rg-spr-fallback";
+    this.trainDummyElFallbackEl.textContent = "无";
+    this.trainDummyElIconEl.appendChild(this.trainDummyElFallbackEl);
+    this.wuxingIconEls.add(this.trainDummyElIconEl);
+
+    this.trainDummyElLabelEl = this.doc.createElement("span");
+    this.trainDummyElLabelEl.className = "rg-training-dummy-el-label";
+    this.trainDummyElLabelEl.textContent = "无相木桩";
+
+    this.trainDummyBadgeEl.append(this.trainDummyElIconEl, this.trainDummyElLabelEl);
+    trainTopRow.append(trainMetrics, this.trainDummyBadgeEl);
+
+    const trainActionsRow = this.doc.createElement("div");
+    trainActionsRow.className = "rg-training-actions";
+
+    this.trainCycleElBtn = this.doc.createElement("button");
+    this.trainCycleElBtn.type = "button";
+    this.trainCycleElBtn.className = "rg-training-btn rg-training-btn-el";
+    this.trainCycleElBtn.textContent = "切木桩五行";
+
+    this.trainResetBtn = this.doc.createElement("button");
+    this.trainResetBtn.type = "button";
+    this.trainResetBtn.className = "rg-training-btn rg-training-btn-reset";
+    this.trainResetBtn.textContent = "重置统计";
+
+    this.trainReturnHubBtn = this.doc.createElement("button");
+    this.trainReturnHubBtn.type = "button";
+    this.trainReturnHubBtn.className = "rg-training-btn rg-training-btn-hub";
+    this.trainReturnHubBtn.textContent = "返回大厅";
+
+    this.onTrainCycleElClick = () => this.callbacks.onTrainingCycleDummyElement?.();
+    this.onTrainResetClick = () => this.callbacks.onTrainingResetDps?.();
+    this.onTrainReturnHubClick = () => this.callbacks.onReturnToHub?.();
+    this.trainCycleElBtn.addEventListener("click", this.onTrainCycleElClick);
+    this.trainResetBtn.addEventListener("click", this.onTrainResetClick);
+    this.trainReturnHubBtn.addEventListener("click", this.onTrainReturnHubClick);
+
+    trainActionsRow.append(this.trainCycleElBtn, this.trainResetBtn, this.trainReturnHubBtn);
+
+    this.trainWeaponsStripEl = this.doc.createElement("div");
+    this.trainWeaponsStripEl.className = "rg-training-weapons";
+    this.trainWeaponsStripEl.setAttribute("role", "toolbar");
+    this.trainWeaponsStripEl.setAttribute("aria-label", "已解锁法器一键切换栏");
+
+    this.trainingPanelEl.append(trainTopRow, trainActionsRow, this.trainWeaponsStripEl);
+
     this.bannerEl = this.doc.createElement("div");
     this.bannerEl.className = "rg-banner";
     this.bannerEl.dataset.visible = "false";
     this.bannerEl.setAttribute("role", "status");
     this.bannerEl.setAttribute("aria-live", "polite");
 
-    topCenter.append(this.bossPanelEl, this.genLinkBarEl, this.bannerEl);
+    topCenter.append(this.bossPanelEl, this.trainingPanelEl, this.genLinkBarEl, this.bannerEl);
 
-    // ==================== 6. Sect Hub, Breakthrough, Forge & Three-State Modals ====================
+    // ==================== 6. Sect Hub, Breakthrough, Forge, Encounter & Three-State Modals ====================
     this.hubOverlay = new HubOverlayController(
       this.doc,
       callbacks,
@@ -848,6 +1009,13 @@ export class GameHudController implements GameUiHandle {
     );
 
     this.forgeOverlay = new ForgeOverlayController(
+      this.doc,
+      callbacks,
+      this.preloader,
+      attachCorners,
+    );
+
+    this.encounterOverlay = new EncounterOverlayController(
       this.doc,
       callbacks,
       this.preloader,
@@ -894,6 +1062,7 @@ export class GameHudController implements GameUiHandle {
       this.hubOverlay.overlayEl,
       this.breakthroughOverlay.overlayEl,
       this.forgeOverlay.overlayEl,
+      this.encounterOverlay.overlayEl,
       this.modals.backdropEl,
       this.portraitOverlayEl,
     );
@@ -943,6 +1112,7 @@ export class GameHudController implements GameUiHandle {
     this.updateAnomalies(snapshot.activeAnomalies ?? []);
     this.minimap.update(snapshot.minimap.rooms, snapshot.minimap.currentRoomId);
     this.updateBoss(snapshot.boss);
+    this.updateTrainingDps(snapshot.trainingDps ?? null);
     this.updateGenerationLink(snapshot.activeGenerationLink ?? null);
     this.updateBanner(snapshot.bannerText);
     this.touchControls.updateSnapshot(snapshot);
@@ -956,6 +1126,11 @@ export class GameHudController implements GameUiHandle {
       snapshot.forge ?? null,
       isTouchLayout,
     );
+    this.encounterOverlay.update(
+      snapshot.gamePhase,
+      snapshot.encounter ?? null,
+      isTouchLayout,
+    );
     this.modals.update(
       snapshot.gamePhase,
       snapshot.runStats,
@@ -963,6 +1138,7 @@ export class GameHudController implements GameUiHandle {
       snapshot.floorName,
       snapshot.totalFloors,
       snapshot.cultivation ?? null,
+      Boolean(snapshot.gamepadConnected),
     );
   }
 
@@ -975,6 +1151,9 @@ export class GameHudController implements GameUiHandle {
     this.pauseBtnEl.removeEventListener("click", this.onPauseClick);
     this.muteBtnEl.removeEventListener("click", this.onMuteClick);
     this.autoAimBtnEl.removeEventListener("click", this.onAutoAimClick);
+    this.trainCycleElBtn.removeEventListener("click", this.onTrainCycleElClick);
+    this.trainResetBtn.removeEventListener("click", this.onTrainResetClick);
+    this.trainReturnHubBtn.removeEventListener("click", this.onTrainReturnHubClick);
     if (this.win) {
       this.win.removeEventListener("resize", this.onViewportOrientationChange);
       this.win.removeEventListener("orientationchange", this.onViewportOrientationChange);
@@ -1008,6 +1187,11 @@ export class GameHudController implements GameUiHandle {
     }
     this.anomalyPool.length = 0;
 
+    for (const twNode of this.trainWeaponPool) {
+      twNode.buttonEl.removeEventListener("click", twNode.onClick);
+    }
+    this.trainWeaponPool.length = 0;
+
     this.weaponPool.length = 0;
     this.heartPool.length = 0;
     this.armorPool.length = 0;
@@ -1021,6 +1205,7 @@ export class GameHudController implements GameUiHandle {
     this.hubOverlay.dispose();
     this.breakthroughOverlay.dispose();
     this.forgeOverlay.dispose();
+    this.encounterOverlay.dispose();
     this.touchControls.dispose();
     this.minimap.dispose();
     this.modals.dispose();
@@ -1155,6 +1340,12 @@ export class GameHudController implements GameUiHandle {
     snapshot: HudStateSnapshot,
     isTouchLayout: boolean,
   ): void {
+    const gamepadConnected = Boolean(snapshot.gamepadConnected);
+    if (gamepadConnected !== this.lastGamepadConnected) {
+      this.lastGamepadConnected = gamepadConnected;
+      this.gamepadBadgeEl.dataset.visible = gamepadConnected ? "true" : "false";
+    }
+
     const muted = Boolean(snapshot.audioMuted);
     if (muted !== this.lastAudioMuted) {
       this.lastAudioMuted = muted;
@@ -2348,6 +2539,134 @@ export class GameHudController implements GameUiHandle {
         this.bossShieldTextEl.textContent = `${theme.shortLabel}灵障 ${Math.ceil(safeShieldHp)}/${Math.ceil(safeShieldMax)}`;
       }
     }
+  }
+
+  private updateTrainingDps(training: TrainingDpsSnapshot | null): void {
+    const visible = training !== null;
+    if (visible !== this.lastTrainingVisible) {
+      this.lastTrainingVisible = visible;
+      this.trainingPanelEl.dataset.visible = visible ? "true" : "false";
+    }
+    if (!training) {
+      return;
+    }
+
+    const curText = formatDpsMetric(training.currentDps);
+    if (curText !== this.lastTrainCurrentDps) {
+      this.lastTrainCurrentDps = curText;
+      this.trainCurrentDpsEl.textContent = curText;
+    }
+
+    const peakText = formatDpsMetric(training.peakDps);
+    if (peakText !== this.lastTrainPeakDps) {
+      this.lastTrainPeakDps = peakText;
+      this.trainPeakDpsEl.textContent = peakText;
+    }
+
+    const lastHitText = formatDpsMetric(training.lastHitDamage);
+    if (lastHitText !== this.lastTrainLastHit) {
+      this.lastTrainLastHit = lastHitText;
+      this.trainLastHitEl.textContent = lastHitText;
+    }
+
+    const totalText = String(Math.max(0, Math.round(training.totalDamage)));
+    if (totalText !== this.lastTrainTotalDmg) {
+      this.lastTrainTotalDmg = totalText;
+      this.trainTotalDmgEl.textContent = totalText;
+    }
+
+    if (training.dummyElement !== this.lastTrainDummyElement) {
+      this.lastTrainDummyElement = training.dummyElement;
+      const theme = WUXING_THEMES[training.dummyElement];
+      this.trainDummyBadgeEl.dataset.element = training.dummyElement;
+      this.trainDummyBadgeEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+      this.trainDummyBadgeEl.style.setProperty("--rg-el-dark", theme.darkColor);
+      this.trainDummyElLabelEl.textContent = `${theme.label}木桩`;
+      this.applyWuXingIcon(
+        this.trainDummyElIconEl,
+        this.trainDummyElFallbackEl,
+        training.dummyElement,
+      );
+    }
+
+    this.syncTrainingWeapons(training.availableWeapons);
+  }
+
+  private syncTrainingWeapons(weapons: ReadonlyArray<TrainingWeaponOption>): void {
+    while (this.trainWeaponPool.length < weapons.length) {
+      const node = this.createTrainingWeaponNode();
+      this.trainWeaponsStripEl.appendChild(node.buttonEl);
+      this.trainWeaponPool.push(node);
+    }
+
+    while (this.trainWeaponPool.length > weapons.length) {
+      const popped = this.trainWeaponPool.pop()!;
+      popped.buttonEl.removeEventListener("click", popped.onClick);
+      popped.buttonEl.remove();
+    }
+
+    for (let i = 0; i < weapons.length; i++) {
+      const w = weapons[i]!;
+      const node = this.trainWeaponPool[i]!;
+
+      if (w.id !== node.weaponId) {
+        node.weaponId = w.id;
+        node.buttonEl.dataset.weaponId = w.id;
+      }
+
+      if (w.name !== node.name) {
+        node.name = w.name;
+        node.nameEl.textContent = w.name;
+        node.buttonEl.title = `切换试用：${w.name}`;
+      }
+
+      if (w.element !== node.element) {
+        node.element = w.element;
+        const theme = WUXING_THEMES[w.element];
+        node.buttonEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+        node.buttonEl.style.setProperty("--rg-el-dark", theme.darkColor);
+        node.dotEl.textContent = theme.shortLabel;
+      }
+
+      if (w.active !== node.active) {
+        node.active = w.active;
+        node.buttonEl.dataset.active = w.active ? "true" : "false";
+        node.buttonEl.setAttribute("aria-pressed", w.active ? "true" : "false");
+      }
+    }
+  }
+
+  private createTrainingWeaponNode(): TrainingWeaponNode {
+    const buttonEl = this.doc.createElement("button");
+    buttonEl.type = "button";
+    buttonEl.className = "rg-training-wpn-btn";
+    buttonEl.dataset.active = "false";
+
+    const dotEl = this.doc.createElement("span");
+    dotEl.className = "rg-training-wpn-el";
+
+    const nameEl = this.doc.createElement("span");
+    nameEl.className = "rg-training-wpn-name";
+
+    buttonEl.append(dotEl, nameEl);
+
+    const node: TrainingWeaponNode = {
+      buttonEl,
+      dotEl,
+      nameEl,
+      onClick: () => {
+        if (node.weaponId.length > 0) {
+          this.callbacks.onTrainingEquipWeapon?.(node.weaponId);
+        }
+      },
+      weaponId: "",
+      name: "",
+      element: null,
+      active: null,
+    };
+
+    buttonEl.addEventListener("click", node.onClick);
+    return node;
   }
 
   private updateBanner(bannerText: string | null): void {

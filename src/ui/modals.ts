@@ -43,6 +43,17 @@ const TOUCH_CONTROL_HINTS: ReadonlyArray<ControlEntry> = [
   { key: "高亮互动键", desc: "掀案 / 开箱 / 交易" },
 ];
 
+const GAMEPAD_CONTROL_HINTS: ReadonlyArray<ControlEntry> = [
+  { key: "左摇杆", desc: "八向身法移动" },
+  { key: "右摇杆", desc: "360° 法器瞄准" },
+  { key: "RT", desc: "持续御器施法" },
+  { key: "A / LB", desc: "身法翻滚" },
+  { key: "B / RB", desc: "破阵符清弹" },
+  { key: "X", desc: "掀案 / 奇遇 / 交互" },
+  { key: "Y", desc: "轮换切换法器" },
+  { key: "Start", desc: "暂停 / 继续" },
+];
+
 export class ModalController {
   public readonly backdropEl: HTMLDivElement;
 
@@ -51,6 +62,7 @@ export class ModalController {
   private readonly titleEl: HTMLHeadingElement;
   private readonly ascensionBannerEl: HTMLDivElement;
   private readonly controlsSectionEl: HTMLDivElement;
+  private readonly gamepadControlsBoxEl: HTMLDivElement;
   private readonly statsSectionEl: HTMLDivElement;
   private readonly floorValEl: HTMLDivElement;
   private readonly roomsValEl: HTMLDivElement;
@@ -74,6 +86,7 @@ export class ModalController {
 
   private lastPhase: GamePhase | null = null;
   private lastTouchMode: boolean | null = null;
+  private lastGamepadConnected: boolean | null = null;
   private lastAscension: boolean | null = null;
   private lastFloorText = "";
   private lastRoomsCleared = -1;
@@ -145,7 +158,20 @@ export class ModalController {
       TOUCH_CONTROL_HINTS,
       "rg-controls-grid rg-controls-touch",
     );
-    this.controlsSectionEl.append(pcControlsGrid, touchControlsGrid);
+    this.gamepadControlsBoxEl = doc.createElement("div");
+    this.gamepadControlsBoxEl.className = "rg-controls-gamepad-box";
+    this.gamepadControlsBoxEl.dataset.visible = "false";
+    const gpTitle = doc.createElement("div");
+    gpTitle.className = "rg-controls-gamepad-title";
+    gpTitle.textContent = "手柄已就绪 · 标准键位指引";
+    const gpGrid = createControlsGrid(
+      doc,
+      GAMEPAD_CONTROL_HINTS,
+      "rg-controls-grid rg-controls-gamepad",
+    );
+    this.gamepadControlsBoxEl.append(gpTitle, gpGrid);
+
+    this.controlsSectionEl.append(pcControlsGrid, touchControlsGrid, this.gamepadControlsBoxEl);
 
     // Run stats (visible on victory / gameover)
     this.statsSectionEl = doc.createElement("div");
@@ -264,10 +290,16 @@ export class ModalController {
     floorName?: string,
     totalFloors?: number,
     cultivation: CultivationProgressSnapshot | null = null,
+    gamepadConnected: boolean = false,
   ): void {
     if (isTouchLayout !== this.lastTouchMode) {
       this.lastTouchMode = isTouchLayout;
       this.controlsSectionEl.dataset.mode = isTouchLayout ? "touch" : "pc";
+    }
+
+    if (gamepadConnected !== this.lastGamepadConnected) {
+      this.lastGamepadConnected = gamepadConnected;
+      this.gamepadControlsBoxEl.dataset.visible = gamepadConnected ? "true" : "false";
     }
 
     const isAscensionVictory =

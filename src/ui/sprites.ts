@@ -7,6 +7,7 @@
  */
 
 import type {
+  CodexEntrySnapshot,
   ForgeOptionKind,
   MetaUnlockCategory,
   WuXingElement,
@@ -77,7 +78,50 @@ export const UI_SPRITE_SHEETS = {
     frameWidthPx: 24,
     frameHeightPx: 24,
   },
+  encounterAndDummyProp: {
+    relativePath: "assets/sprites/props/prop_encounter_and_dummy.png",
+    cols: 6,
+    rows: 2,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  npcsAndAchievements: {
+    relativePath: "assets/sprites/ui/ui_npcs_and_achievements.png",
+    cols: 26,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
 } as const satisfies Record<string, SpriteSheetDescriptor>;
+
+export const NPC_ENCOUNTER_ACHIEVEMENT_COL_BY_ID: Readonly<Record<string, number>> = {
+  npc_alchemist_su: 0,
+  npc_blacksmith_xuan: 1,
+  enc_ancient_soul_altar: 2,
+  enc_spirit_fortune_wheel: 3,
+  enc_rescue_alchemist: 4,
+  enc_rescue_blacksmith: 5,
+  enc_ancient_spring: 6,
+  enc_abyss_pact: 7,
+  ach_slay_demons_100: 8,
+  ach_boss_slayer: 9,
+  ach_flawless_boss: 10,
+  ach_three_realms_ascension: 11,
+  ach_endless_tower_6: 12,
+  ach_daily_tribulation_clear: 13,
+  ach_wuxing_reaction_master: 14,
+  ach_generation_link_adept: 15,
+  ach_shield_breaker: 16,
+  ach_spirit_forge_artisan: 17,
+  ach_encounter_seeker: 18,
+  ach_sect_reunion: 19,
+  ach_deity_transformation: 20,
+  ach_synergy_resonance: 21,
+  ach_codex_weapons: 22,
+  ach_codex_bestiary: 23,
+  ach_codex_grandmaster: 24,
+  ach_training_dps_peak: 25,
+};
 
 export const FORGE_AND_ANOMALY_ICON_COL_BY_ID: Readonly<Record<string, number>> = {
   orb_metal: 0,
@@ -419,6 +463,91 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 24,
     frameHeightPx: 24,
   },
+  spr_prop_encounter_and_dummy: {
+    relativePath: "assets/sprites/props/prop_encounter_and_dummy.png",
+    cols: 6,
+    rows: 2,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_ui_npcs_and_achievements: {
+    relativePath: "assets/sprites/ui/ui_npcs_and_achievements.png",
+    cols: 26,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  // Enemies & Bosses (for Myriad Codex display)
+  spr_enemy_wood_puppet: {
+    relativePath: "assets/sprites/enemies/enemy_wood_puppet.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_enemy_flame_cultivator: {
+    relativePath: "assets/sprites/enemies/enemy_flame_cultivator.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_enemy_earth_sniper_golem: {
+    relativePath: "assets/sprites/enemies/enemy_earth_sniper_golem.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_enemy_charger_bomber: {
+    relativePath: "assets/sprites/enemies/enemy_charger_bomber.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_enemy_formation_controller: {
+    relativePath: "assets/sprites/enemies/enemy_formation_controller.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_enemy_spirit_summoner: {
+    relativePath: "assets/sprites/enemies/enemy_spirit_summoner.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_enemy_chest_mimic: {
+    relativePath: "assets/sprites/enemies/enemy_chest_mimic.png",
+    cols: 4,
+    rows: 5,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_boss_chisha_demon: {
+    relativePath: "assets/sprites/enemies/boss_chisha_demon.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 48,
+    frameHeightPx: 48,
+  },
+  spr_boss_xuanming_flood_dragon: {
+    relativePath: "assets/sprites/enemies/boss_xuanming_flood_dragon.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 48,
+    frameHeightPx: 48,
+  },
+  spr_boss_taixu_wuxing_lord: {
+    relativePath: "assets/sprites/enemies/boss_taixu_wuxing_lord.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 48,
+    frameHeightPx: 48,
+  },
 };
 
 export function resolveBaseUrl(): string {
@@ -597,6 +726,138 @@ export function resolveAnomalyIcon(
     return { sheet, col: directCol, row: 0 };
   }
   return { sheet, col: 16 + hashArtIdToCol(anomalyId, 9), row: 0 };
+}
+
+/**
+ * Resolves a Sect NPC portrait or Encounter emblem from `spr_ui_npcs_and_achievements`
+ * (or falls back to an individual sprite manifest if a custom spriteId is provided).
+ */
+export function resolveNpcOrEncounterIcon(
+  entityId: string,
+  spriteId: string,
+): SpriteSliceRef | null {
+  const sheet = UI_SPRITE_SHEETS.npcsAndAchievements;
+  const directCol = NPC_ENCOUNTER_ACHIEVEMENT_COL_BY_ID[entityId];
+
+  if (
+    !spriteId ||
+    spriteId === "spr_ui_npcs_and_achievements" ||
+    spriteId === "spr_prop_encounter_and_dummy"
+  ) {
+    if (directCol !== undefined) {
+      return { sheet, col: directCol, row: 0 };
+    }
+    if (spriteId === "spr_prop_encounter_and_dummy") {
+      return { sheet: UI_SPRITE_SHEETS.encounterAndDummyProp, col: 0, row: 0 };
+    }
+    const offset = hashArtIdToCol(entityId, 6);
+    return { sheet, col: 2 + offset, row: 0 };
+  }
+
+  const exact = KNOWN_SPRITE_MANIFESTS[spriteId];
+  if (exact) {
+    return { sheet: exact, col: 0, row: 0 };
+  }
+  if (directCol !== undefined) {
+    return { sheet, col: directCol, row: 0 };
+  }
+  return { sheet: UI_SPRITE_SHEETS.encounterAndDummyProp, col: 0, row: 0 };
+}
+
+/**
+ * Resolves an Achievement medal icon from `spr_ui_npcs_and_achievements`
+ * (columns 8..25 for the 18 canonical achievements, with deterministic fallback).
+ */
+export function resolveAchievementIcon(
+  achievementId: string,
+  spriteId: string,
+): SpriteSliceRef | null {
+  const sheet = UI_SPRITE_SHEETS.npcsAndAchievements;
+  const directCol = NPC_ENCOUNTER_ACHIEVEMENT_COL_BY_ID[achievementId];
+
+  if (!spriteId || spriteId === "spr_ui_npcs_and_achievements") {
+    if (directCol !== undefined) {
+      return { sheet, col: directCol, row: 0 };
+    }
+    const offset = hashArtIdToCol(achievementId, 18);
+    return { sheet, col: 8 + offset, row: 0 };
+  }
+
+  const exact = KNOWN_SPRITE_MANIFESTS[spriteId];
+  if (exact) {
+    return { sheet: exact, col: 0, row: 0 };
+  }
+  if (directCol !== undefined) {
+    return { sheet, col: directCol, row: 0 };
+  }
+  return { sheet, col: 8 + hashArtIdToCol(achievementId, 18), row: 0 };
+}
+
+/**
+ * Resolves any Myriad Codex entry sprite across all 6 frozen categories
+ * (`weapon`, `enemy`, `boss`, `synergy`, `art`, `anomaly`).
+ */
+export function resolveCodexSprite(entry: CodexEntrySnapshot): SpriteSliceRef | null {
+  if (entry.category === "art") {
+    return resolveCultivationArtIcon(entry.id, entry.spriteId);
+  }
+  if (entry.category === "anomaly") {
+    return resolveAnomalyIcon(entry.id, entry.spriteId);
+  }
+  if (entry.category === "weapon") {
+    const desc = resolveSpriteDescriptor(entry.spriteId || `spr_${entry.id}`, "weapon");
+    return desc ? { sheet: desc, col: 0, row: 0 } : null;
+  }
+  if (entry.category === "enemy" || entry.category === "boss") {
+    const key = entry.spriteId || `spr_${entry.id}`;
+    const exact = KNOWN_SPRITE_MANIFESTS[key];
+    if (exact) {
+      const idleRow = key === "spr_enemy_chest_mimic" ? 1 : 0;
+      return { sheet: exact, col: 0, row: idleRow };
+    }
+    if (/^[a-zA-Z0-9_-]+$/.test(key)) {
+      const stem = key.replace(/^spr_/, "");
+      const isBoss = entry.category === "boss" || stem.startsWith("boss_");
+      return {
+        sheet: {
+          relativePath: `assets/sprites/enemies/${stem}.png`,
+          cols: 4,
+          rows: 4,
+          frameWidthPx: isBoss ? 48 : 24,
+          frameHeightPx: isBoss ? 48 : 24,
+        },
+        col: 0,
+        row: 0,
+      };
+    }
+    return null;
+  }
+  // synergy: use exact sprite if known, else element emblem or ornament spark
+  if (entry.spriteId) {
+    const exact = KNOWN_SPRITE_MANIFESTS[entry.spriteId];
+    if (exact) {
+      return { sheet: exact, col: 0, row: 0 };
+    }
+    if (entry.spriteId === "spr_ui_wuxing_emblems") {
+      const elCol = ELEMENT_TO_ORB_COL[entry.element];
+      if (elCol !== null) {
+        return { sheet: UI_SPRITE_SHEETS.wuxing, col: elCol, row: 0 };
+      }
+    }
+    if (entry.spriteId === "spr_ui_forge_and_anomalies") {
+      const orbCol = ELEMENT_TO_ORB_COL[entry.element];
+      return { sheet: UI_SPRITE_SHEETS.forgeAndAnomalies, col: orbCol ?? 5, row: 0 };
+    }
+    const itemDesc = resolveSpriteDescriptor(entry.spriteId, "item");
+    if (itemDesc) {
+      return { sheet: itemDesc, col: 0, row: 0 };
+    }
+  }
+  const elCol = ELEMENT_TO_ORB_COL[entry.element];
+  if (elCol !== null) {
+    return { sheet: UI_SPRITE_SHEETS.wuxing, col: elCol, row: 0 };
+  }
+  return { sheet: UI_SPRITE_SHEETS.ornaments, col: 3, row: 0 };
 }
 
 /**

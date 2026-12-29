@@ -1,5 +1,6 @@
 import type {
   ArtifactForm,
+  CodexCategory,
   CultivationArtRarity,
   CultivationRealmId,
   ForgeOptionKind,
@@ -524,3 +525,153 @@ export const CHARACTER_NAME_FALLBACK: Readonly<Record<string, string>> = {
   char_wood_water_wanderer: "木水双灵·散修",
   char_earth_golemancer: "土灵根·阵傀师",
 };
+
+export interface EncounterRiskMeta {
+  readonly key: string;
+  readonly label: string;
+  readonly borderColor: string;
+  readonly bgColor: string;
+  readonly textColor: string;
+}
+
+export const ENCOUNTER_RISK_META: Readonly<Record<string, EncounterRiskMeta>> = {
+  safe: {
+    key: "safe",
+    label: "安全稳妥",
+    borderColor: "#34D399",
+    bgColor: "rgba(6, 78, 59, 0.88)",
+    textColor: "#A7F3D0",
+  },
+  medium: {
+    key: "medium",
+    label: "中度风险",
+    borderColor: "#F5D042",
+    bgColor: "rgba(113, 63, 18, 0.9)",
+    textColor: "#FEF08A",
+  },
+  high: {
+    key: "high",
+    label: "高危重宝",
+    borderColor: "#EF4444",
+    bgColor: "rgba(127, 29, 29, 0.92)",
+    textColor: "#FECACA",
+  },
+  rescue: {
+    key: "rescue",
+    label: "宗门解救",
+    borderColor: "#38BDF8",
+    bgColor: "rgba(12, 74, 110, 0.9)",
+    textColor: "#BAE6FD",
+  },
+  leave: {
+    key: "leave",
+    label: "礼辞离去",
+    borderColor: "#94A3B8",
+    bgColor: "rgba(30, 41, 59, 0.88)",
+    textColor: "#E2E8F0",
+  },
+};
+
+export function resolveEncounterRiskMeta(riskTag: string): EncounterRiskMeta {
+  const normalized = riskTag.trim().toLowerCase();
+  const direct = ENCOUNTER_RISK_META[normalized];
+  if (direct) {
+    return direct;
+  }
+  return {
+    key: normalized || "custom",
+    label: riskTag.trim().length > 0 ? riskTag.trim() : "奇遇抉择",
+    borderColor: "#C084FC",
+    bgColor: "rgba(88, 28, 135, 0.88)",
+    textColor: "#E9D5FF",
+  };
+}
+
+export interface CodexCategoryMeta {
+  readonly category: CodexCategory;
+  readonly label: string;
+  readonly glyph: string;
+  readonly countVerb: string;
+  readonly accentColor: string;
+}
+
+export const CODEX_CATEGORIES_ORDER: readonly CodexCategory[] = [
+  "weapon",
+  "enemy",
+  "boss",
+  "synergy",
+  "art",
+  "anomaly",
+];
+
+export const CODEX_CATEGORY_META: Readonly<Record<CodexCategory, CodexCategoryMeta>> = {
+  weapon: {
+    category: "weapon",
+    label: "法器",
+    glyph: "器",
+    countVerb: "执御",
+    accentColor: "#F5D042",
+  },
+  enemy: {
+    category: "enemy",
+    label: "妖傀",
+    glyph: "妖",
+    countVerb: "斩灭",
+    accentColor: "#FB7128",
+  },
+  boss: {
+    category: "boss",
+    label: "妖尊",
+    glyph: "尊",
+    countVerb: "伏诛",
+    accentColor: "#EF4444",
+  },
+  synergy: {
+    category: "synergy",
+    label: "羁绊",
+    glyph: "羁",
+    countVerb: "共鸣",
+    accentColor: "#38BDF8",
+  },
+  art: {
+    category: "art",
+    label: "心法",
+    glyph: "诀",
+    countVerb: "领悟",
+    accentColor: "#34D399",
+  },
+  anomaly: {
+    category: "anomaly",
+    label: "异象",
+    glyph: "劫",
+    countVerb: "历劫",
+    accentColor: "#C084FC",
+  },
+};
+
+export interface AchievementCategoryMeta {
+  readonly key: string;
+  readonly label: string;
+  readonly accentColor: string;
+}
+
+export const ACHIEVEMENT_CATEGORY_META: Readonly<Record<string, AchievementCategoryMeta>> = {
+  combat: { key: "combat", label: "实战斩妖", accentColor: "#FB7128" },
+  wuxing: { key: "wuxing", label: "五行道法", accentColor: "#34D399" },
+  exploration: { key: "exploration", label: "秘境奇遇", accentColor: "#C084FC" },
+  progression: { key: "progression", label: "宗门成长", accentColor: "#38BDF8" },
+  challenge: { key: "challenge", label: "极限试炼", accentColor: "#F5D042" },
+  collection: { key: "collection", label: "万象图鉴", accentColor: "#5EEAD4" },
+};
+
+export function resolveAchievementCategoryMeta(category: string): AchievementCategoryMeta {
+  const direct = ACHIEVEMENT_CATEGORY_META[category];
+  if (direct) {
+    return direct;
+  }
+  return {
+    key: category,
+    label: category.trim().length > 0 ? category.trim() : "仙途成就",
+    accentColor: "#F5D042",
+  };
+}
