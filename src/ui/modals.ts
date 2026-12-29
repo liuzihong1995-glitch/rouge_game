@@ -328,7 +328,13 @@ export class ModalController {
       }
     }
 
-    if (phase === "playing" || phase === "hub" || phase === "breakthrough" || phase === "forge") {
+    if (
+      phase === "playing" ||
+      phase === "hub" ||
+      phase === "breakthrough" ||
+      phase === "forge" ||
+      phase === "encounter"
+    ) {
       return;
     }
 

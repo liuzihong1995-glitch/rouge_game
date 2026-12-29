@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.5/encounter-event.schema.json",
+  "title": "EncounterEventConfig",
+  "description": "奇遇抉择房事件与宗门可解救 NPC 大厅局前免费赐福全局数据契约（v1.5.0，向后兼容 v1.1.0~v1.4.0），对应 data/encounters.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "hubNpcs", "encounters"],
+  "$defs": {
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    },
+    "rarityTier": {
+      "type": "string",
+      "enum": ["white", "green", "blue", "purple", "gold"],
+      "description": "品质分层（凡品白/灵品绿/玄品蓝/地品紫/仙品金）。"
+    },
+    "riskTag": {
+      "type": "string",
+      "enum": ["safe", "medium", "high", "rescue", "leave"],
+      "description": "奇遇选项风险标签（安全稳妥 / 中度风险 / 高危高回报 / 宗门解救 / 礼辞离开）。"
+    },
+    "outcomeTier": {
+      "type": "string",
+      "enum": ["great_fortune", "minor_fortune", "neutral", "misfortune", "rescue"],
+      "description": "奇遇结果吉凶层级（大吉 / 小吉 / 平签 / 凶签 / 解救成功）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.5.0",
+      "description": "v1.2.0 Sprint 1 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "encounters",
+      "default": "encounters",
+      "description": "可选单例标识（若填写须与文件名 encounters.json 对齐为 encounters）。"
+    },
+    "hubNpcs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "可在秘境中解救并入驻宗门大厅提供免费局前赐福的宗门 NPC 清单（如炼丹师苏青衣 npc_alchemist_su、铸剑师玄铁子 npc_blacksmith_xuan）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "npcId",
+          "npcName",
+          "title",
+          "spriteId",
+          "blessingId",
+          "blessingName",
+          "blessingDescription",
+          "blessingEffects"
+        ],
+        "properties": {
+          "npcId": {
+            "type": "string",
+            "pattern": "^npc_[a-z][a-z0-9_]*$",
+            "description": "全局唯一宗门 NPC ID，以 npc_ 为前缀（冻结项：npc_alchemist_su、npc_blacksmith_xuan）。"
+          },
+          "npcName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "宗门 NPC 姓名（如：苏青衣、玄铁子）。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "宗门 NPC 职阶称号（如：炼丹师、铸剑师）。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：NPC 背景故事或大厅迎客语。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "NPC 立绘/像素头像精灵 ID（外键引用 data/sprites/）。"
+          },
+          "blessingId": {
+            "type": "string",
+            "pattern": "^bless_[a-z][a-z0-9_]*$",
+            "description": "该 NPC 在宗门大厅提供的局前免费赐福 ID，以 bless_ 为前缀。"
+          },
+          "blessingName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "局前免费赐福古风名称（如：丹香护体、玄铁淬刃）。"
+          },
+          "blessingDescription": {
+            "type": "string",
+            "minLength": 1,
+            "description": "局前免费赐福效果清晰描述（展示于宗门大厅 NPC 赐福区）。"
+          },
+          "blessingEffects": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "局前免费赐福在开局时施加的加成修饰器（至少声明 1 项）。",
+            "properties": {
+              "startingArmorBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局额外护体罡气层数。"
+              },
+              "startingBlanksBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局额外破阵符（清弹符）数量。"
+              },
+              "startingCoinsBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局额外赠送灵石数量。"
+              },
+              "startingKeysBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局额外赠送秘境符钥数量。"
+              },
+              "maxHalfHeartsBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局额外最大气血半格数（纯罡气角色按规则等价折算罡气）。"
+              },
+              "starterWeaponDamageBonus": {
+                "type": "number",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局初始法器（及本局法器）基础伤害倍率增量（如 0.12 表示 +12%）。"
+              },
+              "fireRateBonus": {
+                "type": "number",
+                "minimum": 0,
+                "default": 0,
+                "description": "开局施法攻速倍率增量。"
+              },
+              "shopDiscountBonus": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5,
+                "default": 0,
+                "description": "坊市与炼器炉灵石折扣比例增量（0~0.5）。"
+              }
+            }
+          }
+        }
+      }
+    },
+    "encounters": {
+      "type": "array",
+      "minItems": 1,
+      "description": "秘境奇遇抉择事件池（v1.2.0 Sprint 1 冻结 6 组核心事件 ID）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "description",
+          "npcName",
+          "npcRescueId",
+          "spriteId",
+          "minFloor",
+          "weight",
+          "choices"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^enc_[a-z][a-z0-9_]*$",
+            "description": "全局唯一奇遇事件 ID，以 enc_ 为前缀（冻结 6 组：enc_ancient_soul_altar / enc_spirit_fortune_wheel / enc_rescue_alchemist / enc_rescue_blacksmith / enc_ancient_spring / enc_abyss_pact）。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "奇遇事件古风标题（如：古修残魂献祭、玄机灵签转盘）。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "奇遇事件情境叙述文案（展示于奇遇抉择浮层正文）。"
+          },
+          "npcName": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "关联出场 NPC 名称（无特定 NPC 时填 null）。"
+          },
+          "npcRescueId": {
+            "type": ["string", "null"],
+            "pattern": "^npc_[a-z][a-z0-9_]*$",
+            "description": "若本事件可解救宗门 NPC 并使其入驻大厅，则填写对应 hubNpcs[].npcId；否则填 null。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "奇遇神龛/场景/NPC 对应的精灵清单 ID（外键引用 data/sprites/）。"
+          },
+          "minFloor": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "允许刷出该奇遇事件的最低秘境层数（1 表示第一层即可遭遇）。"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "随机奇遇抽取权重（大于 0）。"
+          },
+          "oncePerRun": {
+            "type": "boolean",
+            "default": true,
+            "description": "可选：同一单局内是否最多触发一次（默认 true）。"
+          },
+          "onlyIfNpcNotRescued": {
+            "type": "boolean",
+            "default": false,
+            "description": "可选：是否仅在 npcRescueId 尚未被解救持久化时刷出（适用于宗门 NPC 救赎事件）。"
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "该奇遇事件提供给修士抉择的选项列表（建议 2~3 项，含稳妥或离开选项）。",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label", "cost", "outcomes"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "description": "当前事件内唯一选项 ID（小写 snake_case）。"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "选项按钮主标题文案。"
+                },
+                "costText": {
+                  "type": "string",
+                  "description": "可选：展示于 EncounterChoiceSnapshot.costText 的代价提示（缺省由引擎按 cost 自动生成）。"
+                },
+                "rewardText": {
+                  "type": "string",
+                  "description": "可选：展示于 EncounterChoiceSnapshot.rewardText 的预期收益提示。"
+                },
+                "riskTag": {
+                  "$ref": "#/$defs/riskTag",
+                  "default": "safe",
+                  "description": "选项风险等级标签。"
+                },
+                "cost": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "执行该选项前须满足并扣除的代价（空对象 {} 表示无代价）。",
+                  "properties": {
+                    "coins": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "消耗灵石数量。"
+                    },
+                    "keys": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "消耗秘境符钥数量。"
+                    },
+                    "blanks": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "消耗破阵符数量。"
+                    },
+                    "hpHalfHearts": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "扣除当前气血半格数（不可致死，须保留至少 1 半格；纯罡气角色扣除等价罡气）。"
+                    },
+                    "maxHpHalfHearts": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "扣除最大气血上限半格数（纯罡气角色等价扣除护体罡气）。"
+                    },
+                    "armor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "扣除护体罡气层数。"
+                    },
+                    "curseGain": {
+                      "type": "number",
+                      "minimum": 0,
+                      "default": 0,
+                      "description": "主动承受的心魔煞气增量。"
+                    }
+                  }
+                },
+                "outcomes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "加权随机结果池（确定性选项仅含 1 项；转盘/赌运类含多项按 weight 抽取）。",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["weight", "resultText", "effects"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$",
+                        "description": "可选：结果条目局部标识。"
+                      },
+                      "weight": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "description": "该结果被抽中的权重（大于 0）。"
+                      },
+                      "tier": {
+                        "$ref": "#/$defs/outcomeTier",
+                        "default": "neutral",
+                        "description": "可选：结果吉凶层级（用于音效与结算视觉着色）。"
+                      },
+                      "resultText": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "选中并结算该结果后展示于 EncounterStateSnapshot.outcomeText 的反馈文案。"
+                      },
+                      "effects": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "该结果立即执行的数值/掉落/救赎效果（离开选项可为空对象 {}）。",
+                        "properties": {
+                          "healHalfHearts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "回复气血半格数（纯罡气角色按规则转化护体罡气）。"
+                          },
+                          "fullHeal": {
+                            "type": "boolean",
+                            "description": "是否直接回满当前全部气血。"
+                          },
+                          "maxHpDeltaHalfHearts": {
+                            "type": "integer",
+                            "description": "最大气血半格变化量（正值增加，负值减少）。"
+                          },
+                          "armorDelta": {
+                            "type": "integer",
+                            "description": "护体罡气层数变化量。"
+                          },
+                          "coinsDelta": {
+                            "type": "integer",
+                            "description": "灵石数量变化量。"
+                          },
+                          "keysDelta": {
+                            "type": "integer",
+                            "description": "秘境符钥数量变化量。"
+                          },
+                          "blanksDelta": {
+                            "type": "integer",
+                            "description": "破阵符数量变化量。"
+                          },
+                          "curseDelta": {
+                            "type": "number",
+                            "description": "心魔煞气变化量（负值表示净化洗魔气）。"
+                          },
+                          "cleanseAllCurse": {
+                            "type": "boolean",
+                            "description": "是否一次性清空当前全部心魔煞气。"
+                          },
+                          "expDelta": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "立即获得的局内修为经验值。"
+                          },
+                          "daoEssenceDelta": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "立即获得的永久局外道源。"
+                          },
+                          "damageMultiplierBonus": {
+                            "type": "number",
+                            "description": "本局永久附加的全法器伤害倍率增量（如 0.18 表示 +18%）。"
+                          },
+                          "grantRandomItemRarity": {
+                            "$ref": "#/$defs/rarityTier",
+                            "description": "随机赐予 1 件指定品质的修仙法宝/道具。"
+                          },
+                          "grantRandomWeaponRarity": {
+                            "$ref": "#/$defs/rarityTier",
+                            "description": "随机赐予 1 件指定品质的纯古风法器。"
+                          },
+                          "grantSpecificItemId": {
+                            "type": "string",
+                            "pattern": "^item_[a-z][a-z0-9_]*$",
+                            "description": "定向赐予指定 itemId 道具（外键引用 data/items/）。"
+                          },
+                          "grantSpecificWeaponId": {
+                            "type": "string",
+                            "pattern": "^wpn_[a-z][a-z0-9_]*$",
+                            "description": "定向赐予指定 weaponId 法器（外键引用 data/weapons/）。"
+                          },
+                          "rescueNpcId": {
+                            "type": "string",
+                            "pattern": "^npc_[a-z][a-z0-9_]*$",
+                            "description": "解救指定宗门 NPC 并持久化写入 rouge_game_meta_v1.rescuedNpcIds。"
+                          },
+                          "takeDamageHalfHearts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "凶签惩罚：直接受到的半格伤害（优先扣除护体罡气）。"
+                          },
+                          "spawnAmbushCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "凶签惩罚：离开奇遇界面后立即在房内刷出的伏击妖傀数量。"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

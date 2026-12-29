@@ -1,8 +1,8 @@
-# UI 与引擎接口契约（`docs/ui-contract.md` · v1.4 1.1.0 Sprint 2 冻结版）
+# UI 与引擎接口契约（`docs/ui-contract.md` · v1.5 1.2.0 Sprint 1 冻结版）
 
-> 本文档定义并冻结 `rouge_game` 1.1.0 Sprint 2（v1.4 五行修仙基线，在 v1.3 多层秘境与境界突破三选一基础上，向后兼容扩展**五行相生连携**、**九霄炼器炉法器淬炼工坊**及**无尽镇魔塔 / 每日天劫试炼**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 炼器工坊 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
+> 本文档定义并冻结 `rouge_game` 1.2.0 Sprint 1（v1.5 五行修仙基线，在 v1.4 五行相生连携/九霄炼器炉/无尽与每日试炼基础上，向后兼容扩展**奇遇抉择房**、**宗门 NPC 救赎赐福**、**万象图鉴与成就殿堂**、**练功木桩靶场**及**手柄状态提示**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 炼器工坊 / 奇遇浮层 / 演武靶场 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
 >
-> **向后兼容承诺**：v1.4 对 v1.1（P1/P2）、v1.2（P3 / 1.0.0）与 v1.3（1.1.0 Sprint 1）保持 100% 向后兼容。所有新增类型均为增量导出，新增字段（`WeaponSlotSnapshot` / `HubStateSnapshot` / `HudStateSnapshot` 可选属性）与新增回调（`UiCallbacks` 可选方法）均带安全默认值或可选签名，既有代码与 111 项单测无需修改即可通过严格类型检查。
+> **向后兼容承诺**：v1.5 对 v1.1（P1/P2）、v1.2（P3 / 1.0.0）、v1.3（1.1.0 Sprint 1）与 v1.4（1.1.0 Sprint 2）保持 100% 向后兼容。所有新增类型均为增量导出，新增字段（`HubStateSnapshot` / `HudStateSnapshot` 可选属性）与新增回调（`UiCallbacks` 可选方法）均带安全默认值或可选签名，既有代码与 123 项单测无需修改即可通过严格类型检查。
 
 ---
 
@@ -33,12 +33,15 @@
   - 与 `room-template.schema.json` 一致，供小地图区分房间节点图标与配色。
 - **`DoorDirection`**：`'north' | 'south' | 'east' | 'west'`
   - 房间已发现/连通的门朝向数组，供小地图绘制走廊连线。
-- **`GamePhase`**：`'hub' | 'playing' | 'breakthrough' | 'forge' | 'paused' | 'victory' | 'gameover'`
+- **`GamePhase`**：`'hub' | 'playing' | 'breakthrough' | 'forge' | 'encounter' | 'paused' | 'victory' | 'gameover'`
   - v1.2 新增 `'hub'`（宗门洞府主界面：选角、查看战绩、道源局外解锁与启程入秘境）；`'hub'` 阶段不展示战斗暂停/结算弹窗。
   - v1.3（1.1.0 Sprint 1）新增 `'breakthrough'`（局内境界突破三选一心法阶段）：引擎暂停战斗模拟并下推 `breakthrough` 快照，UI 隐藏并归零移动端触控双摇杆、不弹出暂停/结算弹窗，展示三选一心法大卡片叠层，待玩家选择后调用 `onSelectBreakthroughArt` 恢复 `'playing'`。
   - v1.4（1.1.0 Sprint 2）新增 `'forge'`（九霄炼器炉法器淬炼工坊阶段）：引擎暂停战斗模拟、归零输入并下推 `forge` 快照，UI 隐藏并归零移动端触控双摇杆、不弹出暂停/结算弹窗，展示炼器工坊浮层（灌注五行灵珠 / 淬炼词条 / 灵能拓容 / 刷新 / 离开），待点击离开或按 `Esc` 调用 `onForgeClose` 恢复 `'playing'`。
-- **`RunMode`**（v1.4 新增）：`'standard' | 'endless' | 'daily'`
-  - 出征挑战模式枚举（三界秘境标准 3 层 / 无尽镇魔塔无限层循环 / 每日天劫固定种子试炼）。
+  - v1.5（1.2.0 Sprint 1）新增 `'encounter'`（奇遇抉择房交互阶段）：引擎暂停战斗模拟、归零输入并下推 `encounter` 快照，UI 隐藏并归零移动端触控双摇杆、不弹出暂停/结算弹窗，展示古风奇遇抉择浮层（含情境叙事、选项代价/收益/风险标签与结算反馈），待选择完毕并点击离开或按 `Esc` 调用 `onEncounterClose` 恢复 `'playing'`。
+- **`RunMode`**（v1.4 新增，v1.5 扩展 `'training'`）：`'standard' | 'endless' | 'daily' | 'training'`
+  - 出征挑战模式枚举（三界秘境标准 3 层 / 无尽镇魔塔无限层循环 / 每日天劫固定种子试炼 / 宗门演武场练功木桩靶场）。
+- **`CodexCategory`**（v1.5 新增）：`'weapon' | 'enemy' | 'boss' | 'synergy' | 'art' | 'anomaly'`
+  - 万象图鉴六大收录分类（法器 / 妖傀 / 镇殿妖尊 / 羁绊 / 心法 / 天地异象）。
 - **`TowerAnomalySeverity`**（v1.4 新增）：`'mild' | 'moderate' | 'extreme'`
   - 天地异象烈度分级枚举（轻劫 / 重劫 / 灭世天劫），与 `docs/schemas/tower-anomaly.schema.json` 对齐。
 - **`ForgeOptionKind`**（v1.4 新增）：`'infuse_orb' | 'reforge_affix' | 'expand_ammo'`
@@ -51,8 +54,8 @@
   - 宗门洞府局外道源解锁分类，与 `meta-unlock.schema.json` 对齐。
 - **`TouchActionKind`**（v1.2 移动端新增）：`'dodge' | 'blank' | 'interact' | 'active_item' | 'reload' | 'cycle_weapon'`
   - 移动端右侧拇指弧形技能键及快捷操作枚举（身法翻滚 / 破阵符清弹 / 互动 / 催动主动法宝 / 调息换弹 / 轮换法器）。
-- **`InteractableKind`**（v1.2 移动端新增，v1.4 扩展 `'forge'`）：`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'exit' | 'pickup'`
-  - 角色靠近可交互对象时的实体类型，供移动端互动键动态高亮与图标切换；v1.4 新增 `'forge'` 对应特殊房九霄炼器炉。
+- **`InteractableKind`**（v1.2 移动端新增，v1.4 扩展 `'forge'`，v1.5 扩展 `'encounter'`）：`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'encounter' | 'exit' | 'pickup'`
+  - 角色靠近可交互对象时的实体类型，供移动端互动键动态高亮与图标切换；v1.5 新增 `'encounter'` 对应特殊房奇遇神龛（`encounter_shrine`）。
 
 ### 2.2 `HudStateSnapshot` 顶层字段
 
@@ -101,10 +104,18 @@
 
 | 字段 | 类型 | 缺省安全语义 | 语义与约定 |
 | :--- | :--- | :---: | :--- |
-| `runMode?` | `RunMode` | `'standard'` | 本局当前运行模式（`'standard'` / `'endless'` / `'daily'`），用于 HUD 模式角标、无尽层数标题与结算展示。 |
+| `runMode?` | `RunMode` | `'standard'` | 本局当前运行模式（`'standard'` / `'endless'` / `'daily'` / `'training'`），用于 HUD 模式角标、无尽层数标题、演武靶场与结算展示。 |
 | `activeGenerationLink?` | `GenerationLinkSnapshot \| null` | `null` | 当前生效的五行相生连携爆发快照（含 `id`、`name`、`fromElement -> toElement`、`remainingMs`、`durationMs`、`summary`）；无生效连携时为 `null`。 |
 | `activeAnomalies?` | `ReadonlyArray<TowerAnomalySnapshot>` | `[]` | 当前层（无尽镇魔塔）或当日（每日天劫试炼）生效的天地异象词缀列表；标准模式为空数组 `[]`。 |
 | `forge?` | `ForgeStateSnapshot \| null` | `null` | 当且仅当 `gamePhase === 'forge'` 时推送的九霄炼器炉工坊状态快照；其余阶段为 `null`。 |
+
+#### v1.5 向后兼容可选扩展字段（1.2.0 Sprint 1 奇遇抉择 / 练功靶场 / 手柄输入）
+
+| 字段 | 类型 | 缺省安全语义 | 语义与约定 |
+| :--- | :--- | :---: | :--- |
+| `encounter?` | `EncounterStateSnapshot \| null` | `null` | 当且仅当 `gamePhase === 'encounter'` 时推送的奇遇抉择浮层状态快照；其余阶段为 `null`。 |
+| `trainingDps?` | `TrainingDpsSnapshot \| null` | `null` | 当且仅当 `runMode === 'training'` 时推送的宗门演武场木桩实时秒伤、木桩五行属性与可试用法器列表快照；非练功模式为 `null`。 |
+| `gamepadConnected?` | `boolean` | `false` | 当前浏览器是否检测到已连接的标准 Web Gamepad 手柄；为 `true` 时 HUD 与暂停键位参考可展示手柄在线徽记/键位说明。 |
 
 ### 2.3 新增子快照类型说明
 
@@ -114,15 +125,16 @@
 2. **`MetaUnlockOption`**：
    - 字段：`id`、`name`、`description`、`cost`、`category`（`'weapon' | 'item' | 'character' | 'blessing'`）、`spriteId`、`unlocked`、`canAfford`。
    - `unlocked === false && canAfford === true` 时解锁按钮高亮可点，点击调用 `callbacks.onPurchaseMetaUnlock?.(item.id)`。
-3. **`HubStateSnapshot`**（v1.4 扩展模式/无尽/每日字段）：
+3. **`HubStateSnapshot`**（v1.4 扩展模式/无尽/每日字段，v1.5 扩展宗门 NPC 赐福/万象图鉴/成就殿堂）：
    - 既有必填字段：`characters`、`selectedCharacterId`、`daoEssence`、`metaUnlocks`、`totalRuns`、`bestFloor`。
    - v1.4 可选扩展字段：`selectedRunMode?: RunMode`（缺省 `'standard'`）、`dailyDateKey?: string`（本地 `YYYY-MM-DD`）、`dailySeed?: number`、`dailyAnomalies?: ReadonlyArray<TowerAnomalySnapshot>`（当日异象预览）、`endlessBestFloor?: number`（无尽最高层）、`dailyRecords?: ReadonlyArray<DailyRecordSnapshot>`（本地每日挑战历史记录）。
+   - v1.5 可选扩展字段：`hubNpcs?: ReadonlyArray<HubNpcBlessingSnapshot>`（已解救/待解救宗门 NPC 与局前免费赐福清单）、`codexEntries?: ReadonlyArray<CodexEntrySnapshot>`（万象图鉴全量收录快照）、`achievements?: ReadonlyArray<AchievementSnapshot>`（修仙成就殿堂列表）、`unclaimedAchievementCount?: number`（已达成但尚未领取道源的成就红点计数）。
 4. **`SynergyBadgeSnapshot`**：
    - 字段：`id`、`name`、`description`、`elements: ReadonlyArray<WuXingElement>`。
 5. **`TouchVector`**：
    - 字段：`x: number`、`y: number`，必须归一化到 `[-1, 1]`（向量模长 `<= 1`）；松手归零时推送 `{ x: 0, y: 0 }`。
 6. **`InteractableHintSnapshot`**：
-   - 字段：`kind`（`'table' | 'chest' | 'shop_item' | 'shrine' | 'exit' | 'pickup'`）、`label`（如 `"掀翻石案"`、`"开启法器匣"`、`"购入离火扇"`、`"踏入传送阵"`）、可选 `costCoins?: number`（坊市商品价格，非消费类省略）。
+   - 字段：`kind`（`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'encounter' | 'exit' | 'pickup'`）、`label`（如 `"掀翻石案"`、`"开启法器匣"`、`"购入离火扇"`、`"参悟奇遇神龛"`、`"踏入传送阵"`）、可选 `costCoins?: number`（坊市商品价格，非消费类省略）。
 7. **`CultivationArtChoiceSnapshot`**（v1.3 新增）：
    - 字段：`id`、`name`、`description`、`rarity`（`'white' | 'green' | 'blue' | 'purple' | 'gold'`）、`element`（`WuXingElement`）、`spriteId`、`currentStacks`（当前已叠加层数，未拥有为 `0`）、`maxStacks`（上限层数）、`tagLabel`（流派标签，如 `"弹幕强化"`）。
 8. **`AcquiredCultivationArtSnapshot`**（v1.3 新增）：
@@ -141,6 +153,19 @@
     - 字段：`weaponId`、`weaponName`、`weaponElement`、`infusedElement: WuXingElement | null`、`appliedAffixNames: ReadonlyArray<string>`、`coins`、`options: ReadonlyArray<ForgeOptionSnapshot>`、`rerollCostCoins`。
 15. **`DailyRecordSnapshot`**（v1.4 新增）：
     - 字段：`dateKey`（`YYYY-MM-DD`）、`characterId`、`floorReached`、`enemiesDefeated`、`elapsedSec`、`cleared`（是否 3 层飞升通关）。
+16. **`EncounterChoiceSnapshot`**（v1.5 新增）：
+    - 字段：`id`、`label`、`costText`（代价摘要，如 `"扣 1 满心上限"` / `"消耗 25 灵石"` / `"无代价"`）、`rewardText`（预期收益摘要）、`riskTag`（风险标签，推荐标准值 `'safe' | 'medium' | 'high' | 'rescue' | 'leave'`）、`available`（是否满足代价可执行）、可选 `disabledReason?: string`（不可选原因提示，如 `"灵石不足"` / `"气血上限不足"`）。
+17. **`EncounterStateSnapshot`**（v1.5 新增）：
+    - 字段：`id`、`title`、`description`、可选 `npcName?: string`、`spriteId`、`resolved`（是否已完成一次抉择结算）、可选 `outcomeText?: string`（结算反馈正文）、`choices: ReadonlyArray<EncounterChoiceSnapshot>`。
+18. **`HubNpcBlessingSnapshot`**（v1.5 新增）：
+    - 字段：`npcId`、`npcName`、`title`（职阶称号如 `"炼丹师"` / `"铸剑师"`）、`spriteId`、`rescued`（是否已于秘境解救入驻）、`blessingId`、`blessingName`、`blessingDescription`、`selected`（当前是否启用该局前免费赐福）。
+19. **`CodexEntrySnapshot`**（v1.5 新增）：
+    - 字段：`id`、`category`（`CodexCategory`：`'weapon' | 'enemy' | 'boss' | 'synergy' | 'art' | 'anomaly'`）、`name`、`element`（`WuXingElement`）、`spriteId`、`discovered`（未遭遇前 UI 展示剪影/问号遮罩）、`summary`、可选 `count?: number`（累计使用/击杀/触发次数）。
+20. **`AchievementSnapshot`**（v1.5 新增）：
+    - 字段：`id`、`name`、`description`、`category`（标准 6 类：`combat` / `wuxing` / `exploration` / `progression` / `challenge` / `collection`）、`rewardDaoEssence`、`progress`（当前指标进度）、`target`（目标值）、`unlocked`（`progress >= target`）、`claimed`（是否已领取道源）、`spriteId`。
+21. **`TrainingWeaponOption`** & **`TrainingDpsSnapshot`**（v1.5 新增）：
+    - `TrainingWeaponOption`：`id`、`name`、`element`、`active`（是否当前手持）。
+    - `TrainingDpsSnapshot`：`currentDps`（最近 3 秒滑动窗口秒伤）、`peakDps`（本场最高峰值秒伤）、`lastHitDamage`（末次命中伤害）、`totalDamage`（累计总伤害）、`dummyElement`（当前星辰木桩五行属性）、`availableWeapons: ReadonlyArray<TrainingWeaponOption>`（全部已解锁可一键切试法器）。
 
 ### 2.4 既有子快照数值区间约定（v1.4 增量扩展 `WeaponSlotSnapshot`）
 
@@ -173,6 +198,14 @@
 | `onForgeSelectOption?(optionId)` | 可选（v1.4 / 1.1.0 Sprint 2） | 在 `gamePhase === 'forge'` 九霄炼器工坊浮层中点击某项灵珠灌注/词条淬炼/灵能拓容卡片时触发，引擎校验灵石与可购买状态、扣费生效并实时下推更新后的 `ForgeStateSnapshot` 与 `WeaponSlotSnapshot`。 |
 | `onForgeReroll?()` | 可选（v1.4 / 1.1.0 Sprint 2） | 在 `gamePhase === 'forge'` 工坊中点击「刷新炉火/重置选项」按钮时触发，引擎扣除 `rerollCostCoins` 并重新抽取当前炼器炉未购买候选池。 |
 | `onForgeClose?()` | 可选（v1.4 / 1.1.0 Sprint 2） | 在 `gamePhase === 'forge'` 工坊中点击「离开炼器炉」按钮（或引擎捕获 `Esc`）时触发，引擎关闭工坊浮层并恢复 `gamePhase = 'playing'`。 |
+| `onEncounterSelectChoice?(choiceId)` | 可选（v1.5 / 1.2.0 Sprint 1） | 在 `gamePhase === 'encounter'` 奇遇抉择浮层点击某项可选抉择时触发；引擎校验代价、按权重结算结果（含解救 NPC 写入 `rescuedNpcIds`），将 `encounter.resolved` 置为 `true` 并填充 `outcomeText`。 |
+| `onEncounterClose?()` | 可选（v1.5 / 1.2.0 Sprint 1） | 在 `gamePhase === 'encounter'` 浮层点击「离开/继续前行」（或按 `Esc`）时触发，引擎关闭奇遇浮层、若存在凶签伏击则在房内刷出伏击妖傀并恢复 `gamePhase = 'playing'`。 |
+| `onSelectNpcBlessing?(blessingId)` | 可选（v1.5 / 1.2.0 Sprint 1） | 宗门大厅切换局前免费 NPC 赐福时触发（传入 `blessingId` 选中该已解救 NPC 的赐福，传入 `null` 取消选择），引擎持久化 `selectedNpcBlessingId` 并刷新 `HubStateSnapshot.hubNpcs`。 |
+| `onClaimAchievement?(achievementId)` | 可选（v1.5 / 1.2.0 Sprint 1） | 宗门大厅成就殿堂点击「领取道源」按钮时触发，引擎校验 `unlocked && !claimed`、发放 `rewardDaoEssence` 至永久道源并持久化 `claimedAchievementIds`。 |
+| `onStartTraining?()` | 可选（v1.5 / 1.2.0 Sprint 1） | 宗门大厅点击「进入演武练功场」一键启动 `RunMode = 'training'` 独立练功木桩房，配置无限备弹与星辰木桩并切入 `gamePhase = 'playing'`。 |
+| `onTrainingResetDps?()` | 可选（v1.5 / 1.2.0 Sprint 1） | 练功木桩靶场 HUD 点击「重置秒伤」时触发，引擎清零 3 秒滑窗队列、`currentDps`、`peakDps`、`lastHitDamage` 与 `totalDamage`。 |
+| `onTrainingCycleDummyElement?()` | 可选（v1.5 / 1.2.0 Sprint 1） | 练功木桩靶场 HUD 点击「切换木桩五行」时触发，按 `none -> metal -> wood -> water -> fire -> earth -> none` 循环切换木桩属性（并在切换至纯五行时附带可测破盾的五行护盾）。 |
+| `onTrainingEquipWeapon?(weaponId)` | 可选（v1.5 / 1.2.0 Sprint 1） | 练功木桩靶场 HUD 点击某把已解锁法器标签时触发，引擎立即切换/装备该法器（配无限备弹与满弹匣）便于连贯测试五行相克、相生连携与双元素反应。 |
 
 ---
 
@@ -205,6 +238,15 @@ const ui = mountGameUi(uiRoot, {
   onForgeSelectOption: (optionId) => simulation.selectForgeOption(optionId),
   onForgeReroll: () => simulation.rerollForgeOptions(),
   onForgeClose: () => simulation.closeForgeWorkshop(),
+  // v1.2.0 Sprint 1 可选回调（奇遇抉择 / NPC 赐福 / 成就领取 / 练功靶场）
+  onEncounterSelectChoice: (choiceId) => simulation.selectEncounterChoice(choiceId),
+  onEncounterClose: () => simulation.closeEncounter(),
+  onSelectNpcBlessing: (blessingId) => metaController.selectNpcBlessing(blessingId),
+  onClaimAchievement: (achievementId) => metaController.claimAchievement(achievementId),
+  onStartTraining: () => simulation.startTrainingRange(),
+  onTrainingResetDps: () => simulation.resetTrainingDps(),
+  onTrainingCycleDummyElement: () => simulation.cycleTrainingDummyElement(),
+  onTrainingEquipWeapon: (weaponId) => simulation.equipTrainingWeapon(weaponId),
 });
 
 // 在 GameLoop.onRender 中每帧推送只读快照：

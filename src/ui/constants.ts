@@ -262,6 +262,10 @@ export function formatFloorHeaderLabel(
   const safeFloor = Math.max(1, Math.floor(Number.isFinite(floor) ? floor : 1));
   const cleanName = typeof floorName === "string" ? floorName.trim() : "";
 
+  if (runMode === "training") {
+    return cleanName.length > 0 ? `演武 · ${cleanName}` : "宗门演武场";
+  }
+
   if (runMode === "endless") {
     const base = `无尽 · 第 ${safeFloor} 层`;
     return cleanName.length > 0 ? `${base} · ${cleanName}` : base;
@@ -423,6 +427,14 @@ export const RUN_MODE_META: Readonly<Record<RunMode, RunModeMeta>> = {
     summary: "每日固定种子与专属双异象三层挑战，完赛计入宗门本地每日战绩榜。",
     accentColor: "#38BDF8",
     darkColor: "#0C4A6E",
+  },
+  training: {
+    mode: "training",
+    label: "宗门演武场",
+    shortLabel: "演武",
+    summary: "独立安全练功靶场：不死五行星辰木桩实时测秒伤、切换木桩五行、试全解锁法器与无限备弹。",
+    accentColor: "#34D399",
+    darkColor: "#064E3B",
   },
 };
 

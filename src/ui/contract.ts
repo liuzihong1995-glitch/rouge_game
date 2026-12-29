@@ -1,15 +1,16 @@
 /**
- * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.4 · 1.1.0 Sprint 2 Generation/Forge/Tower Baseline)
+ * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.5 · 1.2.0 Sprint 1 Encounter/Codex/Training Baseline)
  *
  * Ownership & Freeze Policy:
  * - This file is owned and frozen by Lead (小猪).
  * - Neither Engine-Dev (小陈) nor Content-Art-Dev (小刘) may modify this file
  *   without explicit Lead approval and synchronized version review.
  * - Pure TypeScript type definitions only; zero runtime code or side effects.
- * - Backward-compatible with v1.1 (P1/P2), v1.2 (P3 / 1.0.0), and v1.3 (1.1.0 Sprint 1):
- *   all 1.1.0 Sprint 2 Generation Cycle, Spirit Forge Workshop, Endless Tower & Daily Trial
- *   additions are additive types or optional fields/callbacks.
- * - See `docs/ui-contract.md`, `docs/v1.1-roadmap.md`, and `docs/v1.1-s2-contract.md` for full semantics.
+ * - Backward-compatible with v1.1 (P1/P2), v1.2 (P3 / 1.0.0), v1.3 (1.1.0 Sprint 1),
+ *   and v1.4 (1.1.0 Sprint 2): all 1.2.0 Sprint 1 Encounter Choice Room, Sect NPC Blessings,
+ *   Myriad Codex & Achievements, Training Dummy DPS Range, and Gamepad additions are additive
+ *   types or optional fields/callbacks.
+ * - See `docs/ui-contract.md`, `docs/v1.2-roadmap.md`, and `docs/v1.2-s1-contract.md` for full semantics.
  */
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth" | "none";
@@ -141,6 +142,11 @@ export interface HubStateSnapshot {
   readonly dailyAnomalies?: ReadonlyArray<TowerAnomalySnapshot>;
   readonly endlessBestFloor?: number;
   readonly dailyRecords?: ReadonlyArray<DailyRecordSnapshot>;
+  // v1.2.0 Sprint 1 backward-compatible optional extensions (Sect NPC Blessings / Codex / Achievements)
+  readonly hubNpcs?: ReadonlyArray<HubNpcBlessingSnapshot>;
+  readonly codexEntries?: ReadonlyArray<CodexEntrySnapshot>;
+  readonly achievements?: ReadonlyArray<AchievementSnapshot>;
+  readonly unclaimedAchievementCount?: number;
 }
 
 export interface SynergyBadgeSnapshot {
@@ -169,6 +175,7 @@ export type InteractableKind =
   | "shop_item"
   | "shrine"
   | "forge"
+  | "encounter"
   | "exit"
   | "pickup";
 
@@ -229,7 +236,7 @@ export interface BreakthroughStateSnapshot {
   readonly choices: ReadonlyArray<CultivationArtChoiceSnapshot>;
 }
 
-export type RunMode = "standard" | "endless" | "daily";
+export type RunMode = "standard" | "endless" | "daily" | "training";
 
 export interface GenerationLinkSnapshot {
   readonly id: string;
@@ -286,11 +293,93 @@ export interface DailyRecordSnapshot {
   readonly cleared: boolean;
 }
 
+export interface EncounterChoiceSnapshot {
+  readonly id: string;
+  readonly label: string;
+  readonly costText: string;
+  readonly rewardText: string;
+  readonly riskTag: string;
+  readonly available: boolean;
+  readonly disabledReason?: string;
+}
+
+export interface EncounterStateSnapshot {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly npcName?: string;
+  readonly spriteId: string;
+  readonly resolved: boolean;
+  readonly outcomeText?: string;
+  readonly choices: ReadonlyArray<EncounterChoiceSnapshot>;
+}
+
+export interface HubNpcBlessingSnapshot {
+  readonly npcId: string;
+  readonly npcName: string;
+  readonly title: string;
+  readonly spriteId: string;
+  readonly rescued: boolean;
+  readonly blessingId: string;
+  readonly blessingName: string;
+  readonly blessingDescription: string;
+  readonly selected: boolean;
+}
+
+export type CodexCategory =
+  | "weapon"
+  | "enemy"
+  | "boss"
+  | "synergy"
+  | "art"
+  | "anomaly";
+
+export interface CodexEntrySnapshot {
+  readonly id: string;
+  readonly category: CodexCategory;
+  readonly name: string;
+  readonly element: WuXingElement;
+  readonly spriteId: string;
+  readonly discovered: boolean;
+  readonly summary: string;
+  readonly count?: number;
+}
+
+export interface AchievementSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly category: string;
+  readonly rewardDaoEssence: number;
+  readonly progress: number;
+  readonly target: number;
+  readonly unlocked: boolean;
+  readonly claimed: boolean;
+  readonly spriteId: string;
+}
+
+export interface TrainingWeaponOption {
+  readonly id: string;
+  readonly name: string;
+  readonly element: WuXingElement;
+  readonly active: boolean;
+}
+
+export interface TrainingDpsSnapshot {
+  readonly currentDps: number;
+  readonly peakDps: number;
+  readonly lastHitDamage: number;
+  readonly totalDamage: number;
+  readonly dummyElement: WuXingElement;
+  readonly availableWeapons: ReadonlyArray<TrainingWeaponOption>;
+}
+
 export type GamePhase =
   | "hub"
   | "playing"
   | "breakthrough"
   | "forge"
+  | "encounter"
   | "paused"
   | "victory"
   | "gameover";
@@ -334,6 +423,10 @@ export interface HudStateSnapshot {
   readonly activeGenerationLink?: GenerationLinkSnapshot | null;
   readonly activeAnomalies?: ReadonlyArray<TowerAnomalySnapshot>;
   readonly forge?: ForgeStateSnapshot | null;
+  // v1.2.0 Sprint 1 backward-compatible optional extensions (Encounter / Training DPS / Gamepad)
+  readonly encounter?: EncounterStateSnapshot | null;
+  readonly trainingDps?: TrainingDpsSnapshot | null;
+  readonly gamepadConnected?: boolean;
 }
 
 export interface UiCallbacks {
@@ -358,6 +451,15 @@ export interface UiCallbacks {
   readonly onForgeSelectOption?: (optionId: string) => void;
   readonly onForgeReroll?: () => void;
   readonly onForgeClose?: () => void;
+  // v1.2.0 Sprint 1 backward-compatible optional callbacks (Encounter / NPC Blessing / Achievements / Training)
+  readonly onEncounterSelectChoice?: (choiceId: string) => void;
+  readonly onEncounterClose?: () => void;
+  readonly onSelectNpcBlessing?: (blessingId: string | null) => void;
+  readonly onClaimAchievement?: (achievementId: string) => void;
+  readonly onStartTraining?: () => void;
+  readonly onTrainingResetDps?: () => void;
+  readonly onTrainingCycleDummyElement?: () => void;
+  readonly onTrainingEquipWeapon?: (weaponId: string) => void;
 }
 
 export interface GameUiHandle {

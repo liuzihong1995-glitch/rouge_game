@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.5/achievement.schema.json",
+  "title": "AchievementConfig",
+  "description": "修仙成就殿堂全局数据契约（v1.5.0，向后兼容 v1.1.0~v1.4.0），约束 data/achievements.json；达成后可在宗门大厅领取永久道源 daoEssence。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "achievements"],
+  "$defs": {
+    "achievementCategory": {
+      "type": "string",
+      "enum": [
+        "combat",
+        "wuxing",
+        "exploration",
+        "progression",
+        "challenge",
+        "collection"
+      ],
+      "description": "修仙成就分类枚举（实战斩妖 combat / 五行道法 wuxing / 秘境奇遇 exploration / 宗门成长 progression / 极限试炼 challenge / 万象图鉴 collection）。"
+    },
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.5.0",
+      "description": "v1.2.0 Sprint 1 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "achievements",
+      "default": "achievements",
+      "description": "可选单例标识（若填写须与文件名 achievements.json 对齐为 achievements）。"
+    },
+    "achievements": {
+      "type": "array",
+      "minItems": 1,
+      "description": "宗门成就殿堂配置列表（v1.2.0 Sprint 1 生产配置规划 15~18 项修仙成就）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "category",
+          "rewardDaoEssence",
+          "metricKey",
+          "targetValue",
+          "spriteId",
+          "hidden"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ach_[a-z][a-z0-9_]*$",
+            "description": "全局唯一成就 ID，以 ach_ 为前缀（如 ach_first_boss_kill、ach_wuxing_reaction_master）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "修仙成就古风称号名称（如：初斩妖尊、五行圆满、零伤证道）。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "成就达成条件清晰描述（展示于大厅成就殿堂列表）。"
+          },
+          "category": {
+            "$ref": "#/$defs/achievementCategory"
+          },
+          "rewardDaoEssence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "达成后在宗门大厅领取的永久道源（daoEssence）奖励数额。"
+          },
+          "metricKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "绑定至 rouge_game_meta_v1.achievementProgress 的统计指标键名（标准冻结键表见 docs/v1.2-s1-contract.md）。"
+          },
+          "targetValue": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "解锁该成就所需的指标目标阈值（progress >= targetValue 时 unlocked = true）。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "成就徽章图标对应的精灵清单 ID（外键引用 data/sprites/）。"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "是否为隐藏成就（未达成前在成就殿堂以神秘遮罩展示）。"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：成就殿堂展示排序权重（升序）。"
+          }
+        }
+      }
+    }
+  }
+}

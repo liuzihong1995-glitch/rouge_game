@@ -106,6 +106,7 @@
               "shop_pedestal",
               "dao_altar",
               "spirit_forge",
+              "encounter_shrine",
               "pillar",
               "rolling_boulder",
               "exit_formation"

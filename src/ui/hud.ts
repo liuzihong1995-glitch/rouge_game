@@ -911,6 +911,10 @@ export class GameHudController implements GameUiHandle {
     if (snapshot.gamePhase !== this.lastGamePhase) {
       this.lastGamePhase = snapshot.gamePhase;
       this.rootWrapper.dataset.phase = snapshot.gamePhase;
+      // Ensure mobile touch controls are immediately hidden & zeroed on non-playing phases (e.g. encounter/forge/breakthrough)
+      if (snapshot.gamePhase !== "playing") {
+        this.touchControls.releaseAll();
+      }
     }
 
     const isTouchLayout = Boolean(snapshot.isTouchLayout);
@@ -2068,16 +2072,18 @@ export class GameHudController implements GameUiHandle {
     const totalFloors = snapshot.totalFloors;
     const floorName = snapshot.floorName;
     const runMode = snapshot.runMode;
+    const runModeChanged = runMode !== this.lastTopRunMode;
     if (
       floor !== this.lastTopFloor ||
       totalFloors !== this.lastTopTotalFloors ||
       floorName !== this.lastTopFloorName ||
-      runMode !== this.lastTopRunMode
+      runModeChanged
     ) {
       this.lastTopFloor = floor;
       this.lastTopTotalFloors = totalFloors;
       this.lastTopFloorName = floorName;
       this.lastTopRunMode = runMode;
+      this.rootWrapper.dataset.runMode = runMode ?? "standard";
       this.floorLabelEl.textContent = formatFloorHeaderLabel(
         floor,
         totalFloors,
@@ -2086,12 +2092,14 @@ export class GameHudController implements GameUiHandle {
       );
     }
     if (
+      runModeChanged ||
       roomsCleared !== this.lastTopRoomsCleared ||
       totalRooms !== this.lastTopTotalRooms
     ) {
       this.lastTopRoomsCleared = roomsCleared;
       this.lastTopTotalRooms = totalRooms;
-      this.floorRoomsEl.textContent = `${roomsCleared}/${totalRooms}`;
+      this.floorRoomsEl.textContent =
+        runMode === "training" ? "木桩靶场" : `${roomsCleared}/${totalRooms}`;
     }
   }
 
