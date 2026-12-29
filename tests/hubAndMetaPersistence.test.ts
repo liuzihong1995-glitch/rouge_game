@@ -95,29 +95,30 @@ describe("Sect Hub Phase, Meta Unlocks & rouge_game_meta_v1 Persistence (ENG-06)
       storage,
     });
 
-    // Before purchasing meta_item_homing_spirit_beads -> locked out of pools
-    expect(meta.isTargetUnlocked("item", "item_homing_spirit_beads")).toBe(false);
+    // Before purchasing meta_item_ricochet_jade_ring -> locked out of pools
+    expect(meta.isTargetUnlocked("item", "item_ricochet_jade_ring")).toBe(false);
     const simLocked = new FloorRunSimulation(REAL_BUNDLE, {
       seed: 8201,
       metaManager: meta,
     });
     const shopBefore = [...simLocked.rooms.values()].find((r) => r.node.roomType === "shop")!;
     expect(
-      shopBefore.shopOffers.some((o) => o.itemId === "item_homing_spirit_beads"),
+      shopBefore.shopOffers.some((o) => o.itemId === "item_ricochet_jade_ring"),
     ).toBe(false);
 
-    // Grant Dao Essence, purchase unlock, and start new run -> now unlocked & in pools!
+    // Grant Dao Essence, purchase unlock + blessings, and start new run -> now unlocked & in pools!
     meta.addDaoEssence(100);
-    expect(meta.purchaseUnlock("meta_item_homing_spirit_beads").ok).toBe(true);
+    expect(meta.purchaseUnlock("meta_item_ricochet_jade_ring").ok).toBe(true);
     expect(meta.purchaseUnlock("meta_bless_spirit_pouch").ok).toBe(true);
-    expect(meta.isTargetUnlocked("item", "item_homing_spirit_beads")).toBe(true);
+    expect(meta.purchaseUnlock("meta_bless_jade_key_vault").ok).toBe(true);
+    expect(meta.isTargetUnlocked("item", "item_ricochet_jade_ring")).toBe(true);
 
     const simUnlocked = new FloorRunSimulation(REAL_BUNDLE, {
       seed: 8202,
       metaManager: meta,
     });
-    // Blessing took effect on run start (+15 coins, +1 key)
-    expect(simUnlocked.coins).toBe(simUnlocked.characterConfig.stats.startingCoins + 15);
+    // Real blessings took effect on run start (+20 coins from spirit_pouch, +1 key from jade_key_vault)
+    expect(simUnlocked.coins).toBe(simUnlocked.characterConfig.stats.startingCoins + 20);
     expect(simUnlocked.keys).toBe(simUnlocked.characterConfig.stats.startingKeys + 1);
   });
 

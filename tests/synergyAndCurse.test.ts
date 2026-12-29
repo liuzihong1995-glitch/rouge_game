@@ -15,20 +15,20 @@ describe("Synergy Engine, Curse Level, Shatter-Blank & Bullet/Dodge Mods (ENG-05
       characterId: "char_metal_sword",
     });
 
-    // Starts with 0 synergies; granting wpn_guishui_staff activates syn_sword_ward_resonance!
+    // Starts with 0 synergies; granting wpn_guishui_staff activates real syn_hanfeng_sword_intent!
     expect(sim.buildHudSnapshot().activeSynergies).toHaveLength(0);
     sim.grantWeaponById("wpn_guishui_staff");
     const afterStaffSyns = sim.buildHudSnapshot().activeSynergies ?? [];
-    expect(afterStaffSyns.some((s) => s.id === "syn_sword_ward_resonance")).toBe(true);
-    // Switch back to Qingfeng Sword for Frost Blade verification
+    expect(afterStaffSyns.some((s) => s.id === "syn_hanfeng_sword_intent")).toBe(true);
+    // Switch back to Qingfeng Sword for Frost Tassel Blade verification
     sim.selectWeaponSlot(0);
 
-    // Grant item_xuanbing_tassel -> activates syn_frost_blade (damage +20%, pierce +1, bonusElementMark: water)
+    // Grant item_xuanbing_tassel -> activates real syn_frost_tassel_blade (bonusElementMark: water)
     sim.grantItemById("item_xuanbing_tassel");
     const snap = sim.buildHudSnapshot();
-    expect(snap.activeSynergies?.some((s) => s.id === "syn_frost_blade")).toBe(true);
+    expect(snap.activeSynergies?.some((s) => s.id === "syn_frost_tassel_blade")).toBe(true);
     expect(sim.currentBannerText).toContain("法宝羁绊激活");
-    expect(sim.currentBannerText).toContain("冰锋剑意");
+    expect(sim.currentBannerText).toContain("霜丝飞剑");
     expect(sim.synergyEngine.effects.projectilePierceBonus).toBeGreaterThanOrEqual(1);
     expect(sim.synergyEngine.effects.bonusElementMarks.some((m) => m.element === "water")).toBe(true);
 
@@ -116,13 +116,16 @@ describe("Synergy Engine, Curse Level, Shatter-Blank & Bullet/Dodge Mods (ENG-05
       characterId: "char_metal_sword",
     });
 
-    // 1. Dodge mod: item_cloud_step_boots extends dodge roll invulnerableMs by +90ms
+    // 1. Dodge mod: real item_phantom_step_boots extends dodge roll invulnerableMs by +50ms
     const baseInvuln = sim.dodgeRoll.effectiveInvulnerableMs;
-    sim.grantItemById("item_cloud_step_boots");
-    expect(sim.dodgeRoll.effectiveInvulnerableMs).toBe(baseInvuln + 90);
+    sim.grantItemById("item_phantom_step_boots");
+    expect(sim.dodgeRoll.effectiveInvulnerableMs).toBe(baseInvuln + 50);
 
-    // 2. Bullet mod: item_homing_spirit_beads grants pierce +1, bounce +1, and homing steering
-    sim.grantItemById("item_homing_spirit_beads");
+    // 2. Bullet mods: real item_abyss_soul_lantern (+1 pierce), item_ricochet_jade_ring (+1 bounce),
+    //    and real homing weapon wpn_taiji_disc (proj_player_taiji homingStrengthDegPerSec: 85)
+    sim.grantItemById("item_abyss_soul_lantern");
+    sim.grantItemById("item_ricochet_jade_ring");
+    sim.grantWeaponById("wpn_taiji_disc");
     const combatRoom = [...sim.rooms.values()].find((r) => r.node.roomType === "combat")!;
     sim.enterRoom(combatRoom.node.id);
     sim.enemySystem.clear();
@@ -132,7 +135,7 @@ describe("Synergy Engine, Curse Level, Shatter-Blank & Bullet/Dodge Mods (ENG-05
       sim.player.x + 80,
       sim.player.y + 50,
     );
-    // Fire straight east (vy === 0) while enemy is southeast -> homing curves vy downward (> 0)!
+    // Fire straight east (aim y === player y) while enemy is southeast -> homing curves vy downward (> 0)!
     sim.step(
       FIXED_DT,
       createEmptyInput({
@@ -142,15 +145,18 @@ describe("Synergy Engine, Curse Level, Shatter-Blank & Bullet/Dodge Mods (ENG-05
         firePressed: true,
       }),
     );
-    const bullet = sim.projectilePool.getActiveList().find((p) => p.faction === "player")!;
+    const bullets = sim.projectilePool.getActiveList().filter((p) => p.faction === "player");
+    expect(bullets.length).toBeGreaterThanOrEqual(1);
+    const bullet = bullets[0]!;
     expect(bullet.remainingPierce).toBeGreaterThanOrEqual(1);
-    expect(bullet.remainingBounces).toBeGreaterThanOrEqual(1);
+    expect(bullet.remainingBounces).toBeGreaterThanOrEqual(3);
     expect(bullet.homingStrengthDegPerSec).toBeGreaterThan(0);
 
+    const startVy = bullet.vy;
     for (let i = 0; i < 6; i++) {
       sim.step(FIXED_DT, createEmptyInput());
     }
-    expect(bullet.vy).toBeGreaterThan(5);
+    expect(bullet.vy).toBeGreaterThan(startVy + 2);
     expect(offAxisEnemy.alive).toBe(true);
 
     // 3. Shatter-armor clears all enemy bullets on screen without consuming blanks

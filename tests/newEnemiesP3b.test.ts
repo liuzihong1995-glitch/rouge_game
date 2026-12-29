@@ -68,20 +68,20 @@ describe("4 New P3-B Regular Enemy AIs (ENG-05)", () => {
     );
     controller.attackCooldownMs = 0;
 
-    let sawSpiral = false;
+    let sawCorridorFan = false;
     let sawHazardZone = false;
     for (let i = 0; i < 500; i++) {
       sim.step(FIXED_DT, createEmptyInput());
-      if (controller.executedPatternIds.includes("controller_spiral_volley")) {
-        sawSpiral = true;
+      if (controller.executedPatternIds.includes("frost_corridor_fan")) {
+        sawCorridorFan = true;
       }
       if (sim.activeHazardZones.some((z) => z.faction === "enemy")) {
         sawHazardZone = true;
       }
-      if (sawSpiral && sawHazardZone) break;
+      if (sawCorridorFan && sawHazardZone) break;
     }
 
-    expect(sawSpiral).toBe(true);
+    expect(sawCorridorFan).toBe(true);
     expect(sawHazardZone).toBe(true);
   });
 

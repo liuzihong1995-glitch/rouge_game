@@ -374,7 +374,11 @@ export class FloorRunSimulation {
       this.ownedPassiveItems.some(
         (it) =>
           it.id === "item_fire_crow_familiar" ||
-          it.synergyTags.includes("familiar_fire_crow"),
+          it.synergyTags.includes("familiar_fire_crow") ||
+          it.synergyTags.includes("fire_crow"),
+      ) ||
+      this.activeItemSystem.allEquippedItems.some(
+        (it) => it.id === "item_fire_crow_seal" || it.synergyTags.includes("fire_crow"),
       )
     );
   }
@@ -3644,6 +3648,81 @@ export class FloorRunSimulation {
       );
       if (act.bannerText) {
         this.setBanner(act.bannerText, 2200);
+      }
+      return;
+    }
+
+    if (act.fireCrowBurst) {
+      const burst = act.fireCrowBurst;
+      const cx = this.player.x;
+      const cy = this.player.y;
+
+      // Ensure fire crow familiar exists & reveal any disguised mimics in the room
+      if (!this.fireCrow) {
+        this.fireCrow = {
+          x: cx - 16,
+          y: cy - 12,
+          orbitAngleRad: 0,
+          warnedMimicId: null,
+        };
+      }
+      for (const enemy of this.enemySystem.allEnemies) {
+        if (enemy.alive && enemy.isMimicDisguised) {
+          enemy.warnedByFamiliar = true;
+          this.fireCrow.warnedMimicId = enemy.id;
+        }
+      }
+
+      // Deal AoE flame burst damage + apply elemental status mark + awaken mimics in range
+      for (const enemy of this.enemySystem.allEnemies) {
+        if (!enemy.alive) continue;
+        const dist = Math.hypot(enemy.x - cx, enemy.y - cy);
+        if (dist > burst.radiusPx + Math.max(enemy.halfW, enemy.halfH)) {
+          continue;
+        }
+        let killed = enemy.takeDamage(burst.damage);
+        if (!killed && enemy.alive && burst.applyElement !== "none") {
+          const statusRes = this.elementEngine.processElementStatus({
+            targetState: enemy.elementState,
+            incoming: {
+              element: burst.applyElement,
+              durationMs: 4200,
+              stacks: 1,
+            },
+            triggerDamage: burst.damage,
+            attackerBonuses: this.getEffectiveElementalBonuses(),
+            reactionModifiers: this.reactionModifiers,
+          });
+          if (statusRes.action === "reacted" && statusRes.reaction) {
+            if (this.executeReactionEffect(enemy, statusRes.reaction)) {
+              killed = true;
+            }
+          }
+        }
+        if (killed) {
+          this.onEnemyDefeated(enemy);
+        }
+      }
+
+      if (burst.applyElement === "fire") {
+        this.currentRoom.terrainSystem.igniteSpiritOilInRadius(cx, cy, burst.radiusPx);
+        const detonations = this.currentRoom.terrainSystem.detonatePoisonMistInRadius(
+          cx,
+          cy,
+          burst.radiusPx,
+        );
+        for (const det of detonations) {
+          if (det.center) {
+            this.applyPoisonDetonationBurst(det.center.x, det.center.y, det.radiusPx, det.damage);
+          }
+        }
+      }
+
+      this.emitAudioEvent({ type: "element_reaction", reactionId: "fire_crow_burst" });
+      this.gameFeel.spawnShockwave(cx, cy, burst.radiusPx, WUXING_PALETTE.fire.outline, 260);
+      this.gameFeel.triggerDirectionalShake(0, -1, 3.5, 110);
+      if (act.bannerText) {
+        this.setBanner(act.bannerText, 2400);
       }
       return;
     }

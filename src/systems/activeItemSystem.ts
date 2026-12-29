@@ -20,6 +20,13 @@ export interface ActiveItemActivationResult {
     successChance: number;
     rangePx: number;
   };
+  fireCrowBurst?: {
+    radiusPx: number;
+    damage: number;
+    applyElement: ElementType;
+    buffDurationMs: number;
+    damageBonusRatio: number;
+  };
 }
 
 interface ActiveItemSlotRuntime {
@@ -293,9 +300,17 @@ export class ActiveItemSystem {
       const radiusPx = typeof effectParams.radiusPx === "number" ? effectParams.radiusPx : 96;
       const durationMs = typeof effectParams.durationMs === "number" ? effectParams.durationMs : 5000;
       const enemySlowMultiplier =
-        typeof effectParams.enemySlowMultiplier === "number" ? effectParams.enemySlowMultiplier : 0.4;
+        typeof effectParams.enemySlowMultiplier === "number"
+          ? effectParams.enemySlowMultiplier
+          : typeof effectParams.enemyTimeScale === "number"
+            ? effectParams.enemyTimeScale
+            : 0.4;
       const bulletSlowMultiplier =
-        typeof effectParams.bulletSlowMultiplier === "number" ? effectParams.bulletSlowMultiplier : 0.35;
+        typeof effectParams.bulletSlowMultiplier === "number"
+          ? effectParams.bulletSlowMultiplier
+          : typeof effectParams.projectileTimeScale === "number"
+            ? effectParams.projectileTimeScale
+            : 0.35;
 
       return {
         activated: true,
@@ -334,15 +349,69 @@ export class ActiveItemSystem {
     }
 
     if (cfg.effectType === "trigger_blank") {
+      const clearRadiusPx =
+        typeof effectParams.clearRadiusPx === "number" ? effectParams.clearRadiusPx : 320;
       const clearedEnemyProjectiles = params.projectilePool.clearByFaction("enemy");
       return {
         activated: true,
         effectType: cfg.effectType,
         clearedEnemyProjectiles,
-        clearRadiusPx: 320,
+        clearRadiusPx,
         buffDurationMs: 0,
         damageBonusRatio: 0,
         bannerText: `${slot.item.name}催动！`,
+      };
+    }
+
+    if (
+      cfg.effectType === "custom" &&
+      (slot.item.id === "item_fire_crow_seal" ||
+        slot.item.synergyTags.includes("fire_crow") ||
+        typeof effectParams.burstRadiusPx === "number")
+    ) {
+      const burstRadiusPx =
+        typeof effectParams.burstRadiusPx === "number" ? effectParams.burstRadiusPx : 92;
+      const burstDamage =
+        typeof effectParams.burstDamage === "number" ? effectParams.burstDamage : 34;
+      const applyElementRaw =
+        typeof effectParams.applyElement === "string"
+          ? effectParams.applyElement
+          : slot.item.element !== "none"
+            ? slot.item.element
+            : "fire";
+      const applyElement: ElementType =
+        applyElementRaw === "metal" ||
+        applyElementRaw === "wood" ||
+        applyElementRaw === "water" ||
+        applyElementRaw === "fire" ||
+        applyElementRaw === "earth"
+          ? applyElementRaw
+          : "fire";
+      const buffDurationMs =
+        typeof effectParams.buffDurationMs === "number" ? effectParams.buffDurationMs : 4500;
+      const damageBonusRatio =
+        typeof effectParams.damageBonusRatio === "number" ? effectParams.damageBonusRatio : 0.25;
+
+      this.buffRemainingMs = buffDurationMs;
+      this.buffDurationMs = buffDurationMs;
+      this.buffDamageBonusRatio = damageBonusRatio;
+      this.buffElement = applyElement;
+
+      return {
+        activated: true,
+        effectType: cfg.effectType,
+        clearedEnemyProjectiles: 0,
+        clearRadiusPx: burstRadiusPx,
+        buffDurationMs,
+        damageBonusRatio,
+        bannerText: `${slot.item.name}催动！火鸦盘旋爆燃，火系伤害 +${Math.round(damageBonusRatio * 100)}%`,
+        fireCrowBurst: {
+          radiusPx: burstRadiusPx,
+          damage: burstDamage,
+          applyElement,
+          buffDurationMs,
+          damageBonusRatio,
+        },
       };
     }
 

@@ -1009,28 +1009,13 @@ export function assembleGameDataBundle(
     for (const [k, v] of fallback.sprites) sprites.set(k, v);
   }
 
-  // Gracefully merge missing P3-B entities from schema-compliant in-memory fallbacks
-  // when real data/ has not yet merged P3-B assets; real data/ files always take precedence.
+  // Gracefully fall back ONLY for missing singleton v1.2 configs; never pollute
+  // real data/ entity collections with unused fallback entries when real data exists.
   if (!synergies) {
     synergies = P3_FALLBACK_SYNERGIES;
   }
   if (!metaUnlocks) {
     metaUnlocks = P3_FALLBACK_META_UNLOCKS;
-  }
-  for (const ch of P3_FALLBACK_CHARACTERS) {
-    if (!characters.has(ch.id)) characters.set(ch.id, ch);
-  }
-  for (const wpn of P3_FALLBACK_WEAPONS) {
-    if (!weapons.has(wpn.id)) weapons.set(wpn.id, wpn);
-  }
-  for (const proj of P3_FALLBACK_PROJECTILES) {
-    if (!projectiles.has(proj.id)) projectiles.set(proj.id, proj);
-  }
-  for (const enemy of P3_FALLBACK_ENEMIES) {
-    if (!enemies.has(enemy.id)) enemies.set(enemy.id, enemy);
-  }
-  for (const item of P3_FALLBACK_ITEMS) {
-    if (!items.has(item.id)) items.set(item.id, item);
   }
 
   return {
