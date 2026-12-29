@@ -4099,6 +4099,1120 @@ const HUD_CSS = /* css */ `
     font-size: 10px;
   }
 }
+
+/* ==================== 15. V11-UI-02: WuXing Generation Link Burst Bar ==================== */
+.rg-gen-link-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 260px;
+  max-width: min(460px, 86vw);
+  padding: 6px 11px 7px 11px;
+  border-color: var(--rg-gen-to, #f5d042);
+  background: linear-gradient(
+    90deg,
+    rgba(22, 24, 34, 0.94) 0%,
+    rgba(28, 22, 18, 0.95) 50%,
+    rgba(16, 20, 30, 0.94) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--rg-gen-from, #34d399),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 0 16px rgba(245, 208, 66, 0.34);
+  pointer-events: none;
+  animation: rg-banner-enter 120ms steps(3, end);
+}
+
+.rg-gen-link-bar[data-visible="false"] {
+  display: none;
+}
+
+.rg-gen-link-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rg-gen-link-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.rg-gen-glyph {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fffdf0;
+  text-shadow: 1px 1px 0 #0f121a;
+  border: 1px solid #0f121a;
+}
+
+.rg-gen-glyph-from {
+  background: var(--rg-gen-from-dark, #0f766e);
+  border-color: var(--rg-gen-from, #34d399);
+}
+
+.rg-gen-glyph-to {
+  background: var(--rg-gen-to-dark, #b91c1c);
+  border-color: var(--rg-gen-to, #fb7128);
+}
+
+.rg-gen-arrow {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f5d042;
+}
+
+.rg-gen-link-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--rg-gen-to, #f5d042);
+  text-shadow: 1px 1px 0 #0f121a;
+  white-space: nowrap;
+}
+
+.rg-gen-link-summary {
+  font-size: 11px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-gen-link-time {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fffdf0;
+  flex-shrink: 0;
+}
+
+.rg-gen-link-track {
+  width: 100%;
+  height: 5px;
+  background: #0b0d12;
+  border: 1px solid rgba(245, 208, 66, 0.36);
+  overflow: hidden;
+}
+
+.rg-gen-link-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--rg-gen-from, #34d399) 0%, var(--rg-gen-to, #fb7128) 70%, #fffdf0 100%);
+}
+
+/* ==================== 16. V11-UI-02: Top-Right Tower Anomalies Strip ==================== */
+.rg-anomalies-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: 260px;
+  pointer-events: none;
+}
+
+.rg-anomalies-strip[data-empty="true"] {
+  display: none;
+}
+
+.rg-anomaly-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 4px;
+  background: var(--rg-anom-bg, rgba(15, 18, 26, 0.92));
+  border: 2px solid var(--rg-anom-border, #38bdf8);
+  box-shadow:
+    inset 0 0 0 1px #0f121a,
+    0 0 0 1px #0f121a,
+    0 0 10px var(--rg-anom-glow, rgba(56, 189, 248, 0.3));
+  color: var(--rg-anom-text, #bae6fd);
+  pointer-events: auto;
+  cursor: help;
+}
+
+.rg-anomaly-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.rg-anomaly-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  background: rgba(15, 18, 26, 0.85);
+  border: 1px solid var(--rg-anom-border, #38bdf8);
+  font-size: 10px;
+}
+
+.rg-anomaly-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 1px 1px 0 #0f121a;
+  white-space: nowrap;
+}
+
+/* ==================== 17. V11-UI-02: Weapon Slot Forge Micro-Badges ==================== */
+.rg-weapon-forge-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  margin-right: 4px;
+}
+
+.rg-weapon-infused-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: var(--rg-infused-dark, #0f121a);
+  border: 1px solid var(--rg-infused-outline, #f5d042);
+  box-shadow: 0 0 6px rgba(245, 208, 66, 0.25);
+}
+
+.rg-weapon-infused-badge[data-visible="false"] {
+  display: none;
+}
+
+.rg-weapon-infused-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-weapon-infused-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 9px;
+  color: #fffdf0;
+}
+
+.rg-weapon-affix-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  height: 16px;
+  background: linear-gradient(180deg, #a16207 0%, #713f12 100%);
+  border: 1px solid #f5d042;
+  color: #fffdf0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-weapon-affix-badge[data-visible="false"] {
+  display: none;
+}
+
+/* Interact button forge accent */
+.rg-skill-interact[data-kind="forge"] {
+  border-color: #fb7128;
+  background: linear-gradient(180deg, rgba(154, 52, 18, 0.94) 0%, rgba(67, 20, 7, 0.96) 100%);
+}
+
+/* ==================== 18. V11-UI-02: Hub Three-Mode Switcher & Daily Records ==================== */
+.rg-hub-mode-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.rg-hub-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rg-hub-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, rgba(22, 26, 37, 0.92) 0%, rgba(12, 15, 22, 0.96) 100%);
+  border: 2px solid #475569;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 0 1px #0f121a;
+  color: #cbd5e1;
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  outline: none;
+  transition: border-color 90ms linear, transform 90ms steps(2, end);
+}
+
+.rg-hub-mode-btn:hover {
+  border-color: var(--rg-mode-accent, #f5d042);
+  color: #fffdf0;
+}
+
+.rg-hub-mode-btn:focus-visible {
+  outline: 2px solid #fffdf0;
+  outline-offset: 2px;
+}
+
+.rg-hub-mode-btn[data-selected="true"] {
+  border-color: var(--rg-mode-accent, #f5d042);
+  background: linear-gradient(180deg, var(--rg-mode-dark, #713f12) 0%, rgba(16, 19, 28, 0.98) 100%);
+  color: #fffdf0;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.28),
+    0 0 0 1px #0f121a,
+    0 0 12px rgba(245, 208, 66, 0.26);
+}
+
+.rg-hub-mode-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-hub-mode-sub {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.rg-hub-mode-btn[data-selected="true"] .rg-hub-mode-sub {
+  color: var(--rg-mode-accent, #f5d042);
+}
+
+.rg-hub-mode-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rg-hub-mode-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.rg-hub-mode-desc {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.rg-hub-endless-best {
+  padding: 2px 9px;
+  background: rgba(124, 45, 18, 0.85);
+  border: 1px solid #fb7128;
+  color: #fed7aa;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rg-hub-endless-best[data-visible="false"] {
+  display: none;
+}
+
+.rg-hub-daily-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  background: rgba(9, 12, 20, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+
+.rg-hub-daily-box[data-visible="false"] {
+  display: none;
+}
+
+.rg-hub-daily-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.rg-hub-daily-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.rg-hub-daily-chip-label {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.rg-hub-daily-chip-val {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.rg-hub-daily-anomalies {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rg-hub-daily-anom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 4px;
+  background: var(--rg-anom-bg, rgba(12, 74, 110, 0.88));
+  border: 1px solid var(--rg-anom-border, #38bdf8);
+  color: var(--rg-anom-text, #bae6fd);
+  font-size: 11px;
+  cursor: help;
+}
+
+.rg-hub-daily-anom-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-hub-daily-anom-sev {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 3px;
+  background: rgba(15, 18, 26, 0.85);
+  border: 1px solid var(--rg-anom-border, #38bdf8);
+}
+
+.rg-hub-daily-anom-name {
+  font-weight: 700;
+}
+
+.rg-hub-daily-records {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 92px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.rg-hub-daily-empty {
+  font-size: 11px;
+  color: #94a3b8;
+  padding: 4px 2px;
+}
+
+.rg-hub-daily-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 7px;
+  background: rgba(15, 18, 26, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 11px;
+}
+
+.rg-hub-daily-row[data-cleared="true"] {
+  border-color: rgba(245, 208, 66, 0.48);
+}
+
+.rg-hub-daily-rank {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 800;
+  color: #f5d042;
+  min-width: 22px;
+}
+
+.rg-hub-daily-date {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.rg-hub-daily-char {
+  font-weight: 700;
+  color: #fffdf0;
+}
+
+.rg-hub-daily-stats {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.rg-hub-daily-status {
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(127, 29, 29, 0.7);
+  border: 1px solid #ef4444;
+  color: #fecaca;
+}
+
+.rg-hub-daily-row[data-cleared="true"] .rg-hub-daily-status {
+  background: rgba(6, 78, 59, 0.82);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+/* ==================== 19. V11-UI-02: Spirit Forge Workshop Overlay ==================== */
+.rg-forge-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 225;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(12px + var(--rg-safe-top))
+    calc(14px + var(--rg-safe-right))
+    calc(12px + var(--rg-safe-bottom))
+    calc(14px + var(--rg-safe-left));
+  background:
+    radial-gradient(circle at 50% 16%, rgba(251, 113, 40, 0.22) 0%, rgba(16, 13, 14, 0.92) 55%, rgba(7, 8, 12, 0.97) 100%);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rg-forge-overlay[data-visible="true"] {
+  display: flex;
+  pointer-events: auto;
+}
+
+.rg-forge-shell {
+  width: min(1040px, 100%);
+  max-height: calc(100vh - 24px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  max-height: calc(100dvh - 24px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.rg-forge-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 14px;
+  flex-shrink: 0;
+  border-color: #d99b38;
+  background: linear-gradient(180deg, rgba(40, 26, 18, 0.96) 0%, rgba(18, 16, 22, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.34),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 8px 24px rgba(0, 0, 0, 0.72);
+  pointer-events: auto;
+}
+
+.rg-forge-header-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rg-forge-hearth-box {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(251, 113, 40, 0.28) 0%, #120f12 78%);
+  border: 2px solid #f5d042;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 12px rgba(251, 113, 40, 0.35);
+}
+
+.rg-forge-hearth-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.rg-forge-hearth-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 20px;
+  color: #fb7128;
+}
+
+.rg-forge-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-forge-subtitle {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: #fbbf24;
+}
+
+.rg-forge-weapon-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.rg-forge-weapon-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fffdf0;
+  text-shadow: 0 2px 0 #0f121a;
+}
+
+.rg-forge-el-badge,
+.rg-forge-infused-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  background: rgba(11, 14, 21, 0.9);
+  border: 1px solid var(--rg-el-outline, #64748b);
+  color: var(--rg-el-outline, #cbd5e1);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rg-forge-infused-badge[data-infused="false"] {
+  border-style: dashed;
+  border-color: #64748b;
+  color: #94a3b8;
+}
+
+.rg-forge-el-icon,
+.rg-forge-orb-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-forge-coins-chip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, rgba(12, 74, 110, 0.55) 0%, rgba(11, 14, 21, 0.94) 100%);
+  border: 2px solid #38bdf8;
+  box-shadow: inset 0 0 0 1px #0f121a;
+  flex-shrink: 0;
+}
+
+.rg-forge-coin-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.rg-forge-coins-label {
+  font-size: 11px;
+  color: #bae6fd;
+}
+
+.rg-forge-coins-val {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 800;
+  color: #7dd3fc;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-forge-affix-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(217, 155, 56, 0.3);
+}
+
+.rg-forge-affix-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.rg-forge-affix-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rg-forge-affix-empty {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.rg-forge-affix-pill {
+  padding: 1px 7px;
+  background: linear-gradient(180deg, rgba(113, 63, 18, 0.85) 0%, rgba(67, 20, 7, 0.92) 100%);
+  border: 1px solid #f5d042;
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rg-forge-options-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  padding: 3px 2px 5px 2px;
+}
+
+.rg-forge-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.rg-forge-empty {
+  padding: 26px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.rg-forge-empty[data-visible="false"] {
+  display: none;
+}
+
+.rg-forge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  min-height: 192px;
+  text-align: left;
+  font-family: inherit;
+  color: #f8fafc;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  border-color: var(--rg-forge-kind-border, #f5d042);
+  background: linear-gradient(180deg, rgba(32, 26, 28, 0.96) 0%, rgba(13, 15, 22, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.14),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 6px 16px rgba(0, 0, 0, 0.62);
+  transition: transform 90ms steps(2, end), border-color 100ms linear, box-shadow 100ms linear;
+  outline: none;
+}
+
+.rg-forge-card:hover:not(:disabled),
+.rg-forge-card:focus-visible:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: #fffdf0;
+  box-shadow:
+    inset 0 0 0 1px var(--rg-forge-kind-border, #f5d042),
+    0 0 0 2px #0f121a,
+    0 0 18px rgba(245, 208, 66, 0.38);
+}
+
+.rg-forge-card[data-affordable="false"]:not([data-applied="true"]) {
+  opacity: 0.56;
+  filter: grayscale(0.55);
+  border-color: #475569;
+  cursor: not-allowed;
+}
+
+.rg-forge-card[data-applied="true"] {
+  opacity: 0.78;
+  border-color: #34d399;
+  background: linear-gradient(180deg, rgba(16, 36, 32, 0.94) 0%, rgba(11, 18, 22, 0.96) 100%);
+  cursor: default;
+}
+
+.rg-forge-card-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rg-forge-kind-tag {
+  padding: 1px 6px;
+  background: var(--rg-forge-kind-bg, rgba(113, 63, 18, 0.9));
+  border: 1px solid var(--rg-forge-kind-border, #f5d042);
+  color: var(--rg-forge-kind-text, #fef08a);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.rg-forge-card-el {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px 1px 3px;
+  background: rgba(11, 14, 21, 0.88);
+  border: 1px solid var(--rg-el-outline, #64748b);
+  color: var(--rg-el-outline, #cbd5e1);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rg-forge-card-el-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.rg-forge-card-cost {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.rg-forge-card[data-applied="true"] .rg-forge-card-cost {
+  color: #6ee7b7;
+}
+
+.rg-forge-card[data-affordable="false"]:not([data-applied="true"]) .rg-forge-card-cost {
+  color: #fca5a5;
+}
+
+.rg-forge-card-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rg-forge-card-icon-box {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(245, 208, 66, 0.14) 0%, #0d111a 78%);
+  border: 2px solid var(--rg-forge-kind-border, #f5d042);
+  box-shadow: inset 0 0 0 1px #0f121a;
+}
+
+.rg-forge-card-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.rg-forge-card-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 18px;
+  color: var(--rg-forge-kind-text, #fef08a);
+}
+
+.rg-forge-card-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fffdf0;
+  text-shadow: 0 2px 0 #0f121a;
+}
+
+.rg-forge-card-desc {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.48;
+  color: #e2e8f0;
+  padding: 7px 9px;
+  background: rgba(9, 11, 17, 0.74);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.rg-forge-card-cta {
+  margin-top: auto;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fffdf0;
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.82) 0%, rgba(92, 53, 12, 0.92) 100%);
+  border: 1px solid var(--rg-forge-kind-border, #f5d042);
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-forge-card[data-applied="true"] .rg-forge-card-cta {
+  background: rgba(6, 78, 59, 0.78);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.rg-forge-card[data-affordable="false"]:not([data-applied="true"]) .rg-forge-card-cta {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: #475569;
+  color: #94a3b8;
+}
+
+.rg-forge-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.rg-forge-footer-hint {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.rg-forge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rg-forge-reroll-btn,
+.rg-forge-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 13px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.rg-forge-reroll-btn {
+  border-color: #fb7128;
+  background: linear-gradient(180deg, rgba(124, 45, 18, 0.92) 0%, rgba(67, 20, 7, 0.96) 100%);
+  color: #fed7aa;
+}
+
+.rg-forge-reroll-btn:hover:not(:disabled) {
+  border-color: #f5d042;
+  color: #fffdf0;
+}
+
+.rg-forge-reroll-btn:disabled {
+  opacity: 0.48;
+  filter: grayscale(0.65);
+  cursor: not-allowed;
+}
+
+.rg-forge-reroll-cost {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+/* ==================== 20. Mobile Landscape Overrides for V11-UI-02 ==================== */
+.rg-hud-root.rg-touch-layout .rg-gen-link-bar {
+  min-width: 200px;
+  padding: 4px 8px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-gen-link-title {
+  font-size: 11px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-gen-link-summary {
+  display: none;
+}
+
+.rg-hud-root.rg-touch-layout .rg-anomalies-strip {
+  max-width: 190px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-anomaly-badge {
+  padding: 2px 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-anomaly-name {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-forge-overlay,
+.rg-forge-overlay[data-touch="true"] {
+  padding:
+    calc(6px + var(--rg-safe-top))
+    calc(10px + var(--rg-safe-right))
+    calc(6px + var(--rg-safe-bottom))
+    calc(10px + var(--rg-safe-left));
+}
+
+.rg-hud-root.rg-touch-layout .rg-forge-shell,
+.rg-forge-overlay[data-touch="true"] .rg-forge-shell {
+  gap: 6px;
+  max-height: calc(100vh - 12px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  max-height: calc(100dvh - 12px - var(--rg-safe-top) - var(--rg-safe-bottom));
+}
+
+.rg-hud-root.rg-touch-layout .rg-forge-card-cta,
+.rg-forge-overlay[data-touch="true"] .rg-forge-card-cta {
+  min-height: 44px;
+}
+
+@media (max-height: 460px) {
+  .rg-forge-overlay {
+    padding:
+      calc(5px + var(--rg-safe-top))
+      calc(8px + var(--rg-safe-right))
+      calc(5px + var(--rg-safe-bottom))
+      calc(8px + var(--rg-safe-left));
+  }
+
+  .rg-forge-shell {
+    gap: 6px;
+    max-height: calc(100vh - 10px - var(--rg-safe-top) - var(--rg-safe-bottom));
+    max-height: calc(100dvh - 10px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  }
+
+  .rg-forge-header {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .rg-forge-hearth-box {
+    width: 34px;
+    height: 34px;
+  }
+
+  .rg-forge-hearth-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .rg-forge-subtitle {
+    display: none;
+  }
+
+  .rg-forge-weapon-name {
+    font-size: 14px;
+  }
+
+  .rg-forge-coins-chip {
+    padding: 3px 8px;
+  }
+
+  .rg-forge-coins-val {
+    font-size: 13px;
+  }
+
+  .rg-forge-affix-bar {
+    padding-top: 3px;
+  }
+
+  .rg-forge-options {
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 7px;
+  }
+
+  .rg-forge-card {
+    min-height: 136px;
+    padding: 7px 9px;
+    gap: 5px;
+  }
+
+  .rg-forge-card-icon-box {
+    width: 36px;
+    height: 36px;
+  }
+
+  .rg-forge-card-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .rg-forge-card-name {
+    font-size: 13px;
+  }
+
+  .rg-forge-card-desc {
+    font-size: 10px;
+    line-height: 1.35;
+    padding: 4px 6px;
+  }
+
+  .rg-forge-card-cta {
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  .rg-forge-footer {
+    padding: 5px 10px;
+  }
+
+  .rg-forge-footer-hint {
+    font-size: 10px;
+  }
+
+  .rg-hub-mode-section {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .rg-hub-mode-bar {
+    gap: 5px;
+  }
+
+  .rg-hub-mode-btn {
+    min-height: 44px;
+    padding: 4px 6px;
+  }
+
+  .rg-hub-mode-title {
+    font-size: 12px;
+  }
+
+  .rg-hub-mode-desc {
+    display: none;
+  }
+
+  .rg-hub-daily-box {
+    padding: 4px 7px;
+    gap: 4px;
+  }
+
+  .rg-hub-daily-records {
+    max-height: 54px;
+  }
+}
 `;
 
 const styleRefCounts = new WeakMap<Document, { element: HTMLStyleElement; count: number }>();

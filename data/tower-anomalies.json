@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "1.4.0",
+  "id": "tower-anomalies",
+  "endlessScaling": {
+    "hpGrowthPerCycle": 0.45,
+    "damageGrowthPerCycle": 0.25,
+    "doubleBossStartFloor": 4,
+    "doubleBossIntervalFloors": 3,
+    "twoAnomalyMinFloor": 3
+  },
+  "dailyAnomalyCount": 2,
+  "anomalies": [
+    {
+      "id": "anom_crimson_skyfire",
+      "name": "火灵暴走",
+      "description": "秘境火脉沸腾：火系法器伤害 +35%，敌方妖傀伤害 +15%，爆裂丹炉与地形机关伤害 +35%。",
+      "element": "fire",
+      "severity": "mild",
+      "minFloor": 1,
+      "weight": 1.2,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "playerElementDamageBonus": 0.35,
+        "enemyDamageMultiplier": 1.15,
+        "hazardDamageMultiplier": 1.35
+      }
+    },
+    {
+      "id": "anom_swift_barrage",
+      "name": "弹幕疾行",
+      "description": "罡风席卷古殿：敌方弹幕飞行速度 +22%，修士身法移速 +12%，灵石掉落 +25%。",
+      "element": "metal",
+      "severity": "mild",
+      "minFloor": 1,
+      "weight": 1.2,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "enemyBulletSpeedMultiplier": 1.22,
+        "playerMoveSpeedMultiplier": 1.12,
+        "coinDropMultiplier": 1.25
+      }
+    },
+    {
+      "id": "anom_spirit_surge",
+      "name": "灵脉狂涌",
+      "description": "地脉灵泉外泄：局内修为获取 +30%、坊市与炼器炉八五折，但妖傀生命值 +18%。",
+      "element": "water",
+      "severity": "mild",
+      "minFloor": 1,
+      "weight": 1.15,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "expGainMultiplier": 1.3,
+        "shopPriceMultiplier": 0.85,
+        "enemyHpMultiplier": 1.18
+      }
+    },
+    {
+      "id": "anom_mimic_swarm",
+      "name": "妖箱成群",
+      "description": "诡灵潜伏灵匣：宝箱变异为噬宝傀儡概率 +35%，灵石掉落 +40%，土系法器伤害 +25%。",
+      "element": "earth",
+      "severity": "moderate",
+      "minFloor": 2,
+      "weight": 1.0,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "mimicChanceBonus": 0.35,
+        "coinDropMultiplier": 1.4,
+        "playerElementDamageBonus": 0.25
+      }
+    },
+    {
+      "id": "anom_frost_seal",
+      "name": "寒渊封脉",
+      "description": "玄霜凝滞阵枢：破阵符额外增加 2 秒冷却，水系法器伤害 +30%，双元素反应伤害 +25%。",
+      "element": "water",
+      "severity": "moderate",
+      "minFloor": 2,
+      "weight": 1.0,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "blankCooldownBonus": 2,
+        "playerElementDamageBonus": 0.3,
+        "reactionDamageBonus": 0.25
+      }
+    },
+    {
+      "id": "anom_golden_rend",
+      "name": "金戈破甲",
+      "description": "肃杀剑意笼罩全场：敌方伤害 +25% 且修士全法器伤害 +25%，金系法器额外 +20% 伤害。",
+      "element": "metal",
+      "severity": "moderate",
+      "minFloor": 2,
+      "weight": 1.0,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "enemyDamageMultiplier": 1.25,
+        "playerDamageMultiplier": 1.25,
+        "playerElementDamageBonus": 0.2
+      }
+    },
+    {
+      "id": "anom_aftershock_ruin",
+      "name": "破阵余威",
+      "description": "古阵崩裂余波肆虐：妖傀血量 +28%、移速 +18%、机关伤害 +50%，木系法器伤害 +40% 且反应伤害 +35%。",
+      "element": "wood",
+      "severity": "extreme",
+      "minFloor": 3,
+      "weight": 0.8,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "enemyHpMultiplier": 1.28,
+        "enemyMoveSpeedMultiplier": 1.18,
+        "hazardDamageMultiplier": 1.5,
+        "playerElementDamageBonus": 0.4,
+        "reactionDamageBonus": 0.35
+      }
+    },
+    {
+      "id": "anom_twin_fiends",
+      "name": "双煞降临",
+      "description": "天劫引动双尊降世：非固定层额外 45% 概率触发双 Boss 同堂，妖傀血量 +20%，灵石与修为双双 +45%。",
+      "element": "fire",
+      "severity": "extreme",
+      "minFloor": 3,
+      "weight": 0.75,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "doubleBossChance": 0.45,
+        "enemyHpMultiplier": 1.2,
+        "coinDropMultiplier": 1.45,
+        "expGainMultiplier": 1.45
+      }
+    },
+    {
+      "id": "anom_abyss_curse_tide",
+      "name": "煞潮蚀灵",
+      "description": "幽冥煞潮涌入魔塔：本层附加 +2 心魔煞气、敌方伤害 +25% 且弹速 +18%，修士全法器伤害 +30% 且灵石 +50%。",
+      "element": "none",
+      "severity": "extreme",
+      "minFloor": 4,
+      "weight": 0.7,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "modifiers": {
+        "curseDelta": 2,
+        "enemyDamageMultiplier": 1.25,
+        "enemyBulletSpeedMultiplier": 1.18,
+        "playerDamageMultiplier": 1.3,
+        "coinDropMultiplier": 1.5
+      }
+    }
+  ]
+}

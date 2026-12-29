@@ -1,6 +1,6 @@
-# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.3.0 1.1.0 Sprint 1 扩充版）
+# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.4.0 1.1.0 Sprint 2 扩充版）
 
-> 本文档为 `rouge_game` 1.1.0 Sprint 1（**v1.3 多层秘境主题、双新镇殿 Boss 与 15 心法卷轴像素资产基线**，向上兼容 v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.1-roadmap.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
+> 本文档为 `rouge_game` 1.1.0 Sprint 2（**v1.4 九霄炼器炉工坊、五行灵珠/淬炼词条与天地异象像素资产基线**，向上兼容 v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.1-roadmap.md`、`docs/v1.1-s2-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
 
 ---
 
@@ -261,7 +261,23 @@ assets/
 | :--- | :--- | :---: | :---: | :--- |
 | `spr_ui_cultivation_arts` | `sprites/ui/ui_cultivation_arts.png` | `240×16` | `16×16` | `0: art_wanjian_guizong`（万剑归宗诀）、`1: art_frost_mirage_step`（寒霜残影步）、`2: art_jiuxiao_thunder_seal`（九霄引雷破阵诀）、`3: art_wuxing_pojie`（五行破劫真解）、`4: art_lingxi_huiling`（灵犀暴击回灵术）、`5: art_huixuan_jianqi`（回旋折光剑气）、`6: art_guanhong_pojia`（贯虹破甲灵诀）、`7: art_danlu_lianhuan`（丹炉连锁焚天印）、`8: art_shadi_ninggang`（杀敌凝罡镇元功）、`9: art_jifeng_yujian`（疾风急射御剑诀）、`10: art_suodi_chengcun`（缩地成寸步法）、`11: art_qinglian_yangsheng`（青莲养生淬体诀）、`12: art_wuxing_ganying`（五行灵爆感应诀）、`13: art_taiyi_hunyuan`（太乙混元御灵诀）、`14: art_liuyun_shanbi`（流云无影身法） |
 
-### 5.6 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.6 1.1.0 Sprint 2 新增像素资产总表（V11-ART-02 · 新增 2 张，全库共 97 张）
+
+> 全部新增图集均为 **32-bit RGBA PNG（Color Type 6）**，透明背景、硬边像素无抗锯齿、1px 深墨 `#0F121A` 外描边；暗调古风熔金丹炉色板与五行标准色板保持高度一致，帧键名与 `data/forge-affixes.json` 及 `data/tower-anomalies.json` 100% 精确对齐。
+
+#### 1. 九霄炼器炉场景精灵（`assets/sprites/props/` · 1 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 行列与动画映射 | 造型与熔金色板要点 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_prop_spirit_forge` | `sprites/props/prop_spirit_forge.png` | `96×24` | `24×24` | `4×1`：`idle`（`row: 0, startCol: 0, frameCount: 4, fps: 8, loop: true`） | 暗铜三足九霄炼器鼎（暗铜 `#2C241E`/`#4D3B2B`、鎏金鼎沿 `#854D0E`/`#D99B38`/`#F5D042`/`#FFFDF0`、炉腹真火 `#B91C1C`/`#FB7128`/`#FFF0E5`），4 帧炉火升腾与火星跃动动画，底座配暗青石台 `#1E222D`/`#3B4254` |
+
+#### 2. 炼器工坊与天地异象像素图集（`assets/sprites/ui/` · 1 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 帧序列映射（`row: 0`, `startCol` `0..24`，共 25 帧） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_ui_forge_and_anomalies` | `sprites/ui/ui_forge_and_anomalies.png` | `400×16` | `16×16` | `ui` | **五行灵珠（0~4）**：`0: orb_metal`（庚金灵珠）、`1: orb_wood`（甲木灵珠）、`2: orb_water`（癸水灵珠）、`3: orb_fire`（丙火灵珠）、`4: orb_earth`（戊土灵珠）<br>**工坊工具（5~6）**：`5: forge_anvil`（淬炼铁砧）、`6: forge_expand_ammo`（灵能拓容）<br>**9 种法器淬炼词条（7~15）**：`7: affix_keen_edge`（赤霄淬刃）、`8: affix_rapid_chant`（疾风凝诀）、`9: affix_twin_stream`（灵脉连珠）、`10: affix_pierce_heaven`（贯虹穿甲）、`11: affix_ricochet_rune`（回澜折影）、`12: affix_spirit_reservoir`（纳灵扩匣）、`13: affix_element_resonance`（五行共鸣）、`14: affix_shield_breaker`（破障碎罡）、`15: affix_siphon_crit`（灵犀返元）<br>**9 种天地异象徽标（16~24）**：`16: anom_crimson_skyfire`（火灵暴走 · `mild`）、`17: anom_swift_barrage`（弹幕疾行 · `mild`）、`18: anom_spirit_surge`（灵脉狂涌 · `mild`）、`19: anom_mimic_swarm`（妖箱成群 · `moderate`）、`20: anom_frost_seal`（寒渊封脉 · `moderate`）、`21: anom_golden_rend`（金戈破甲 · `moderate`）、`22: anom_aftershock_ruin`（破阵余威 · `extreme`）、`23: anom_twin_fiends`（双煞降临 · `extreme`）、`24: anom_abyss_curse_tide`（煞潮蚀灵 · `extreme`） |
+
+### 5.7 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

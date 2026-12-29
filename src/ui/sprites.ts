@@ -6,7 +6,11 @@
  * CSS/glyph fallbacks stay visible whenever an image is pending or unavailable.
  */
 
-import type { MetaUnlockCategory } from "./contract.js";
+import type {
+  ForgeOptionKind,
+  MetaUnlockCategory,
+  WuXingElement,
+} from "./contract.js";
 
 export interface SpriteSheetDescriptor {
   readonly relativePath: string;
@@ -59,7 +63,59 @@ export const UI_SPRITE_SHEETS = {
     frameWidthPx: 16,
     frameHeightPx: 16,
   },
+  forgeAndAnomalies: {
+    relativePath: "assets/sprites/ui/ui_forge_and_anomalies.png",
+    cols: 25,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spiritForgeProp: {
+    relativePath: "assets/sprites/props/prop_spirit_forge.png",
+    cols: 4,
+    rows: 1,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
 } as const satisfies Record<string, SpriteSheetDescriptor>;
+
+export const FORGE_AND_ANOMALY_ICON_COL_BY_ID: Readonly<Record<string, number>> = {
+  orb_metal: 0,
+  orb_wood: 1,
+  orb_water: 2,
+  orb_fire: 3,
+  orb_earth: 4,
+  forge_anvil: 5,
+  forge_expand_ammo: 6,
+  expand_ammo: 6,
+  affix_keen_edge: 7,
+  affix_rapid_chant: 8,
+  affix_twin_stream: 9,
+  affix_pierce_heaven: 10,
+  affix_ricochet_rune: 11,
+  affix_spirit_reservoir: 12,
+  affix_element_resonance: 13,
+  affix_shield_breaker: 14,
+  affix_siphon_crit: 15,
+  anom_crimson_skyfire: 16,
+  anom_swift_barrage: 17,
+  anom_spirit_surge: 18,
+  anom_mimic_swarm: 19,
+  anom_frost_seal: 20,
+  anom_golden_rend: 21,
+  anom_aftershock_ruin: 22,
+  anom_twin_fiends: 23,
+  anom_abyss_curse_tide: 24,
+};
+
+export const ELEMENT_TO_ORB_COL: Readonly<Record<WuXingElement, number | null>> = {
+  metal: 0,
+  wood: 1,
+  water: 2,
+  fire: 3,
+  earth: 4,
+  none: null,
+};
 
 export const CULTIVATION_ART_ICON_COL_BY_ID: Readonly<Record<string, number>> = {
   art_wanjian_guizong: 0,
@@ -356,6 +412,13 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 16,
     frameHeightPx: 16,
   },
+  spr_prop_spirit_forge: {
+    relativePath: "assets/sprites/props/prop_spirit_forge.png",
+    cols: 4,
+    rows: 1,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
 };
 
 export function resolveBaseUrl(): string {
@@ -468,6 +531,72 @@ export function resolveCultivationArtIcon(
     return { sheet: UI_SPRITE_SHEETS.cultivationArts, col: knownCol, row: 0 };
   }
   return null;
+}
+
+/**
+ * Resolves a Spirit Forge option icon slice from `spr_ui_forge_and_anomalies`
+ * (or falls back to an individual item sprite manifest if a custom spriteId is provided).
+ */
+export function resolveForgeOptionIcon(
+  optionId: string,
+  kind: ForgeOptionKind,
+  element: WuXingElement,
+  spriteId: string,
+): SpriteSliceRef | null {
+  const sheet = UI_SPRITE_SHEETS.forgeAndAnomalies;
+  const directCol = FORGE_AND_ANOMALY_ICON_COL_BY_ID[optionId];
+
+  if (!spriteId || spriteId === "spr_ui_forge_and_anomalies") {
+    if (directCol !== undefined) {
+      return { sheet, col: directCol, row: 0 };
+    }
+    if (kind === "expand_ammo") {
+      return { sheet, col: 6, row: 0 };
+    }
+    if (kind === "infuse_orb") {
+      const orbCol = ELEMENT_TO_ORB_COL[element];
+      return { sheet, col: orbCol ?? 5, row: 0 };
+    }
+    return { sheet, col: 5, row: 0 };
+  }
+
+  const individual = resolveSpriteDescriptor(spriteId, "item");
+  if (individual) {
+    return { sheet: individual, col: 0, row: 0 };
+  }
+  if (directCol !== undefined) {
+    return { sheet, col: directCol, row: 0 };
+  }
+  return { sheet, col: kind === "expand_ammo" ? 6 : 5, row: 0 };
+}
+
+/**
+ * Resolves a Tower Anomaly icon slice from `spr_ui_forge_and_anomalies`
+ * (columns 16..24 for the 9 canonical anomalies, with deterministic fallback).
+ */
+export function resolveAnomalyIcon(
+  anomalyId: string,
+  spriteId: string,
+): SpriteSliceRef | null {
+  const sheet = UI_SPRITE_SHEETS.forgeAndAnomalies;
+  const directCol = FORGE_AND_ANOMALY_ICON_COL_BY_ID[anomalyId];
+
+  if (!spriteId || spriteId === "spr_ui_forge_and_anomalies") {
+    if (directCol !== undefined) {
+      return { sheet, col: directCol, row: 0 };
+    }
+    const offset = hashArtIdToCol(anomalyId, 9);
+    return { sheet, col: 16 + offset, row: 0 };
+  }
+
+  const individual = resolveSpriteDescriptor(spriteId, "item");
+  if (individual) {
+    return { sheet: individual, col: 0, row: 0 };
+  }
+  if (directCol !== undefined) {
+    return { sheet, col: directCol, row: 0 };
+  }
+  return { sheet, col: 16 + hashArtIdToCol(anomalyId, 9), row: 0 };
 }
 
 /**

@@ -6,14 +6,19 @@ import type {
   CultivationRealmId,
   GamePhase,
   GameUiHandle,
+  GenerationLinkSnapshot,
   HudStateSnapshot,
   ReactionBadgeSnapshot,
+  RunMode,
   SynergyBadgeSnapshot,
+  TowerAnomalySeverity,
+  TowerAnomalySnapshot,
   UiCallbacks,
   WeaponSlotSnapshot,
   WuXingElement,
 } from "./contract.js";
 import {
+  ANOMALY_SEVERITY_META,
   ARTIFACT_FORM_META,
   clamp01,
   CULTIVATION_REALM_META,
@@ -22,12 +27,15 @@ import {
   WUXING_THEMES,
 } from "./constants.js";
 import { BreakthroughOverlayController } from "./breakthrough.js";
+import { ForgeOverlayController } from "./forge.js";
 import { HubOverlayController } from "./hub.js";
 import { MinimapController } from "./minimap.js";
 import { ModalController } from "./modals.js";
 import {
   applySpriteSlice,
+  ELEMENT_TO_ORB_COL,
   HudSpritePreloader,
+  resolveAnomalyIcon,
   resolveCultivationArtIcon,
   resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
@@ -62,6 +70,10 @@ interface WeaponSlotNode {
   readonly elIconEl: HTMLSpanElement;
   readonly elFallbackEl: HTMLSpanElement;
   readonly elLabelEl: HTMLSpanElement;
+  readonly infusedBadgeEl: HTMLSpanElement;
+  readonly infusedIconEl: HTMLSpanElement;
+  readonly infusedFallbackEl: HTMLSpanElement;
+  readonly affixBadgeEl: HTMLSpanElement;
   readonly thumbEl: HTMLSpanElement;
   readonly thumbFallbackEl: HTMLSpanElement;
   readonly nameEl: HTMLDivElement;
@@ -74,6 +86,8 @@ interface WeaponSlotNode {
   id: string;
   name: string;
   element: WuXingElement | null;
+  infusedElement: WuXingElement | null | undefined;
+  affixCount: number;
   artifactForm: string;
   spriteId: string;
   magText: string;
@@ -83,6 +97,19 @@ interface WeaponSlotNode {
   isReloading: boolean | null;
   reloadPct: number;
   isActive: boolean | null;
+}
+
+interface AnomalyBadgeNode {
+  readonly badgeEl: HTMLDivElement;
+  readonly iconEl: HTMLSpanElement;
+  readonly fallbackEl: HTMLSpanElement;
+  readonly nameEl: HTMLSpanElement;
+  unwatchIcon: (() => void) | null;
+  id: string;
+  name: string;
+  description: string;
+  severity: TowerAnomalySeverity | null;
+  spriteKey: string;
 }
 
 interface SynergyNode {
@@ -128,10 +155,12 @@ export class GameHudController implements GameUiHandle {
   private readonly armorIconEls = new Set<HTMLElement>();
   private readonly resourceIconEls: HTMLElement[] = [];
   private readonly wuxingIconEls = new Set<HTMLElement>();
+  private readonly forgeOrbIconEls = new Set<HTMLElement>();
   private readonly ornamentIconEls: HTMLElement[] = [];
 
   private heartsLoaded = false;
   private wuxingLoaded = false;
+  private forgeSheetLoaded = false;
   private ornamentsLoaded = false;
 
   // 1. Top-Left Cultivator Status
@@ -203,9 +232,11 @@ export class GameHudController implements GameUiHandle {
   private readonly weaponsBarEl: HTMLDivElement;
   private readonly weaponPool: WeaponSlotNode[] = [];
 
-  // 4. Top-Right Minimap, Utility Buttons & Pause Button
+  // 4. Top-Right Minimap, Anomalies, Utility Buttons & Pause Button
   private readonly floorLabelEl: HTMLSpanElement;
   private readonly floorRoomsEl: HTMLSpanElement;
+  private readonly anomaliesStripEl: HTMLDivElement;
+  private readonly anomalyPool: AnomalyBadgeNode[] = [];
   private readonly autoAimBtnEl: HTMLButtonElement;
   private readonly autoAimIconEl: HTMLSpanElement;
   private readonly autoAimFallbackEl: HTMLSpanElement;
@@ -222,12 +253,14 @@ export class GameHudController implements GameUiHandle {
   private lastTopFloor = -1;
   private lastTopTotalFloors: number | undefined = undefined;
   private lastTopFloorName: string | undefined = undefined;
+  private lastTopRunMode: RunMode | undefined = undefined;
   private lastTopRoomsCleared = -1;
   private lastTopTotalRooms = -1;
+  private lastAnomaliesEmpty: boolean | null = null;
   private lastAudioMuted: boolean | null = null;
   private lastAutoAimEnabled: boolean | null = null;
 
-  // 5. Top-Center Boss Bar & Banner
+  // 5. Top-Center Boss Bar, Generation Link Burst Bar & Banner
   private readonly bossPanelEl: HTMLElement;
   private readonly bossElIconEl: HTMLSpanElement;
   private readonly bossElFallbackEl: HTMLSpanElement;
@@ -241,6 +274,13 @@ export class GameHudController implements GameUiHandle {
   private readonly bossShieldElFallbackEl: HTMLSpanElement;
   private readonly bossShieldFillEl: HTMLDivElement;
   private readonly bossShieldTextEl: HTMLDivElement;
+  private readonly genLinkBarEl: HTMLDivElement;
+  private readonly genFromGlyphEl: HTMLSpanElement;
+  private readonly genToGlyphEl: HTMLSpanElement;
+  private readonly genTitleEl: HTMLSpanElement;
+  private readonly genSummaryEl: HTMLSpanElement;
+  private readonly genTimeEl: HTMLSpanElement;
+  private readonly genFillEl: HTMLDivElement;
   private readonly bannerEl: HTMLDivElement;
 
   private lastBossVisible: boolean | null = null;
@@ -254,11 +294,20 @@ export class GameHudController implements GameUiHandle {
   private lastBossShieldElement: WuXingElement | null = null;
   private lastBossPhaseIndex = -1;
   private lastBossTotalPhases = -1;
+  private lastGenVisible: boolean | null = null;
+  private lastGenId = "";
+  private lastGenName = "";
+  private lastGenFrom: WuXingElement | null = null;
+  private lastGenTo: WuXingElement | null = null;
+  private lastGenSummary = "";
+  private lastGenTimeText = "";
+  private lastGenBarPct = -1;
   private lastBannerText: string | null | undefined = undefined;
 
-  // 6. Hub, Breakthrough, Modals, Touch Controls & Portrait Guide Overlay
+  // 6. Hub, Breakthrough, Forge, Modals, Touch Controls & Portrait Guide Overlay
   private readonly hubOverlay: HubOverlayController;
   private readonly breakthroughOverlay: BreakthroughOverlayController;
+  private readonly forgeOverlay: ForgeOverlayController;
   private readonly modals: ModalController;
   private readonly touchControls: TouchControlsController;
   private readonly portraitOverlayEl: HTMLDivElement;
@@ -630,7 +679,13 @@ export class GameHudController implements GameUiHandle {
     minimapViewport.appendChild(minimapStage);
 
     minimapPanel.append(minimapHeader, minimapViewport);
-    topRight.append(topRightBar, minimapPanel);
+
+    this.anomaliesStripEl = this.doc.createElement("div");
+    this.anomaliesStripEl.className = "rg-anomalies-strip";
+    this.anomaliesStripEl.dataset.empty = "true";
+    this.anomaliesStripEl.setAttribute("aria-label", "当前天地异象");
+
+    topRight.append(topRightBar, this.anomaliesStripEl, minimapPanel);
 
     this.minimap = new MinimapController(
       this.doc,
@@ -724,15 +779,60 @@ export class GameHudController implements GameUiHandle {
 
     this.bossPanelEl.append(bossHeader, bossBarWrap, this.bossShieldRowEl);
 
+    // WuXing Generation Link Burst Bar (V11-UI-02)
+    this.genLinkBarEl = this.doc.createElement("div");
+    this.genLinkBarEl.className = "rg-panel rg-gen-link-bar";
+    this.genLinkBarEl.dataset.visible = "false";
+    this.genLinkBarEl.setAttribute("role", "status");
+    this.genLinkBarEl.setAttribute("aria-label", "五行相生连携爆发");
+
+    const genTopRow = this.doc.createElement("div");
+    genTopRow.className = "rg-gen-link-top";
+
+    const genPairEl = this.doc.createElement("span");
+    genPairEl.className = "rg-gen-link-pair";
+
+    this.genFromGlyphEl = this.doc.createElement("span");
+    this.genFromGlyphEl.className = "rg-gen-glyph rg-gen-glyph-from";
+
+    const genArrowEl = this.doc.createElement("span");
+    genArrowEl.className = "rg-gen-arrow";
+    genArrowEl.textContent = "生";
+
+    this.genToGlyphEl = this.doc.createElement("span");
+    this.genToGlyphEl.className = "rg-gen-glyph rg-gen-glyph-to";
+
+    genPairEl.append(this.genFromGlyphEl, genArrowEl, this.genToGlyphEl);
+
+    this.genTitleEl = this.doc.createElement("span");
+    this.genTitleEl.className = "rg-gen-link-title";
+
+    this.genSummaryEl = this.doc.createElement("span");
+    this.genSummaryEl.className = "rg-gen-link-summary";
+
+    this.genTimeEl = this.doc.createElement("span");
+    this.genTimeEl.className = "rg-gen-link-time";
+
+    genTopRow.append(genPairEl, this.genTitleEl, this.genSummaryEl, this.genTimeEl);
+
+    const genTrack = this.doc.createElement("div");
+    genTrack.className = "rg-gen-link-track";
+
+    this.genFillEl = this.doc.createElement("div");
+    this.genFillEl.className = "rg-gen-link-fill";
+    genTrack.appendChild(this.genFillEl);
+
+    this.genLinkBarEl.append(genTopRow, genTrack);
+
     this.bannerEl = this.doc.createElement("div");
     this.bannerEl.className = "rg-banner";
     this.bannerEl.dataset.visible = "false";
     this.bannerEl.setAttribute("role", "status");
     this.bannerEl.setAttribute("aria-live", "polite");
 
-    topCenter.append(this.bossPanelEl, this.bannerEl);
+    topCenter.append(this.bossPanelEl, this.genLinkBarEl, this.bannerEl);
 
-    // ==================== 6. Sect Hub, Breakthrough & Three-State Modals ====================
+    // ==================== 6. Sect Hub, Breakthrough, Forge & Three-State Modals ====================
     this.hubOverlay = new HubOverlayController(
       this.doc,
       callbacks,
@@ -741,6 +841,13 @@ export class GameHudController implements GameUiHandle {
     );
 
     this.breakthroughOverlay = new BreakthroughOverlayController(
+      this.doc,
+      callbacks,
+      this.preloader,
+      attachCorners,
+    );
+
+    this.forgeOverlay = new ForgeOverlayController(
       this.doc,
       callbacks,
       this.preloader,
@@ -786,6 +893,7 @@ export class GameHudController implements GameUiHandle {
       this.touchControls.layerEl,
       this.hubOverlay.overlayEl,
       this.breakthroughOverlay.overlayEl,
+      this.forgeOverlay.overlayEl,
       this.modals.backdropEl,
       this.portraitOverlayEl,
     );
@@ -828,13 +936,20 @@ export class GameHudController implements GameUiHandle {
     this.updateReactions(snapshot.activeReactions);
     this.updateWeapons(snapshot.weapons);
     this.updateTopRightHeader(snapshot);
+    this.updateAnomalies(snapshot.activeAnomalies ?? []);
     this.minimap.update(snapshot.minimap.rooms, snapshot.minimap.currentRoomId);
     this.updateBoss(snapshot.boss);
+    this.updateGenerationLink(snapshot.activeGenerationLink ?? null);
     this.updateBanner(snapshot.bannerText);
     this.touchControls.updateSnapshot(snapshot);
     this.breakthroughOverlay.update(
       snapshot.gamePhase,
       snapshot.breakthrough ?? null,
+      isTouchLayout,
+    );
+    this.forgeOverlay.update(
+      snapshot.gamePhase,
+      snapshot.forge ?? null,
       isTouchLayout,
     );
     this.modals.update(
@@ -881,6 +996,14 @@ export class GameHudController implements GameUiHandle {
     }
     this.acquiredArtPool.length = 0;
 
+    for (const anomNode of this.anomalyPool) {
+      if (anomNode.unwatchIcon) {
+        anomNode.unwatchIcon();
+        anomNode.unwatchIcon = null;
+      }
+    }
+    this.anomalyPool.length = 0;
+
     this.weaponPool.length = 0;
     this.heartPool.length = 0;
     this.armorPool.length = 0;
@@ -889,9 +1012,11 @@ export class GameHudController implements GameUiHandle {
     this.heartIconEls.clear();
     this.armorIconEls.clear();
     this.wuxingIconEls.clear();
+    this.forgeOrbIconEls.clear();
 
     this.hubOverlay.dispose();
     this.breakthroughOverlay.dispose();
+    this.forgeOverlay.dispose();
     this.touchControls.dispose();
     this.minimap.dispose();
     this.modals.dispose();
@@ -920,6 +1045,17 @@ export class GameHudController implements GameUiHandle {
       this.wuxingLoaded = ok;
       if (ok) {
         for (const el of this.wuxingIconEls) {
+          if (el.dataset.hasSprite === "true") {
+            el.classList.add("rg-spr-loaded");
+          }
+        }
+      }
+    });
+
+    this.preloader.watch(UI_SPRITE_SHEETS.forgeAndAnomalies.relativePath, (ok) => {
+      this.forgeSheetLoaded = ok;
+      if (ok) {
+        for (const el of this.forgeOrbIconEls) {
           if (el.dataset.hasSprite === "true") {
             el.classList.add("rg-spr-loaded");
           }
@@ -1659,6 +1795,7 @@ export class GameHudController implements GameUiHandle {
         popped.unwatchThumb = null;
       }
       this.wuxingIconEls.delete(popped.elIconEl);
+      this.forgeOrbIconEls.delete(popped.infusedIconEl);
       popped.buttonEl.remove();
     }
 
@@ -1680,6 +1817,55 @@ export class GameHudController implements GameUiHandle {
         node.buttonEl.style.setProperty("--rg-el-dark", theme.darkColor);
         node.elLabelEl.textContent = theme.shortLabel;
         this.applyWuXingIcon(node.elIconEl, node.elFallbackEl, w.element);
+      }
+
+      const infused: WuXingElement | null =
+        w.infusedElement && w.infusedElement !== "none" ? w.infusedElement : null;
+      if (infused !== node.infusedElement) {
+        node.infusedElement = infused;
+        if (infused) {
+          const infusedTheme = WUXING_THEMES[infused];
+          const orbCol = ELEMENT_TO_ORB_COL[infused];
+          node.infusedBadgeEl.dataset.visible = "true";
+          node.infusedBadgeEl.style.setProperty("--rg-infused-outline", infusedTheme.outlineColor);
+          node.infusedBadgeEl.style.setProperty("--rg-infused-dark", infusedTheme.darkColor);
+          node.infusedBadgeEl.title = `已灌注副灵珠：${infusedTheme.label}`;
+          node.infusedFallbackEl.textContent = infusedTheme.shortLabel;
+          if (orbCol !== null) {
+            node.infusedIconEl.dataset.hasSprite = "true";
+            applySpriteSlice(
+              node.infusedIconEl,
+              UI_SPRITE_SHEETS.forgeAndAnomalies,
+              orbCol,
+              0,
+            );
+            if (this.forgeSheetLoaded) {
+              node.infusedIconEl.classList.add("rg-spr-loaded");
+            } else {
+              node.infusedIconEl.classList.remove("rg-spr-loaded");
+            }
+          }
+        } else {
+          node.infusedBadgeEl.dataset.visible = "false";
+          node.infusedBadgeEl.title = "";
+          node.infusedIconEl.dataset.hasSprite = "false";
+          node.infusedIconEl.style.backgroundImage = "";
+          node.infusedIconEl.classList.remove("rg-spr-loaded");
+        }
+      }
+
+      const safeAffixCount =
+        typeof w.affixCount === "number" && Number.isFinite(w.affixCount)
+          ? Math.max(0, Math.floor(w.affixCount))
+          : 0;
+      if (safeAffixCount !== node.affixCount) {
+        node.affixCount = safeAffixCount;
+        const hasAffixes = safeAffixCount > 0;
+        node.affixBadgeEl.dataset.visible = hasAffixes ? "true" : "false";
+        node.affixBadgeEl.textContent = hasAffixes ? `+${safeAffixCount}` : "";
+        node.affixBadgeEl.title = hasAffixes
+          ? `已铭刻 ${safeAffixCount} 层淬炼词条`
+          : "";
       }
 
       if (w.name !== node.name || w.id !== node.id) {
@@ -1780,7 +1966,28 @@ export class GameHudController implements GameUiHandle {
     elLabelEl.className = "rg-weapon-el-label";
 
     elChip.append(elIconEl, elLabelEl);
-    topEl.append(keyEl, elChip);
+
+    const forgeBadgesEl = this.doc.createElement("span");
+    forgeBadgesEl.className = "rg-weapon-forge-badges";
+
+    const infusedBadgeEl = this.doc.createElement("span");
+    infusedBadgeEl.className = "rg-weapon-infused-badge";
+    infusedBadgeEl.dataset.visible = "false";
+
+    const infusedIconEl = this.doc.createElement("span");
+    infusedIconEl.className = "rg-spr rg-weapon-infused-icon";
+    const infusedFallbackEl = this.doc.createElement("span");
+    infusedFallbackEl.className = "rg-spr-fallback";
+    infusedIconEl.appendChild(infusedFallbackEl);
+    this.forgeOrbIconEls.add(infusedIconEl);
+    infusedBadgeEl.appendChild(infusedIconEl);
+
+    const affixBadgeEl = this.doc.createElement("span");
+    affixBadgeEl.className = "rg-weapon-affix-badge";
+    affixBadgeEl.dataset.visible = "false";
+
+    forgeBadgesEl.append(infusedBadgeEl, affixBadgeEl);
+    topEl.append(keyEl, forgeBadgesEl, elChip);
 
     const artBox = this.doc.createElement("div");
     artBox.className = "rg-weapon-art-box";
@@ -1826,6 +2033,10 @@ export class GameHudController implements GameUiHandle {
       elIconEl,
       elFallbackEl,
       elLabelEl,
+      infusedBadgeEl,
+      infusedIconEl,
+      infusedFallbackEl,
+      affixBadgeEl,
       thumbEl,
       thumbFallbackEl,
       nameEl,
@@ -1838,6 +2049,8 @@ export class GameHudController implements GameUiHandle {
       id: "",
       name: "",
       element: null,
+      infusedElement: undefined,
+      affixCount: -1,
       artifactForm: "",
       spriteId: "",
       magText: "",
@@ -1854,15 +2067,23 @@ export class GameHudController implements GameUiHandle {
     const { floor, roomsCleared, totalRooms } = snapshot.runStats;
     const totalFloors = snapshot.totalFloors;
     const floorName = snapshot.floorName;
+    const runMode = snapshot.runMode;
     if (
       floor !== this.lastTopFloor ||
       totalFloors !== this.lastTopTotalFloors ||
-      floorName !== this.lastTopFloorName
+      floorName !== this.lastTopFloorName ||
+      runMode !== this.lastTopRunMode
     ) {
       this.lastTopFloor = floor;
       this.lastTopTotalFloors = totalFloors;
       this.lastTopFloorName = floorName;
-      this.floorLabelEl.textContent = formatFloorHeaderLabel(floor, totalFloors, floorName);
+      this.lastTopRunMode = runMode;
+      this.floorLabelEl.textContent = formatFloorHeaderLabel(
+        floor,
+        totalFloors,
+        floorName,
+        runMode,
+      );
     }
     if (
       roomsCleared !== this.lastTopRoomsCleared ||
@@ -1871,6 +2092,161 @@ export class GameHudController implements GameUiHandle {
       this.lastTopRoomsCleared = roomsCleared;
       this.lastTopTotalRooms = totalRooms;
       this.floorRoomsEl.textContent = `${roomsCleared}/${totalRooms}`;
+    }
+  }
+
+  private updateAnomalies(anomalies: ReadonlyArray<TowerAnomalySnapshot>): void {
+    const isEmpty = anomalies.length === 0;
+    if (isEmpty !== this.lastAnomaliesEmpty) {
+      this.lastAnomaliesEmpty = isEmpty;
+      this.anomaliesStripEl.dataset.empty = isEmpty ? "true" : "false";
+    }
+
+    while (this.anomalyPool.length < anomalies.length) {
+      const badgeEl = this.doc.createElement("div");
+      badgeEl.className = "rg-anomaly-badge";
+
+      const iconEl = this.doc.createElement("span");
+      iconEl.className = "rg-spr rg-anomaly-icon";
+      const fallbackEl = this.doc.createElement("span");
+      fallbackEl.className = "rg-spr-fallback";
+      fallbackEl.textContent = "劫";
+      iconEl.appendChild(fallbackEl);
+
+      const nameEl = this.doc.createElement("span");
+      nameEl.className = "rg-anomaly-name";
+
+      badgeEl.append(iconEl, nameEl);
+      this.anomaliesStripEl.appendChild(badgeEl);
+
+      this.anomalyPool.push({
+        badgeEl,
+        iconEl,
+        fallbackEl,
+        nameEl,
+        unwatchIcon: null,
+        id: "",
+        name: "",
+        description: "",
+        severity: null,
+        spriteKey: "",
+      });
+    }
+
+    while (this.anomalyPool.length > anomalies.length) {
+      const popped = this.anomalyPool.pop()!;
+      if (popped.unwatchIcon) {
+        popped.unwatchIcon();
+        popped.unwatchIcon = null;
+      }
+      popped.badgeEl.remove();
+    }
+
+    for (let i = 0; i < anomalies.length; i++) {
+      const anom = anomalies[i]!;
+      const node = this.anomalyPool[i]!;
+
+      if (anom.id !== node.id) {
+        node.id = anom.id;
+        node.badgeEl.dataset.anomalyId = anom.id;
+      }
+
+      const sevChanged = anom.severity !== node.severity;
+      if (sevChanged) {
+        node.severity = anom.severity;
+        const sevMeta = ANOMALY_SEVERITY_META[anom.severity];
+        node.badgeEl.dataset.severity = anom.severity;
+        node.badgeEl.style.setProperty("--rg-anom-border", sevMeta.borderColor);
+        node.badgeEl.style.setProperty("--rg-anom-bg", sevMeta.bgColor);
+        node.badgeEl.style.setProperty("--rg-anom-text", sevMeta.textColor);
+        node.badgeEl.style.setProperty("--rg-anom-glow", sevMeta.glowColor);
+      }
+
+      if (anom.name !== node.name || anom.description !== node.description || sevChanged) {
+        node.name = anom.name;
+        node.description = anom.description;
+        node.nameEl.textContent = anom.name;
+        node.fallbackEl.textContent = anom.name.length > 0 ? anom.name.slice(0, 1) : "劫";
+        const sevLabel = ANOMALY_SEVERITY_META[anom.severity].label;
+        const tooltip = `【${sevLabel}】${anom.name}：${anom.description}`;
+        node.badgeEl.title = tooltip;
+        node.badgeEl.setAttribute("aria-label", tooltip);
+      }
+
+      const spriteKey = `${anom.id}|${anom.spriteId}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchIcon) {
+          node.unwatchIcon();
+          node.unwatchIcon = null;
+        }
+        node.iconEl.classList.remove("rg-spr-loaded");
+        const slice = resolveAnomalyIcon(anom.id, anom.spriteId);
+        if (slice) {
+          applySpriteSlice(node.iconEl, slice.sheet, slice.col, slice.row);
+          node.unwatchIcon = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.unmounted) {
+              node.iconEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.iconEl.style.backgroundImage = "";
+        }
+      }
+    }
+  }
+
+  private updateGenerationLink(link: GenerationLinkSnapshot | null): void {
+    const visible = link !== null && link.remainingMs > 0;
+    if (visible !== this.lastGenVisible) {
+      this.lastGenVisible = visible;
+      this.genLinkBarEl.dataset.visible = visible ? "true" : "false";
+    }
+    if (!visible || !link) {
+      return;
+    }
+
+    if (
+      link.id !== this.lastGenId ||
+      link.name !== this.lastGenName ||
+      link.fromElement !== this.lastGenFrom ||
+      link.toElement !== this.lastGenTo
+    ) {
+      this.lastGenId = link.id;
+      this.lastGenName = link.name;
+      this.lastGenFrom = link.fromElement;
+      this.lastGenTo = link.toElement;
+
+      const fromTheme = WUXING_THEMES[link.fromElement];
+      const toTheme = WUXING_THEMES[link.toElement];
+      this.genLinkBarEl.dataset.linkId = link.id;
+      this.genLinkBarEl.style.setProperty("--rg-gen-from", fromTheme.outlineColor);
+      this.genLinkBarEl.style.setProperty("--rg-gen-from-dark", fromTheme.darkColor);
+      this.genLinkBarEl.style.setProperty("--rg-gen-to", toTheme.outlineColor);
+      this.genLinkBarEl.style.setProperty("--rg-gen-to-dark", toTheme.darkColor);
+
+      this.genFromGlyphEl.textContent = fromTheme.shortLabel;
+      this.genToGlyphEl.textContent = toTheme.shortLabel;
+      this.genTitleEl.textContent = `${fromTheme.shortLabel}生${toTheme.shortLabel} · ${link.name}`;
+    }
+
+    if (link.summary !== this.lastGenSummary) {
+      this.lastGenSummary = link.summary;
+      this.genSummaryEl.textContent = link.summary;
+    }
+
+    const safeRem = Math.max(0, link.remainingMs);
+    const safeDur = Math.max(1, link.durationMs);
+    const ratioPct = Math.round(clamp01(safeRem / safeDur) * 100);
+    const timeText = `${(safeRem / 1000).toFixed(1)}s`;
+
+    if (timeText !== this.lastGenTimeText) {
+      this.lastGenTimeText = timeText;
+      this.genTimeEl.textContent = timeText;
+    }
+    if (ratioPct !== this.lastGenBarPct) {
+      this.lastGenBarPct = ratioPct;
+      this.genFillEl.style.width = `${ratioPct}%`;
     }
   }
 

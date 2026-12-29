@@ -2,8 +2,11 @@ import type {
   ArtifactForm,
   CultivationArtRarity,
   CultivationRealmId,
+  ForgeOptionKind,
   MetaUnlockCategory,
   RoomType,
+  RunMode,
+  TowerAnomalySeverity,
   WuXingElement,
 } from "./contract.js";
 
@@ -254,25 +257,35 @@ export function formatFloorHeaderLabel(
   floor: number,
   totalFloors?: number,
   floorName?: string,
+  runMode?: RunMode,
 ): string {
   const safeFloor = Math.max(1, Math.floor(Number.isFinite(floor) ? floor : 1));
   const cleanName = typeof floorName === "string" ? floorName.trim() : "";
+
+  if (runMode === "endless") {
+    const base = `无尽 · 第 ${safeFloor} 层`;
+    return cleanName.length > 0 ? `${base} · ${cleanName}` : base;
+  }
+
   const hasMultiFloors =
     typeof totalFloors === "number" &&
     Number.isFinite(totalFloors) &&
     Math.floor(totalFloors) > 1;
 
+  let core: string;
   if (hasMultiFloors) {
     const safeTotal = Math.floor(totalFloors);
     const prefix = `第 ${safeFloor}/${safeTotal} 层`;
-    return cleanName.length > 0 ? `${prefix} · ${cleanName}` : prefix;
-  }
-  if (cleanName.length > 0) {
+    core = cleanName.length > 0 ? `${prefix} · ${cleanName}` : prefix;
+  } else if (cleanName.length > 0) {
     const numerals = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
     const text = safeFloor <= 10 ? numerals[safeFloor] ?? String(safeFloor) : String(safeFloor);
-    return `第${text}重 · ${cleanName}`;
+    core = `第${text}重 · ${cleanName}`;
+  } else {
+    core = toChineseFloorLabel(safeFloor);
   }
-  return toChineseFloorLabel(safeFloor);
+
+  return runMode === "daily" ? `天劫 · ${core}` : core;
 }
 
 export interface CultivationRarityMeta {
@@ -375,4 +388,127 @@ export const CULTIVATION_REALM_META: Readonly<
     accentColor: "#FB7128",
     badgeBg: "#7C2D12",
   },
+};
+
+export interface RunModeMeta {
+  readonly mode: RunMode;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly summary: string;
+  readonly accentColor: string;
+  readonly darkColor: string;
+}
+
+export const RUN_MODE_META: Readonly<Record<RunMode, RunModeMeta>> = {
+  standard: {
+    mode: "standard",
+    label: "三界秘境",
+    shortLabel: "三界",
+    summary: "三层递进飞升标准模式：踏破赤煞古殿、玄渊青林与太虚天劫殿。",
+    accentColor: "#F5D042",
+    darkColor: "#713F12",
+  },
+  endless: {
+    mode: "endless",
+    label: "无尽镇魔塔",
+    shortLabel: "无尽",
+    summary: "三界轮回无限递进：每层叠加天地异象，第 4 层起每 3 层固定触发双 Boss 同堂。",
+    accentColor: "#FB7128",
+    darkColor: "#7C2D12",
+  },
+  daily: {
+    mode: "daily",
+    label: "今日天劫试炼",
+    shortLabel: "天劫",
+    summary: "每日固定种子与专属双异象三层挑战，完赛计入宗门本地每日战绩榜。",
+    accentColor: "#38BDF8",
+    darkColor: "#0C4A6E",
+  },
+};
+
+export interface AnomalySeverityMeta {
+  readonly severity: TowerAnomalySeverity;
+  readonly label: string;
+  readonly borderColor: string;
+  readonly bgColor: string;
+  readonly textColor: string;
+  readonly glowColor: string;
+}
+
+export const ANOMALY_SEVERITY_META: Readonly<
+  Record<TowerAnomalySeverity, AnomalySeverityMeta>
+> = {
+  mild: {
+    severity: "mild",
+    label: "轻劫",
+    borderColor: "#38BDF8",
+    bgColor: "rgba(12, 74, 110, 0.88)",
+    textColor: "#BAE6FD",
+    glowColor: "rgba(56, 189, 248, 0.32)",
+  },
+  moderate: {
+    severity: "moderate",
+    label: "重劫",
+    borderColor: "#FB7128",
+    bgColor: "rgba(124, 45, 18, 0.9)",
+    textColor: "#FED7AA",
+    glowColor: "rgba(251, 113, 40, 0.36)",
+  },
+  extreme: {
+    severity: "extreme",
+    label: "灭世",
+    borderColor: "#EF4444",
+    bgColor: "rgba(127, 29, 29, 0.94)",
+    textColor: "#FECACA",
+    glowColor: "rgba(239, 68, 68, 0.45)",
+  },
+};
+
+export interface ForgeOptionKindMeta {
+  readonly kind: ForgeOptionKind;
+  readonly label: string;
+  readonly glyph: string;
+  readonly borderColor: string;
+  readonly badgeBg: string;
+  readonly textColor: string;
+  readonly ctaLabel: string;
+}
+
+export const FORGE_OPTION_KIND_META: Readonly<
+  Record<ForgeOptionKind, ForgeOptionKindMeta>
+> = {
+  infuse_orb: {
+    kind: "infuse_orb",
+    label: "灵珠灌注",
+    glyph: "珠",
+    borderColor: "#38BDF8",
+    badgeBg: "rgba(12, 74, 110, 0.9)",
+    textColor: "#BAE6FD",
+    ctaLabel: "灌注灵珠",
+  },
+  reforge_affix: {
+    kind: "reforge_affix",
+    label: "词条重铸",
+    glyph: "淬",
+    borderColor: "#F5D042",
+    badgeBg: "rgba(113, 63, 18, 0.92)",
+    textColor: "#FEF08A",
+    ctaLabel: "铭刻词条",
+  },
+  expand_ammo: {
+    kind: "expand_ammo",
+    label: "灵能拓容",
+    glyph: "拓",
+    borderColor: "#34D399",
+    badgeBg: "rgba(6, 78, 59, 0.9)",
+    textColor: "#A7F3D0",
+    ctaLabel: "灵能拓容",
+  },
+};
+
+export const CHARACTER_NAME_FALLBACK: Readonly<Record<string, string>> = {
+  char_metal_sword: "金灵根·剑修",
+  char_fire_talisman: "火灵根·符修",
+  char_wood_water_wanderer: "木水双灵·散修",
+  char_earth_golemancer: "土灵根·阵傀师",
 };

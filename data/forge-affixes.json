@@ -1,0 +1,272 @@
+{
+  "schemaVersion": "1.4.0",
+  "id": "forge-affixes",
+  "generationCooldownMs": 6000,
+  "generationLinks": [
+    {
+      "id": "gen_wood_to_fire",
+      "name": "薪火燎原",
+      "fromElement": "wood",
+      "toElement": "fire",
+      "durationMs": 4000,
+      "summary": "伤害 +25% · 攻速 +20% · 反应 +20%",
+      "description": "木助火势：由木系法器切入火系法器时引燃灵脉，4 秒内法器伤害提升 25%、施法攻速提升 20%、双元素反应伤害额外 +20%。",
+      "color": "#FB7128",
+      "effects": {
+        "damageMultiplier": 1.25,
+        "fireRateMultiplier": 1.2,
+        "reactionDamageBonus": 0.2
+      }
+    },
+    {
+      "id": "gen_fire_to_earth",
+      "name": "熔金固岳",
+      "fromElement": "fire",
+      "toElement": "earth",
+      "durationMs": 4000,
+      "summary": "瞬获 +1 罡气 · 伤害 +15% · 调息加速",
+      "description": "火熔生土：由火系法器切入土系法器时瞬间凝结 1 层护体罡气，4 秒内法器伤害提升 15%、换弹调息耗时缩减 15%。",
+      "color": "#D99B38",
+      "effects": {
+        "instantArmorGrant": 1,
+        "damageMultiplier": 1.15,
+        "reloadTimeMultiplier": 0.85
+      }
+    },
+    {
+      "id": "gen_earth_to_metal",
+      "name": "聚灵淬锋",
+      "fromElement": "earth",
+      "toElement": "metal",
+      "durationMs": 4000,
+      "summary": "伤害 +30% · 穿透 +1 · 相克 +25%",
+      "description": "土孕精金：由土系法器切入金系法器时锋芒毕露，4 秒内法器伤害提升 30%、弹幕穿透 +1、五行相克增伤额外 +25%。",
+      "color": "#F5D042",
+      "effects": {
+        "damageMultiplier": 1.3,
+        "pierceBonus": 1,
+        "counterMultiplierBonus": 0.25
+      }
+    },
+    {
+      "id": "gen_metal_to_water",
+      "name": "寒渊涌流",
+      "fromElement": "metal",
+      "toElement": "water",
+      "durationMs": 4000,
+      "summary": "攻速 +25% · 期间免耗弹 · 极速调息",
+      "description": "金生丽水：由金系法器切入水系法器时灵泉倾泻，4 秒内施法攻速提升 25%、弹匣免耗灵力且调息耗时缩减 25%。",
+      "color": "#38BDF8",
+      "effects": {
+        "fireRateMultiplier": 1.25,
+        "noAmmoConsume": true,
+        "reloadTimeMultiplier": 0.75
+      }
+    },
+    {
+      "id": "gen_water_to_wood",
+      "name": "生生不息",
+      "fromElement": "water",
+      "toElement": "wood",
+      "durationMs": 4000,
+      "summary": "回血 +1 半格 · 弹匣瞬满 · 移速 +15%",
+      "description": "水润灵木：由水系法器切入木系法器时润脉回元，瞬间回复 1 半格气血（纯罡气修士转为 +1 罡气）并补满当前弹匣，4 秒内移速 +15%。",
+      "color": "#34D399",
+      "effects": {
+        "instantHealHalfHearts": 1,
+        "instantMagRefillRatio": 1,
+        "moveSpeedMultiplier": 1.15
+      }
+    }
+  ],
+  "spiritOrbs": [
+    {
+      "id": "orb_metal",
+      "name": "庚金灵珠",
+      "description": "为当前法器铭刻「金」副元素印记，命中同步附着金印记（与主元素不同时可单法器自触发寒锋/镇岳反应）且基础伤害 +5%。",
+      "element": "metal",
+      "costCoins": 45,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "markDurationMs": 4000,
+      "bonusDamageMultiplier": 1.05
+    },
+    {
+      "id": "orb_wood",
+      "name": "甲木灵珠",
+      "description": "为当前法器铭刻「木」副元素印记，命中同步附着木印记（与主元素不同时可单法器自触发焚林/灵泽反应）且基础伤害 +5%。",
+      "element": "wood",
+      "costCoins": 45,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "markDurationMs": 4000,
+      "bonusDamageMultiplier": 1.05
+    },
+    {
+      "id": "orb_water",
+      "name": "癸水灵珠",
+      "description": "为当前法器铭刻「水」副元素印记，命中同步附着水印记（与主元素不同时可单法器自触发寒锋/灵泽反应）且基础伤害 +5%。",
+      "element": "water",
+      "costCoins": 45,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "markDurationMs": 4000,
+      "bonusDamageMultiplier": 1.05
+    },
+    {
+      "id": "orb_fire",
+      "name": "丙火灵珠",
+      "description": "为当前法器铭刻「火」副元素印记，命中同步附着火印记（与主元素不同时可单法器自触发焚林/熔岩反应）且基础伤害 +5%。",
+      "element": "fire",
+      "costCoins": 45,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "markDurationMs": 4000,
+      "bonusDamageMultiplier": 1.05
+    },
+    {
+      "id": "orb_earth",
+      "name": "戊土灵珠",
+      "description": "为当前法器铭刻「土」副元素印记，命中同步附着土印记（与主元素不同时可单法器自触发熔岩/镇岳反应）且基础伤害 +5%。",
+      "element": "earth",
+      "costCoins": 45,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "markDurationMs": 4000,
+      "bonusDamageMultiplier": 1.05
+    }
+  ],
+  "affixes": [
+    {
+      "id": "affix_keen_edge",
+      "name": "赤霄淬刃",
+      "description": "以九霄真火重锻器锋，当前法器最终伤害永久 +22%。",
+      "element": "metal",
+      "rarity": "blue",
+      "costCoins": 40,
+      "maxStacks": 3,
+      "weight": 1.2,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "damageMultiplierBonus": 0.22
+      }
+    },
+    {
+      "id": "affix_rapid_chant",
+      "name": "疾风凝诀",
+      "description": "刻录轻灵风纹，当前法器施法攻速永久 +20%。",
+      "element": "wood",
+      "rarity": "green",
+      "costCoins": 35,
+      "maxStacks": 3,
+      "weight": 1.2,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "fireRateBonus": 0.2
+      }
+    },
+    {
+      "id": "affix_twin_stream",
+      "name": "灵脉连珠",
+      "description": "器身分化双灵窍，每次施法额外发射 1 道扇形弹幕。",
+      "element": "water",
+      "rarity": "gold",
+      "costCoins": 75,
+      "maxStacks": 2,
+      "weight": 0.65,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "extraProjectiles": 1
+      }
+    },
+    {
+      "id": "affix_pierce_heaven",
+      "name": "贯虹穿甲",
+      "description": "凝练贯虹剑意，当前法器弹幕穿透敌方 +1 且弹速 +15%。",
+      "element": "metal",
+      "rarity": "purple",
+      "costCoins": 55,
+      "maxStacks": 2,
+      "weight": 0.9,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "projectilePierceBonus": 1,
+        "projectileSpeedMultiplierBonus": 0.15
+      }
+    },
+    {
+      "id": "affix_ricochet_rune",
+      "name": "回澜折影",
+      "description": "铭刻折射灵符，当前法器弹幕额外获得 +1 次石墙反弹。",
+      "element": "water",
+      "rarity": "blue",
+      "costCoins": 45,
+      "maxStacks": 2,
+      "weight": 1.0,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "projectileBounceBonus": 1
+      }
+    },
+    {
+      "id": "affix_spirit_reservoir",
+      "name": "纳灵扩匣",
+      "description": "拓宽法器聚灵阵槽，单次弹匣容量 +25% 且调息换弹加快 18%。",
+      "element": "earth",
+      "rarity": "green",
+      "costCoins": 35,
+      "maxStacks": 3,
+      "weight": 1.15,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "magazineSizeMultiplierBonus": 0.25,
+        "reloadSpeedBonus": 0.18
+      }
+    },
+    {
+      "id": "affix_element_resonance",
+      "name": "五行共鸣",
+      "description": "灵纹引动五行潮汐，双元素反应伤害 +28% 且五行相克增伤 +15%。",
+      "element": "fire",
+      "rarity": "purple",
+      "costCoins": 60,
+      "maxStacks": 2,
+      "weight": 0.85,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "reactionDamageBonus": 0.28,
+        "counterMultiplierBonus": 0.15
+      }
+    },
+    {
+      "id": "affix_shield_breaker",
+      "name": "破障碎罡",
+      "description": "重锤碎阵铭文，对五行护盾破盾倍率 +35% 且弹道散布缩减 20%。",
+      "element": "earth",
+      "rarity": "blue",
+      "costCoins": 45,
+      "maxStacks": 2,
+      "weight": 1.0,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "shieldBreakBonus": 0.35,
+        "spreadReductionRatio": 0.2
+      }
+    },
+    {
+      "id": "affix_siphon_crit",
+      "name": "灵犀返元",
+      "description": "触发五行相克或双元素反应时 35% 概率返还 1 发弹匣灵力，且攻速 +10%。",
+      "element": "none",
+      "rarity": "gold",
+      "costCoins": 65,
+      "maxStacks": 2,
+      "weight": 0.75,
+      "spriteId": "spr_ui_forge_and_anomalies",
+      "effects": {
+        "critAmmoRefundChance": 0.35,
+        "fireRateBonus": 0.1
+      }
+    }
+  ],
+  "expandAmmoCostCoins": 35,
+  "expandAmmoMultiplier": 1.35,
+  "rerollCostCoins": 20,
+  "rerollCostStepCoins": 10,
+  "maxAffixesPerWeapon": 6
+}
