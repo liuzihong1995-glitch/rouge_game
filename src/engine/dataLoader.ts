@@ -4,12 +4,14 @@ import type {
   ElementReactionConfig,
   EnemyConfig,
   FloorThemeConfig,
+  ForgeAffixRootConfig,
   ItemConfig,
   MetaUnlockConfig,
   ProjectileConfig,
   RoomTemplateConfig,
   SpriteManifestConfig,
   SynergyConfig,
+  TowerAnomalyConfig,
   WeaponConfig,
 } from "./types/schemas.js";
 import {
@@ -28,6 +30,10 @@ import {
   V11_FALLBACK_ITEMS,
 } from "./v11FallbackData.js";
 import {
+  V11_S2_FALLBACK_FORGE_AFFIXES,
+  V11_S2_FALLBACK_TOWER_ANOMALIES,
+} from "./v11S2FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -43,6 +49,8 @@ export type DataCategory =
   | "meta-unlock"
   | "floor-theme"
   | "cultivation-art"
+  | "forge-affix"
+  | "tower-anomaly"
   | "character"
   | "weapon"
   | "projectile"
@@ -58,6 +66,8 @@ export interface GameDataBundle {
   readonly metaUnlocks: MetaUnlockConfig;
   readonly floors: FloorThemeConfig;
   readonly cultivationArts: CultivationArtConfig;
+  readonly forgeAffixes: ForgeAffixRootConfig;
+  readonly towerAnomalies: TowerAnomalyConfig;
   readonly characters: ReadonlyMap<string, CharacterConfig>;
   readonly weapons: ReadonlyMap<string, WeaponConfig>;
   readonly projectiles: ReadonlyMap<string, ProjectileConfig>;
@@ -181,6 +191,12 @@ export function resolveDataCategory(relPath: string): DataCategory | null {
   }
   if (normalized === "cultivation-arts.json") {
     return "cultivation-art";
+  }
+  if (normalized === "forge-affixes.json") {
+    return "forge-affix";
+  }
+  if (normalized === "tower-anomalies.json") {
+    return "tower-anomaly";
   }
   const topDir = normalized.split("/")[0];
   switch (topDir) {
@@ -312,6 +328,93 @@ export function validateRuntimeEntity(category: DataCategory, raw: unknown): str
         a.effects.length === 0
       ) {
         return `arts[${i}] missing required id/name/description/spriteId/effects`;
+      }
+    }
+    return null;
+  }
+  if (category === "forge-affix") {
+    if (raw.schemaVersion !== "1.4.0") {
+      return `forge-affix schemaVersion must be "1.4.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (
+      typeof raw.generationCooldownMs !== "number" ||
+      !Array.isArray(raw.generationLinks) ||
+      raw.generationLinks.length === 0 ||
+      !Array.isArray(raw.spiritOrbs) ||
+      raw.spiritOrbs.length === 0 ||
+      !Array.isArray(raw.affixes) ||
+      raw.affixes.length === 0 ||
+      typeof raw.expandAmmoCostCoins !== "number" ||
+      typeof raw.expandAmmoMultiplier !== "number" ||
+      typeof raw.rerollCostCoins !== "number"
+    ) {
+      return "forge-affix missing required generationCooldownMs/generationLinks/spiritOrbs/affixes/expandAmmo*/rerollCostCoins";
+    }
+    for (let i = 0; i < raw.generationLinks.length; i++) {
+      const link = raw.generationLinks[i];
+      if (
+        !isRecord(link) ||
+        typeof link.id !== "string" ||
+        typeof link.name !== "string" ||
+        typeof link.fromElement !== "string" ||
+        typeof link.toElement !== "string" ||
+        typeof link.durationMs !== "number" ||
+        !isRecord(link.effects)
+      ) {
+        return `generationLinks[${i}] missing required id/name/fromElement/toElement/durationMs/effects`;
+      }
+    }
+    for (let i = 0; i < raw.spiritOrbs.length; i++) {
+      const orb = raw.spiritOrbs[i];
+      if (
+        !isRecord(orb) ||
+        typeof orb.id !== "string" ||
+        typeof orb.name !== "string" ||
+        typeof orb.element !== "string" ||
+        typeof orb.costCoins !== "number" ||
+        typeof orb.spriteId !== "string"
+      ) {
+        return `spiritOrbs[${i}] missing required id/name/element/costCoins/spriteId`;
+      }
+    }
+    for (let i = 0; i < raw.affixes.length; i++) {
+      const affix = raw.affixes[i];
+      if (
+        !isRecord(affix) ||
+        typeof affix.id !== "string" ||
+        typeof affix.name !== "string" ||
+        typeof affix.costCoins !== "number" ||
+        typeof affix.maxStacks !== "number" ||
+        typeof affix.spriteId !== "string" ||
+        !isRecord(affix.effects)
+      ) {
+        return `affixes[${i}] missing required id/name/costCoins/maxStacks/spriteId/effects`;
+      }
+    }
+    return null;
+  }
+  if (category === "tower-anomaly") {
+    if (raw.schemaVersion !== "1.4.0") {
+      return `tower-anomaly schemaVersion must be "1.4.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.anomalies) || raw.anomalies.length === 0) {
+      return "tower-anomaly requires non-empty anomalies array";
+    }
+    for (let i = 0; i < raw.anomalies.length; i++) {
+      const a = raw.anomalies[i];
+      if (
+        !isRecord(a) ||
+        typeof a.id !== "string" ||
+        typeof a.name !== "string" ||
+        typeof a.description !== "string" ||
+        typeof a.element !== "string" ||
+        typeof a.severity !== "string" ||
+        typeof a.minFloor !== "number" ||
+        typeof a.weight !== "number" ||
+        typeof a.spriteId !== "string" ||
+        !isRecord(a.modifiers)
+      ) {
+        return `anomalies[${i}] missing required id/name/description/element/severity/minFloor/weight/spriteId/modifiers`;
       }
     }
     return null;
@@ -967,6 +1070,8 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
     metaUnlocks: P3_FALLBACK_META_UNLOCKS,
     floors: V11_FALLBACK_FLOORS,
     cultivationArts: V11_FALLBACK_CULTIVATION_ARTS,
+    forgeAffixes: V11_S2_FALLBACK_FORGE_AFFIXES,
+    towerAnomalies: V11_S2_FALLBACK_TOWER_ANOMALIES,
     characters,
     weapons,
     projectiles,
@@ -991,6 +1096,8 @@ export function assembleGameDataBundle(
   let metaUnlocks: MetaUnlockConfig | null = null;
   let floors: FloorThemeConfig | null = null;
   let cultivationArts: CultivationArtConfig | null = null;
+  let forgeAffixes: ForgeAffixRootConfig | null = null;
+  let towerAnomalies: TowerAnomalyConfig | null = null;
   const characters = new Map<string, CharacterConfig>();
   const weapons = new Map<string, WeaponConfig>();
   const projectiles = new Map<string, ProjectileConfig>();
@@ -1028,6 +1135,12 @@ export function assembleGameDataBundle(
         break;
       case "cultivation-art":
         cultivationArts = entry.data as CultivationArtConfig;
+        break;
+      case "forge-affix":
+        forgeAffixes = entry.data as ForgeAffixRootConfig;
+        break;
+      case "tower-anomaly":
+        towerAnomalies = entry.data as TowerAnomalyConfig;
         break;
       case "character": {
         const cfg = entry.data as CharacterConfig;
@@ -1120,6 +1233,12 @@ export function assembleGameDataBundle(
   if (!cultivationArts) {
     cultivationArts = V11_FALLBACK_CULTIVATION_ARTS;
   }
+  if (!forgeAffixes) {
+    forgeAffixes = V11_S2_FALLBACK_FORGE_AFFIXES;
+  }
+  if (!towerAnomalies) {
+    towerAnomalies = V11_S2_FALLBACK_TOWER_ANOMALIES;
+  }
 
   return {
     source,
@@ -1128,6 +1247,8 @@ export function assembleGameDataBundle(
     metaUnlocks,
     floors,
     cultivationArts,
+    forgeAffixes,
+    towerAnomalies,
     characters,
     weapons,
     projectiles,

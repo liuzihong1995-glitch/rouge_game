@@ -142,8 +142,16 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_victory")).toBe(false);
     expect(engine.playSfx("sfx_breakthrough")).toBe(false);
     expect(engine.playSfx("sfx_floor_teleport")).toBe(false);
+    expect(engine.playSfx("sfx_generation_link")).toBe(false);
+    expect(engine.playSfx("sfx_forge_hammer")).toBe(false);
     expect(() => engine.handleSimulationEvent({ type: "breakthrough" })).not.toThrow();
     expect(() => engine.handleSimulationEvent({ type: "floor_transition", floorNumber: 2 })).not.toThrow();
+    expect(() =>
+      engine.handleSimulationEvent({ type: "generation_link", linkId: "gen_wood_to_fire" }),
+    ).not.toThrow();
+    expect(() =>
+      engine.handleSimulationEvent({ type: "forge_temper", kind: "infuse_orb" }),
+    ).not.toThrow();
 
     engine.setBgmTrack("dungeon");
     expect(engine.activeBgmTrack).toBe("dungeon");
@@ -205,6 +213,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_ui_click")).toBe(true);
     expect(engine.playSfx("sfx_breakthrough")).toBe(true);
     expect(engine.playSfx("sfx_floor_teleport")).toBe(true);
+    expect(engine.playSfx("sfx_generation_link")).toBe(true);
+    expect(engine.playSfx("sfx_forge_hammer")).toBe(true);
 
     expect(mock.oscStarts.mock.calls.length).toBeGreaterThan(20);
     expect(mock.noiseStarts.mock.calls.length).toBeGreaterThan(5);
@@ -216,6 +226,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_sword_cast")).toBe(false);
     expect(engine.playSfx("sfx_breakthrough")).toBe(false);
     expect(engine.playSfx("sfx_floor_teleport")).toBe(false);
+    expect(engine.playSfx("sfx_generation_link")).toBe(false);
+    expect(engine.playSfx("sfx_forge_hammer")).toBe(false);
 
     engine.dispose();
     expect(mock.closeSpy).toHaveBeenCalledTimes(1);

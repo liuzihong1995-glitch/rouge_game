@@ -57,7 +57,7 @@ function buildDataManifestPayload(dataDir: string): string {
   const files = collectRelativeJsonPaths(dataDir);
   return JSON.stringify(
     {
-      schemaVersion: "1.3.0",
+      schemaVersion: "1.4.0",
       files,
     },
     null,

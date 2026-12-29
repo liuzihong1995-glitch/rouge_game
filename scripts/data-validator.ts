@@ -16,7 +16,9 @@ export type SchemaName =
   | "synergy"
   | "meta-unlock"
   | "floor-theme"
-  | "cultivation-art";
+  | "cultivation-art"
+  | "forge-affix"
+  | "tower-anomaly";
 
 export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   characters: "character",
@@ -34,6 +36,8 @@ export const SINGLETON_FILE_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   "meta-unlocks.json": "meta-unlock",
   "floors.json": "floor-theme",
   "cultivation-arts.json": "cultivation-art",
+  "forge-affixes.json": "forge-affix",
+  "tower-anomalies.json": "tower-anomaly",
 };
 
 export interface ValidationIssue {
@@ -603,6 +607,135 @@ export function validateCultivationArtRules(filePath: string, data: unknown): Va
   return issues;
 }
 
+const GENERATION_CYCLE_NEXT: Readonly<Record<string, string>> = {
+  wood: "fire",
+  fire: "earth",
+  earth: "metal",
+  metal: "water",
+  water: "wood",
+};
+
+export function validateForgeAffixRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return issues;
+  }
+
+  if (Array.isArray(data.generationLinks)) {
+    const seenLinkIds = new Set<string>();
+    const seenPairs = new Set<string>();
+    for (let i = 0; i < data.generationLinks.length; i++) {
+      const link = data.generationLinks[i];
+      if (!isRecord(link)) continue;
+      if (typeof link.id === "string") {
+        if (seenLinkIds.has(link.id)) {
+          issues.push({
+            filePath,
+            schemaName: "forge-affix",
+            code: "DUPLICATE_GENERATION_LINK_ID",
+            message: `Duplicate generationLink id "${link.id}" in generationLinks array`,
+          });
+        }
+        seenLinkIds.add(link.id);
+      }
+      if (typeof link.fromElement === "string" && typeof link.toElement === "string") {
+        if (GENERATION_CYCLE_NEXT[link.fromElement] !== link.toElement) {
+          issues.push({
+            filePath,
+            schemaName: "forge-affix",
+            code: "INVALID_GENERATION_LINK_CYCLE",
+            message: `generationLinks[${i}] ("${link.fromElement}" -> "${link.toElement}") violates WuXing generation cycle (expected "${GENERATION_CYCLE_NEXT[link.fromElement] ?? "unknown"}")`,
+          });
+        }
+        const pairKey = `${link.fromElement}->${link.toElement}`;
+        if (seenPairs.has(pairKey)) {
+          issues.push({
+            filePath,
+            schemaName: "forge-affix",
+            code: "DUPLICATE_GENERATION_LINK_PAIR",
+            message: `Duplicate generationLink pair "${pairKey}" in generationLinks array`,
+          });
+        }
+        seenPairs.add(pairKey);
+      }
+    }
+  }
+
+  if (Array.isArray(data.spiritOrbs)) {
+    const seenOrbIds = new Set<string>();
+    const seenOrbElements = new Set<string>();
+    for (let i = 0; i < data.spiritOrbs.length; i++) {
+      const orb = data.spiritOrbs[i];
+      if (!isRecord(orb)) continue;
+      if (typeof orb.id === "string") {
+        if (seenOrbIds.has(orb.id)) {
+          issues.push({
+            filePath,
+            schemaName: "forge-affix",
+            code: "DUPLICATE_SPIRIT_ORB_ID",
+            message: `Duplicate spiritOrb id "${orb.id}" in spiritOrbs array`,
+          });
+        }
+        seenOrbIds.add(orb.id);
+      }
+      if (typeof orb.element === "string") {
+        if (seenOrbElements.has(orb.element)) {
+          issues.push({
+            filePath,
+            schemaName: "forge-affix",
+            code: "DUPLICATE_SPIRIT_ORB_ELEMENT",
+            message: `Duplicate spiritOrb element "${orb.element}" in spiritOrbs array`,
+          });
+        }
+        seenOrbElements.add(orb.element);
+      }
+    }
+  }
+
+  if (Array.isArray(data.affixes)) {
+    const seenAffixIds = new Set<string>();
+    for (let i = 0; i < data.affixes.length; i++) {
+      const affix = data.affixes[i];
+      if (!isRecord(affix) || typeof affix.id !== "string") continue;
+      if (seenAffixIds.has(affix.id)) {
+        issues.push({
+          filePath,
+          schemaName: "forge-affix",
+          code: "DUPLICATE_FORGE_AFFIX_ID",
+          message: `Duplicate forge affix id "${affix.id}" in affixes array`,
+        });
+      }
+      seenAffixIds.add(affix.id);
+    }
+  }
+
+  return issues;
+}
+
+export function validateTowerAnomalyRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !Array.isArray(data.anomalies)) {
+    return issues;
+  }
+
+  const seenIds = new Set<string>();
+  for (let i = 0; i < data.anomalies.length; i++) {
+    const entry = data.anomalies[i];
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    if (seenIds.has(entry.id)) {
+      issues.push({
+        filePath,
+        schemaName: "tower-anomaly",
+        code: "DUPLICATE_TOWER_ANOMALY_ID",
+        message: `Duplicate tower anomaly id "${entry.id}" in anomalies array`,
+      });
+    }
+    seenIds.add(entry.id);
+  }
+
+  return issues;
+}
+
 export function validateWeaponAmmoConsistency(
   filePath: string,
   data: unknown,
@@ -762,6 +895,12 @@ export function validateDataDirectory(options?: {
       }
       if (schemaName === "cultivation-art") {
         errors.push(...validateCultivationArtRules(relPath, parsed));
+      }
+      if (schemaName === "forge-affix") {
+        errors.push(...validateForgeAffixRules(relPath, parsed));
+      }
+      if (schemaName === "tower-anomaly") {
+        errors.push(...validateTowerAnomalyRules(relPath, parsed));
       }
       if (schemaName === "room-template") {
         errors.push(...validateRoomGeometry(relPath, parsed));
@@ -1014,6 +1153,34 @@ export function validateDataDirectory(options?: {
           if (!isRecord(art)) return;
           if (typeof art.spriteId === "string") {
             requireRef(rec, "sprite-manifest", `arts[${ai}].spriteId`, art.spriteId);
+          }
+        });
+      }
+
+      if (rec.schemaName === "forge-affix") {
+        if (Array.isArray(d.spiritOrbs)) {
+          d.spiritOrbs.forEach((orb, oi) => {
+            if (!isRecord(orb)) return;
+            if (typeof orb.spriteId === "string") {
+              requireRef(rec, "sprite-manifest", `spiritOrbs[${oi}].spriteId`, orb.spriteId);
+            }
+          });
+        }
+        if (Array.isArray(d.affixes)) {
+          d.affixes.forEach((affix, ai) => {
+            if (!isRecord(affix)) return;
+            if (typeof affix.spriteId === "string") {
+              requireRef(rec, "sprite-manifest", `affixes[${ai}].spriteId`, affix.spriteId);
+            }
+          });
+        }
+      }
+
+      if (rec.schemaName === "tower-anomaly" && Array.isArray(d.anomalies)) {
+        d.anomalies.forEach((anom, ai) => {
+          if (!isRecord(anom)) return;
+          if (typeof anom.spriteId === "string") {
+            requireRef(rec, "sprite-manifest", `anomalies[${ai}].spriteId`, anom.spriteId);
           }
         });
       }

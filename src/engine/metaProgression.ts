@@ -6,14 +6,17 @@ import type {
   MetaUnlockEntryConfig,
 } from "./types/schemas.js";
 import type {
+  DailyRecordSnapshot,
   HubCharacterOption,
   HubStateSnapshot,
   MetaUnlockCategory,
   MetaUnlockOption,
+  RunMode,
+  TowerAnomalySnapshot,
 } from "../ui/contract.js";
 
 /**
- * Frozen `localStorage` schema for `rouge_game_meta_v1` (docs/p3-contract.md §5.1).
+ * Frozen `localStorage` schema for `rouge_game_meta_v1` (docs/p3-contract.md §5.1 + docs/v1.1-s2-contract.md §3.4).
  */
 export interface MetaSaveDataV1 {
   version: 1;
@@ -24,6 +27,15 @@ export interface MetaSaveDataV1 {
   bestFloor: number;
   audioMuted: boolean;
   autoAimEnabled: boolean;
+  endlessBestFloor?: number;
+  dailyRecords?: DailyRecordSnapshot[];
+}
+
+export interface HubSnapshotBuildOptions {
+  readonly selectedRunMode?: RunMode;
+  readonly dailyDateKey?: string;
+  readonly dailySeed?: number;
+  readonly dailyAnomalies?: ReadonlyArray<TowerAnomalySnapshot>;
 }
 
 export interface AggregatedMetaBlessing {
@@ -96,6 +108,8 @@ export class MetaProgressionManager {
     return {
       ...this.state,
       unlockedIds: [...this.state.unlockedIds],
+      endlessBestFloor: this.state.endlessBestFloor ?? 0,
+      dailyRecords: [...(this.state.dailyRecords ?? [])],
     };
   }
 
@@ -113,6 +127,14 @@ export class MetaProgressionManager {
 
   public get bestFloor(): number {
     return this.state.bestFloor;
+  }
+
+  public get endlessBestFloor(): number {
+    return this.state.endlessBestFloor ?? 0;
+  }
+
+  public get dailyRecords(): ReadonlyArray<DailyRecordSnapshot> {
+    return [...(this.state.dailyRecords ?? [])];
   }
 
   public get audioMuted(): boolean {
@@ -254,6 +276,66 @@ export class MetaProgressionManager {
     return this.state.bestFloor;
   }
 
+  public recordEndlessFloorReached(floor: number): number {
+    const normalized = Math.max(0, Math.floor(floor));
+    let dirty = false;
+    if (normalized > (this.state.endlessBestFloor ?? 0)) {
+      this.state.endlessBestFloor = normalized;
+      dirty = true;
+    }
+    if (normalized > this.state.bestFloor) {
+      this.state.bestFloor = normalized;
+      dirty = true;
+    }
+    if (dirty) {
+      this.saveToStorage();
+    }
+    return this.state.endlessBestFloor ?? 0;
+  }
+
+  /**
+   * Records a Daily Trial run result into `rouge_game_meta_v1.dailyRecords[]`.
+   * Per docs/v1.1-s2-contract.md §3.4:
+   * - Keeps the best record per `dateKey` (`cleared` > higher `floorReached` > shorter `elapsedSec` > higher `enemiesDefeated`)
+   * - Retains at most 30 records sorted by `dateKey` descending.
+   */
+  public recordDailyRunResult(record: DailyRecordSnapshot): ReadonlyArray<DailyRecordSnapshot> {
+    const normalized: DailyRecordSnapshot = {
+      dateKey: record.dateKey,
+      characterId: record.characterId,
+      floorReached: Math.max(1, Math.floor(record.floorReached)),
+      enemiesDefeated: Math.max(0, Math.floor(record.enemiesDefeated)),
+      elapsedSec: Math.max(0, Math.round(record.elapsedSec * 10) / 10),
+      cleared: Boolean(record.cleared),
+    };
+
+    const existingList = [...(this.state.dailyRecords ?? [])];
+    const idx = existingList.findIndex((r) => r.dateKey === normalized.dateKey);
+    if (idx === -1) {
+      existingList.push(normalized);
+    } else {
+      const prev = existingList[idx]!;
+      const isBetter =
+        (normalized.cleared && !prev.cleared) ||
+        (normalized.cleared === prev.cleared && normalized.floorReached > prev.floorReached) ||
+        (normalized.cleared === prev.cleared &&
+          normalized.floorReached === prev.floorReached &&
+          normalized.elapsedSec < prev.elapsedSec) ||
+        (normalized.cleared === prev.cleared &&
+          normalized.floorReached === prev.floorReached &&
+          normalized.elapsedSec === prev.elapsedSec &&
+          normalized.enemiesDefeated > prev.enemiesDefeated);
+      if (isBetter) {
+        existingList[idx] = normalized;
+      }
+    }
+
+    existingList.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+    this.state.dailyRecords = existingList.slice(0, 30);
+    this.saveToStorage();
+    return [...this.state.dailyRecords];
+  }
+
   public settleRunRewards(input: RunSettlementInput): number {
     const roomEssence = Math.max(0, this.config.roomClearEssence ?? 2) * Math.max(0, input.roomsCleared);
     const bossBase =
@@ -294,7 +376,10 @@ export class MetaProgressionManager {
     this.saveToStorage();
   }
 
-  public buildHubSnapshot(bundle: GameDataBundle): HubStateSnapshot {
+  public buildHubSnapshot(
+    bundle: GameDataBundle,
+    options?: HubSnapshotBuildOptions,
+  ): HubStateSnapshot {
     const orderedChars: CharacterConfig[] = [];
     const seen = new Set<string>();
     for (const id of PREFERRED_CHARACTER_ORDER) {
@@ -365,6 +450,12 @@ export class MetaProgressionManager {
       metaUnlocks,
       totalRuns: this.state.totalRuns,
       bestFloor: this.state.bestFloor,
+      selectedRunMode: options?.selectedRunMode ?? "standard",
+      dailyDateKey: options?.dailyDateKey,
+      dailySeed: options?.dailySeed,
+      dailyAnomalies: options?.dailyAnomalies,
+      endlessBestFloor: this.state.endlessBestFloor ?? 0,
+      dailyRecords: [...(this.state.dailyRecords ?? [])],
     };
   }
 
@@ -382,6 +473,8 @@ export class MetaProgressionManager {
       bestFloor: 0,
       audioMuted: false,
       autoAimEnabled: true,
+      endlessBestFloor: 0,
+      dailyRecords: [],
     };
   }
 
@@ -430,6 +523,36 @@ export class MetaProgressionManager {
         typeof parsed.audioMuted === "boolean" ? parsed.audioMuted : defaults.audioMuted;
       const autoAimEnabled =
         typeof parsed.autoAimEnabled === "boolean" ? parsed.autoAimEnabled : defaults.autoAimEnabled;
+      const endlessBestFloor =
+        typeof parsed.endlessBestFloor === "number" &&
+        Number.isFinite(parsed.endlessBestFloor) &&
+        parsed.endlessBestFloor >= 0
+          ? Math.floor(parsed.endlessBestFloor)
+          : 0;
+      const dailyRecords: DailyRecordSnapshot[] = [];
+      if (Array.isArray(parsed.dailyRecords)) {
+        for (const item of parsed.dailyRecords) {
+          if (!isRecord(item)) continue;
+          if (
+            typeof item.dateKey === "string" &&
+            typeof item.characterId === "string" &&
+            typeof item.floorReached === "number" &&
+            typeof item.enemiesDefeated === "number" &&
+            typeof item.elapsedSec === "number" &&
+            typeof item.cleared === "boolean"
+          ) {
+            dailyRecords.push({
+              dateKey: item.dateKey,
+              characterId: item.characterId,
+              floorReached: Math.max(1, Math.floor(item.floorReached)),
+              enemiesDefeated: Math.max(0, Math.floor(item.enemiesDefeated)),
+              elapsedSec: Math.max(0, item.elapsedSec),
+              cleared: item.cleared,
+            });
+          }
+        }
+        dailyRecords.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+      }
 
       return {
         version: 1,
@@ -440,6 +563,8 @@ export class MetaProgressionManager {
         bestFloor,
         audioMuted,
         autoAimEnabled,
+        endlessBestFloor,
+        dailyRecords: dailyRecords.slice(0, 30),
       };
     } catch {
       return defaults;
@@ -475,6 +600,8 @@ export class MetaProgressionManager {
         bestFloor: this.state.bestFloor,
         audioMuted: this.state.audioMuted,
         autoAimEnabled: this.state.autoAimEnabled,
+        endlessBestFloor: this.state.endlessBestFloor ?? 0,
+        dailyRecords: [...(this.state.dailyRecords ?? [])],
       };
       this.storage.setItem(META_STORAGE_KEY, JSON.stringify(payload));
       return true;

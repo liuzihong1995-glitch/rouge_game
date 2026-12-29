@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.3.0",
+  "generationCooldownMs": -100,
+  "generationLinks": [],
+  "spiritOrbs": [
+    {
+      "id": "bad_orb_prefix",
+      "name": "",
+      "description": "invalid orb",
+      "element": "none",
+      "costCoins": -5,
+      "spriteId": "invalid_sprite"
+    }
+  ],
+  "affixes": [],
+  "expandAmmoCostCoins": 35,
+  "expandAmmoMultiplier": 0.5,
+  "rerollCostCoins": 20
+}

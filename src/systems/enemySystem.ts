@@ -67,6 +67,8 @@ export interface EnemyShieldRefreshEvent {
 export interface EnemyScalingOptions {
   hpMultiplier?: number;
   damageMultiplier?: number;
+  moveSpeedMultiplier?: number;
+  bulletSpeedMultiplier?: number;
 }
 
 export interface EnemyStepEvents {
@@ -150,6 +152,8 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public pendingPhaseTransition = false;
   public phase2PatternCounter = 0;
   public readonly damageMultiplier: number;
+  public readonly moveSpeedMultiplier: number;
+  public readonly bulletSpeedMultiplier: number;
 
   public knockbackVx = 0;
   public knockbackVy = 0;
@@ -168,6 +172,8 @@ export class EnemyEntity implements BlankAffectableEnemy {
     this.y = y;
     const hpMult = Math.max(0.1, scaling?.hpMultiplier ?? 1);
     this.damageMultiplier = Math.max(0.1, scaling?.damageMultiplier ?? 1);
+    this.moveSpeedMultiplier = Math.max(0.25, scaling?.moveSpeedMultiplier ?? 1);
+    this.bulletSpeedMultiplier = Math.max(0.25, scaling?.bulletSpeedMultiplier ?? 1);
     this.maxHp = Math.max(1, Math.round(config.stats.maxHp * hpMult));
     this.hp = this.maxHp;
 
@@ -431,6 +437,16 @@ export class EnemySystem {
     return null;
   }
 
+  public getAliveBosses(): EnemyEntity[] {
+    const result: EnemyEntity[] = [];
+    for (const e of this.enemies) {
+      if (e.alive && e.config.isBoss) {
+        result.push(e);
+      }
+    }
+    return result;
+  }
+
   public clear(): void {
     this.enemies.length = 0;
   }
@@ -661,6 +677,7 @@ export class EnemySystem {
         const eliteSpeedMult = enemy.isCursedElite ? 1.15 : 1;
         const speed =
           enemy.config.stats.moveSpeedPxPerSec *
+          enemy.moveSpeedMultiplier *
           eliteSpeedMult *
           enemy.elementState.slowMultiplier *
           enemy.externalSlowMultiplier;
@@ -941,6 +958,10 @@ export class EnemySystem {
       enemy.damageMultiplier !== 1
         ? Math.max(1, Math.round(projCfg.damage * enemy.damageMultiplier))
         : undefined;
+    const scaledSpeed =
+      enemy.bulletSpeedMultiplier !== 1
+        ? projCfg.speedPxPerSec * enemy.bulletSpeedMultiplier
+        : undefined;
 
     for (let i = 0; i < bulletCount; i++) {
       const angle = enemy.lockedAimAngleRad + phaseOffset + (i / bulletCount) * Math.PI * 2;
@@ -950,6 +971,7 @@ export class EnemySystem {
         x: enemy.x + Math.cos(angle) * spawnDist,
         y: enemy.y + Math.sin(angle) * spawnDist,
         angleRad: angle,
+        speedOverride: scaledSpeed,
         damageOverride: scaledDamage,
       });
     }
@@ -978,6 +1000,10 @@ export class EnemySystem {
       enemy.damageMultiplier !== 1
         ? Math.max(1, Math.round(projCfg.damage * enemy.damageMultiplier))
         : undefined;
+    const scaledSpeed =
+      enemy.bulletSpeedMultiplier !== 1
+        ? projCfg.speedPxPerSec * enemy.bulletSpeedMultiplier
+        : undefined;
 
     if (pattern.patternType === "spiral") {
       const bulletCount = Math.max(2, pattern.bulletCount ?? 4);
@@ -991,6 +1017,7 @@ export class EnemySystem {
           x: enemy.x + Math.cos(angle) * spawnDist,
           y: enemy.y + Math.sin(angle) * spawnDist,
           angleRad: angle,
+          speedOverride: scaledSpeed,
           damageOverride: scaledDamage,
         });
       }
@@ -1016,6 +1043,7 @@ export class EnemySystem {
         x: enemy.x + Math.cos(angle) * spawnDist,
         y: enemy.y + Math.sin(angle) * spawnDist,
         angleRad: angle,
+        speedOverride: scaledSpeed,
         damageOverride: scaledDamage,
       });
     }

@@ -23,7 +23,9 @@ export type AudioSfxId =
   | "sfx_gameover"
   | "sfx_ui_click"
   | "sfx_breakthrough"
-  | "sfx_floor_teleport";
+  | "sfx_floor_teleport"
+  | "sfx_generation_link"
+  | "sfx_forge_hammer";
 
 export type BgmTrackId = "none" | "hub" | "dungeon" | "boss";
 
@@ -51,7 +53,12 @@ export type SimulationAudioEvent =
   | { readonly type: "gameover" }
   | { readonly type: "ui_click" }
   | { readonly type: "breakthrough" }
-  | { readonly type: "floor_transition"; readonly floorNumber: number };
+  | { readonly type: "floor_transition"; readonly floorNumber: number }
+  | { readonly type: "generation_link"; readonly linkId: string }
+  | {
+      readonly type: "forge_temper";
+      readonly kind: "infuse_orb" | "reforge_affix" | "expand_ammo" | "reroll";
+    };
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -412,6 +419,12 @@ export class XianxiaAudioEngine {
       case "floor_transition":
         this.playSfx("sfx_floor_teleport");
         break;
+      case "generation_link":
+        this.playSfx("sfx_generation_link");
+        break;
+      case "forge_temper":
+        this.playSfx("sfx_forge_hammer");
+        break;
     }
   }
 
@@ -594,6 +607,29 @@ export class XianxiaAudioEngine {
           this.synthTone(ctx, this.sfxGain, "sine", 261.63, 783.99, t, 0.32, 0.2);
           this.synthTone(ctx, this.sfxGain, "triangle", 392.0, 1046.5, t + 0.05, 0.3, 0.16);
           this.synthNoise(ctx, this.sfxGain, t, 0.24, 0.12, 1600, "bandpass");
+          break;
+
+        case "sfx_generation_link":
+          // Crystalline WuXing generation harmonic chime (ascending pentatonic resonance)
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [587.33, 783.99, 1046.5, 1318.5],
+            t,
+            0.036,
+            0.16,
+            "triangle",
+            0.19,
+          );
+          this.synthTone(ctx, this.sfxGain, "sine", 1174.66, 1567.98, t + 0.06, 0.24, 0.13);
+          break;
+
+        case "sfx_forge_hammer":
+          // Crisp Spirit Forge anvil strike + metallic ring + ember hiss
+          this.synthTone(ctx, this.sfxGain, "triangle", 190, 72, t, 0.13, 0.26);
+          this.synthTone(ctx, this.sfxGain, "square", 1320, 880, t, 0.16, 0.14);
+          this.synthTone(ctx, this.sfxGain, "sine", 2093, 1760, t + 0.01, 0.26, 0.13);
+          this.synthNoise(ctx, this.sfxGain, t + 0.02, 0.18, 0.14, 2200, "highpass");
           break;
       }
       return true;

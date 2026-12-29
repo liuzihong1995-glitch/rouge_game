@@ -12,6 +12,7 @@ import { Canvas2DRenderer } from "./engine/renderer/Canvas2DRenderer.js";
 import {
   mountGameUi,
   type HudStateSnapshot,
+  type RunMode,
   type TouchActionKind,
   type TouchVector,
 } from "./ui/index.js";
@@ -62,6 +63,8 @@ function parseUrlParams(): {
   skipHub: boolean;
   floorNumber: number;
   startExp: number;
+  runMode: RunMode;
+  debugForge: boolean;
 } {
   const params = new URLSearchParams(window.location.search);
   const seedParam = params.get("seed");
@@ -74,6 +77,9 @@ function parseUrlParams(): {
   const floorNumber = Number.isFinite(rawFloor) && rawFloor >= 1 ? rawFloor : 1;
   const rawExp = Number.parseInt(params.get("exp") ?? "0", 10);
   const startExp = Number.isFinite(rawExp) && rawExp > 0 ? rawExp : 0;
+  const rawMode = params.get("mode")?.trim().toLowerCase();
+  const runMode: RunMode =
+    rawMode === "endless" || rawMode === "daily" ? rawMode : "standard";
   return {
     seed,
     allWeapons: params.get("allWeapons") === "1",
@@ -81,6 +87,8 @@ function parseUrlParams(): {
     skipHub: params.get("skipHub") === "1",
     floorNumber,
     startExp,
+    runMode,
+    debugForge: params.get("forge") === "1",
   };
 }
 
@@ -152,6 +160,8 @@ async function bootstrap(): Promise<void> {
   const simulation = new FloorRunSimulation(bundle, {
     seed: urlOpts.seed,
     floorNumber: urlOpts.floorNumber,
+    runMode: urlOpts.runMode,
+    debugForgeInStartRoom: urlOpts.debugForge,
     viewportWidthPx: LOGICAL_WIDTH,
     viewportHeightPx: LOGICAL_HEIGHT,
     startingWeaponIds,
@@ -165,6 +175,9 @@ async function bootstrap(): Promise<void> {
 
   if (urlOpts.skipHub && urlOpts.startExp > 0) {
     simulation.grantCultivationExp(urlOpts.startExp);
+  }
+  if (urlOpts.debugForge && simulation.coins < 150) {
+    simulation.coins = 150;
   }
 
   const renderer = new Canvas2DRenderer(canvas, {
@@ -320,6 +333,44 @@ async function bootstrap(): Promise<void> {
       }
       pushSnapshot();
     },
+    onSelectRunMode: (mode: RunMode) => {
+      audio.unlock();
+      if (simulation.selectRunMode(mode)) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onForgeSelectOption: (optionId: string) => {
+      audio.unlock();
+      if (simulation.selectForgeOption(optionId)) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      } else {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onForgeReroll: () => {
+      audio.unlock();
+      if (simulation.rerollForgeOptions()) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      } else {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onForgeClose: () => {
+      audio.unlock();
+      if (simulation.closeForgeWorkshop()) {
+        input.clearAllHeld();
+        audio.playSfx("sfx_ui_click");
+        audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      }
+      pushSnapshot();
+    },
   });
 
   audio.setBgmTrack(resolveBgmForSimulation(simulation));
@@ -338,7 +389,10 @@ async function bootstrap(): Promise<void> {
         autoAimEnabled: simulation.autoAimEnabled,
       });
       simulation.step(dtSec, snapshot);
-      if (simulation.gamePhase === "breakthrough" && prevPhase !== "breakthrough") {
+      if (
+        (simulation.gamePhase === "breakthrough" && prevPhase !== "breakthrough") ||
+        (simulation.gamePhase === "forge" && prevPhase !== "forge")
+      ) {
         input.clearAllHeld();
       }
       prevPhase = simulation.gamePhase;

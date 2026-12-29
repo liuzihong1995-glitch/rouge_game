@@ -1,6 +1,7 @@
 export type SchemaVersion = "1.1.0";
 export type SchemaVersionV12 = "1.2.0";
 export type SchemaVersionV13 = "1.3.0";
+export type SchemaVersionV14 = "1.4.0";
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth";
 export type ElementType = WuXingElement | "none";
@@ -454,6 +455,7 @@ export type RoomPropType =
   | "chest_treasure"
   | "shop_pedestal"
   | "dao_altar"
+  | "spirit_forge"
   | "pillar"
   | "rolling_boulder"
   | "exit_formation";
@@ -686,6 +688,147 @@ export interface CultivationArtConfig {
   expRules?: CultivationExpRulesConfig;
   realms: CultivationRealmConfig[];
   arts: CultivationArtEntryConfig[];
+}
+
+export type GenerationLinkId =
+  | "gen_wood_to_fire"
+  | "gen_fire_to_earth"
+  | "gen_earth_to_metal"
+  | "gen_metal_to_water"
+  | "gen_water_to_wood";
+
+export interface GenerationLinkEffectsConfig {
+  damageMultiplier?: number;
+  fireRateMultiplier?: number;
+  moveSpeedMultiplier?: number;
+  reloadTimeMultiplier?: number;
+  pierceBonus?: number;
+  bounceBonus?: number;
+  extraProjectiles?: number;
+  counterMultiplierBonus?: number;
+  reactionDamageBonus?: number;
+  noAmmoConsume?: boolean;
+  instantArmorGrant?: number;
+  instantHealHalfHearts?: number;
+  instantMagRefillRatio?: number;
+  bonusElementMark?: WuXingElement | null;
+}
+
+export interface GenerationLinkConfig {
+  id: GenerationLinkId;
+  name: string;
+  fromElement: WuXingElement;
+  toElement: WuXingElement;
+  durationMs: number;
+  summary: string;
+  description?: string;
+  color?: string;
+  effects: GenerationLinkEffectsConfig;
+}
+
+export interface SpiritOrbConfig {
+  id: string;
+  name: string;
+  description: string;
+  element: WuXingElement;
+  costCoins: number;
+  spriteId: string;
+  markDurationMs?: number;
+  bonusDamageMultiplier?: number;
+}
+
+export interface ForgeAffixEffectsConfig {
+  damageMultiplierBonus?: number;
+  fireRateBonus?: number;
+  reloadSpeedBonus?: number;
+  magazineSizeBonus?: number;
+  magazineSizeMultiplierBonus?: number;
+  extraProjectiles?: number;
+  projectilePierceBonus?: number;
+  projectileBounceBonus?: number;
+  projectileSpeedMultiplierBonus?: number;
+  spreadReductionRatio?: number;
+  counterMultiplierBonus?: number;
+  reactionDamageBonus?: number;
+  shieldBreakBonus?: number;
+  critAmmoRefundChance?: number;
+  reserveAmmoMultiplierBonus?: number;
+}
+
+export interface ForgeAffixConfig {
+  id: string;
+  name: string;
+  description: string;
+  element: ElementType;
+  rarity?: Rarity;
+  costCoins: number;
+  maxStacks: number;
+  weight?: number;
+  spriteId: string;
+  effects: ForgeAffixEffectsConfig;
+}
+
+export interface ForgeAffixRootConfig {
+  schemaVersion: SchemaVersionV14;
+  id?: "forge-affixes";
+  generationCooldownMs: number;
+  generationLinks: GenerationLinkConfig[];
+  spiritOrbs: SpiritOrbConfig[];
+  affixes: ForgeAffixConfig[];
+  expandAmmoCostCoins: number;
+  expandAmmoMultiplier: number;
+  rerollCostCoins: number;
+  rerollCostStepCoins?: number;
+  maxAffixesPerWeapon?: number;
+}
+
+export type TowerAnomalySeverity = "mild" | "moderate" | "extreme";
+
+export interface TowerEndlessScalingConfig {
+  hpGrowthPerCycle?: number;
+  damageGrowthPerCycle?: number;
+  doubleBossStartFloor?: number;
+  doubleBossIntervalFloors?: number;
+  twoAnomalyMinFloor?: number;
+}
+
+export interface TowerAnomalyModifiersConfig {
+  enemyHpMultiplier?: number;
+  enemyDamageMultiplier?: number;
+  enemyBulletSpeedMultiplier?: number;
+  enemyMoveSpeedMultiplier?: number;
+  playerDamageMultiplier?: number;
+  playerElementDamageBonus?: number;
+  playerMoveSpeedMultiplier?: number;
+  reactionDamageBonus?: number;
+  mimicChanceBonus?: number;
+  doubleBossChance?: number;
+  blankCooldownBonus?: number;
+  coinDropMultiplier?: number;
+  expGainMultiplier?: number;
+  shopPriceMultiplier?: number;
+  hazardDamageMultiplier?: number;
+  curseDelta?: number;
+}
+
+export interface TowerAnomalyEntryConfig {
+  id: string;
+  name: string;
+  description: string;
+  element: ElementType;
+  severity: TowerAnomalySeverity;
+  minFloor: number;
+  weight: number;
+  spriteId: string;
+  modifiers: TowerAnomalyModifiersConfig;
+}
+
+export interface TowerAnomalyConfig {
+  schemaVersion: SchemaVersionV14;
+  id?: "tower-anomalies";
+  endlessScaling?: TowerEndlessScalingConfig;
+  dailyAnomalyCount?: number;
+  anomalies: TowerAnomalyEntryConfig[];
 }
 
 /**

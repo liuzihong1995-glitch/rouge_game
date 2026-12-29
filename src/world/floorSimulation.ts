@@ -19,6 +19,7 @@ import type {
   ItemConfig,
   ReactionModifierConfig,
   Rect,
+  TowerAnomalyEntryConfig,
   Vec2,
   WeaponConfig,
   WuXingElement,
@@ -37,6 +38,11 @@ import {
   type TriggeredReactionOutput,
 } from "../systems/elementReactionSystem.js";
 import { EnemySystem, type EnemyEntity } from "../systems/enemySystem.js";
+import {
+  GenerationCycleEngine,
+  SpiritForgeSystem,
+  type SpiritForgeStationRuntime,
+} from "../systems/forgeAndGenerationSystem.js";
 import { GameFeelSystem } from "../systems/gameFeel.js";
 import { ProjectilePool } from "../systems/projectilePool.js";
 import { SynergyEngine } from "../systems/synergySystem.js";
@@ -47,6 +53,19 @@ import {
   type FlippableTable,
 } from "../systems/tableSystem.js";
 import { TerrainSystem } from "../systems/terrainSystem.js";
+import {
+  NEUTRAL_TOWER_ANOMALY_MODIFIERS,
+  aggregateTowerAnomalyModifiers,
+  computeDailySeed,
+  formatLocalDateKey,
+  pickSecondaryCoBossId,
+  resolveAnomaliesForFloor,
+  resolveAnomalyPlayerElementDamageBonus,
+  resolveEndlessFloorScaling,
+  shouldSpawnDoubleBoss,
+  toTowerAnomalySnapshot,
+  type AggregatedTowerAnomalyModifiers,
+} from "../systems/towerModeSystem.js";
 import { computeWeaponTransform } from "../systems/weaponMath.js";
 import { WeaponSystem, type WeaponStatModifiers } from "../systems/weaponSystem.js";
 import type {
@@ -56,6 +75,8 @@ import type {
   InteractableHintSnapshot,
   MinimapRoomSnapshot,
   ReactionBadgeSnapshot,
+  RunMode,
+  TowerAnomalySnapshot,
   WeaponSlotSnapshot,
 } from "../ui/contract.js";
 import {
@@ -75,6 +96,10 @@ export interface FloorSimulationOptions {
   seed?: number | string;
   characterId?: string;
   floorNumber?: number;
+  runMode?: RunMode;
+  dailyDateKey?: string;
+  debugForgeInStartRoom?: boolean;
+  overrideAnomalies?: readonly TowerAnomalyEntryConfig[];
   viewportWidthPx?: number;
   viewportHeightPx?: number;
   startingWeaponIds?: readonly string[];
@@ -173,6 +198,7 @@ export type ResolvedInteractableTarget =
       readonly hint: InteractableHintSnapshot;
     }
   | { readonly kind: "shrine"; readonly altar: DaoAltarRuntime; readonly hint: InteractableHintSnapshot }
+  | { readonly kind: "forge"; readonly forge: SpiritForgeStationRuntime; readonly hint: InteractableHintSnapshot }
   | { readonly kind: "exit"; readonly exit: ExitFormationRuntime; readonly hint: InteractableHintSnapshot };
 
 export interface ShopOfferRuntime {
@@ -224,6 +250,7 @@ export interface PendingEnemySpawn {
   x: number;
   y: number;
   delayMs: number;
+  hpFactorOverride?: number;
 }
 
 export interface RoomRuntimeState {
@@ -235,9 +262,11 @@ export interface RoomRuntimeState {
   readonly chests: SpiritChestRuntime[];
   readonly shopOffers: ShopOfferRuntime[];
   readonly altars: DaoAltarRuntime[];
+  readonly forges: SpiritForgeStationRuntime[];
   readonly pillars: PillarRuntime[];
   exitFormation: ExitFormationRuntime | null;
   readonly pickups: DroppedPickupRuntime[];
+  readonly mimicAmbushSpawns: Array<{ x: number; y: number; spawned: boolean }>;
   visited: boolean;
   cleared: boolean;
   nextWaveCursor: number;
@@ -306,6 +335,8 @@ export class FloorRunSimulation {
   public elementEngine!: ElementReactionEngine;
   public synergyEngine!: SynergyEngine;
   public cultivationSystem!: CultivationSystem;
+  public generationEngine!: GenerationCycleEngine;
+  public spiritForgeSystem!: SpiritForgeSystem;
 
   public readonly activeHazardZones: SimulationHazardZone[] = [];
   public readonly slowFields: XumiSlowFieldRuntime[] = [];
@@ -318,8 +349,16 @@ export class FloorRunSimulation {
   public fireCrow: FireCrowRuntime | null = null;
 
   public floorNumber: number;
-  public readonly totalFloors: number;
+  private readonly themeFloorCount: number;
   public currentFloorTheme!: FloorThemeEntryConfig;
+  public runMode: RunMode;
+  public dailyDateKey: string;
+  public dailySeed: number;
+  public activeAnomalies: TowerAnomalyEntryConfig[] = [];
+  public anomalyModifiers: AggregatedTowerAnomalyModifiers = NEUTRAL_TOWER_ANOMALY_MODIFIERS;
+  public activeForgeStation: SpiritForgeStationRuntime | null = null;
+  public blankCooldownRemainingMs = 0;
+  public isCurrentFloorDoubleBoss = false;
   public keys = 0;
   public coins = 0;
   public curseLevel = 0;
@@ -338,6 +377,8 @@ export class FloorRunSimulation {
   private rng!: SeededRng;
   private runSeed: number | string;
   private readonly initialFloorNumber: number;
+  private readonly debugForgeInStartRoom: boolean;
+  private readonly overrideAnomalies?: readonly TowerAnomalyEntryConfig[];
   private readonly viewportW: number;
   private readonly viewportH: number;
   private readonly startingWeaponIds?: readonly string[];
@@ -365,13 +406,24 @@ export class FloorRunSimulation {
   private baseCurseLevel = 0;
   private settledRoomsCleared = 0;
   private readonly settledBossFloors = new Set<number>();
+  private dailyRecordSettled = false;
 
   constructor(bundle: GameDataBundle, options?: FloorSimulationOptions) {
     this.bundle = bundle;
-    this.runSeed = options?.seed ?? 1001;
-    this.totalFloors = Math.max(1, bundle.floors.floors.length);
-    this.initialFloorNumber = Math.max(1, Math.min(this.totalFloors, options?.floorNumber ?? 1));
+    this.runMode = options?.runMode ?? "standard";
+    this.dailyDateKey = options?.dailyDateKey ?? formatLocalDateKey();
+    this.dailySeed = computeDailySeed(this.dailyDateKey);
+    this.runSeed =
+      this.runMode === "daily" ? this.dailySeed : (options?.seed ?? 1001);
+    this.themeFloorCount = Math.max(1, bundle.floors.floors.length);
+    const requestedFloor = Math.max(1, Math.floor(options?.floorNumber ?? 1));
+    this.initialFloorNumber =
+      this.runMode === "endless"
+        ? requestedFloor
+        : Math.min(this.themeFloorCount, requestedFloor);
     this.floorNumber = this.initialFloorNumber;
+    this.debugForgeInStartRoom = Boolean(options?.debugForgeInStartRoom);
+    this.overrideAnomalies = options?.overrideAnomalies;
     this.viewportW = options?.viewportWidthPx ?? DEFAULT_VIEWPORT_W;
     this.viewportH = options?.viewportHeightPx ?? DEFAULT_VIEWPORT_H;
     this.startingWeaponIds = options?.startingWeaponIds;
@@ -400,6 +452,10 @@ export class FloorRunSimulation {
     this.characterConfig = resolvedChar;
 
     this.initializeRun(this.runSeed, { enterHub: Boolean(options?.startInHub) });
+  }
+
+  public get totalFloors(): number {
+    return this.runMode === "endless" ? 0 : this.themeFloorCount;
   }
 
   public get seed(): number {
@@ -479,6 +535,36 @@ export class FloorRunSimulation {
     return true;
   }
 
+  public selectRunMode(mode: RunMode): boolean {
+    if (mode !== "standard" && mode !== "endless" && mode !== "daily") {
+      return false;
+    }
+    this.runMode = mode;
+    this.dailySeed = computeDailySeed(this.dailyDateKey);
+    this.emitAudioEvent({ type: "ui_click" });
+    const modeLabel =
+      mode === "endless"
+        ? "无尽镇魔塔 · 无限循环与双尊试炼"
+        : mode === "daily"
+          ? `每日天劫试炼 · ${this.dailyDateKey}`
+          : "三界秘境 · 标准三重飞升";
+    this.setBanner(`已切换出征模式：${modeLabel}`, 2000);
+    return true;
+  }
+
+  public getDailyAnomaliesPreview(): TowerAnomalySnapshot[] {
+    if (this.overrideAnomalies && this.runMode === "daily") {
+      return this.overrideAnomalies.map(toTowerAnomalySnapshot);
+    }
+    return resolveAnomaliesForFloor({
+      runMode: "daily",
+      floorNumber: 1,
+      runSeed: this.dailySeed,
+      dailySeed: this.dailySeed,
+      config: this.bundle.towerAnomalies,
+    }).map(toTowerAnomalySnapshot);
+  }
+
   public startRunFromHub(newSeed?: number | string): boolean {
     const selectedId = this.metaManager.selectedCharacterId;
     const cfg = this.bundle.characters.get(selectedId);
@@ -486,7 +572,10 @@ export class FloorRunSimulation {
       return false;
     }
     this.characterConfig = cfg;
-    if (newSeed !== undefined) {
+    if (this.runMode === "daily") {
+      this.dailySeed = computeDailySeed(this.dailyDateKey);
+      this.runSeed = this.dailySeed;
+    } else if (newSeed !== undefined) {
       this.runSeed = newSeed;
     }
     this.metaManager.recordRunStart();
@@ -496,6 +585,9 @@ export class FloorRunSimulation {
 
   public returnToHub(): number {
     const earned = this.settleCurrentRunRewards();
+    if (this.runMode === "endless") {
+      this.metaManager.recordEndlessFloorReached(this.floorNumber);
+    }
     this.projectilePool.clearAll();
     this.enemySystem.clear();
     this.activeHazardZones.length = 0;
@@ -506,6 +598,7 @@ export class FloorRunSimulation {
     this.gameFeel.clear();
     this.dodgeRoll.reset();
     this.activeReactionBadges.length = 0;
+    this.activeForgeStation = null;
     this.gamePhase = "hub";
     this.emitAudioEvent({ type: "ui_click" });
     if (earned > 0) {
@@ -549,7 +642,8 @@ export class FloorRunSimulation {
     if (amount <= 0 || this.player.dead) {
       return false;
     }
-    const res = this.cultivationSystem.addExp(amount);
+    const scaledExp = Math.max(1, Math.round(amount * this.anomalyModifiers.expGainMultiplier));
+    const res = this.cultivationSystem.addExp(scaledExp);
     if (res.enteredBreakthrough && res.breakthrough) {
       this.gamePhase = "breakthrough";
       this.player.recoilVx = 0;
@@ -621,28 +715,35 @@ export class FloorRunSimulation {
 
   /**
    * Advances seamlessly to the next floor while preserving 100% of player stats, weapons,
-   * ammo, items, synergies, curse, cultivation progress & acquired arts, and refilling
-   * Blanks up to the new floor's `minBlanksPerFloor`.
+   * forge infusions/affixes/ammo caps, items, synergies, curse, cultivation progress & acquired arts,
+   * and refilling Blanks up to the new floor's `minBlanksPerFloor`.
    */
   public advanceToNextFloor(): boolean {
-    if (this.floorNumber >= this.totalFloors) {
+    if (this.runMode !== "endless" && this.floorNumber >= this.themeFloorCount) {
       return false;
     }
     return this.transitionToFloor(this.floorNumber + 1);
   }
 
   /**
-   * Debug/test helper to jump directly to a specific floor (1..totalFloors) while inheriting run state.
+   * Debug/test helper to jump directly to a specific floor while inheriting run state.
    */
   public jumpToFloor(targetFloor: number): boolean {
-    const clamped = Math.max(1, Math.min(this.totalFloors, Math.floor(targetFloor)));
+    const requested = Math.max(1, Math.floor(targetFloor));
+    const clamped =
+      this.runMode === "endless" ? requested : Math.min(this.themeFloorCount, requested);
     return this.transitionToFloor(clamped);
   }
 
   private transitionToFloor(targetFloor: number): boolean {
     this.floorNumber = targetFloor;
     this.currentFloorTheme = this.resolveFloorTheme(this.floorNumber);
-    this.metaManager.recordFloorReached(this.floorNumber);
+    this.refreshFloorAnomalies();
+    if (this.runMode === "endless") {
+      this.metaManager.recordEndlessFloorReached(this.floorNumber);
+    } else {
+      this.metaManager.recordFloorReached(this.floorNumber);
+    }
 
     this.projectilePool.clearAll();
     this.enemySystem.clear();
@@ -654,17 +755,26 @@ export class FloorRunSimulation {
     this.gameFeel.clear();
     this.dodgeRoll.reset();
     this.activeReactionBadges.length = 0;
+    this.activeForgeStation = null;
+    this.blankCooldownRemainingMs = 0;
+    this.isCurrentFloorDoubleBoss = false;
 
     // Reset per-floor boss tracking (each floor tracks flawless independently)
     this.bossDefeated = false;
     this.flawlessBoss = false;
 
-    // Replenish Blanks up to floor minimum + synergy floor-start bonus without reducing surplus
+    // Replenish Blanks up to floor minimum + synergy floor-start bonus + anomaly negative cooldown bonus
+    const anomalyExtraBlanks =
+      this.anomalyModifiers.blankCooldownBonusSec < 0
+        ? Math.max(1, Math.round(-this.anomalyModifiers.blankCooldownBonusSec))
+        : 0;
     const floorMinBlanks =
       Math.max(
         this.characterConfig.stats.minBlanksPerFloor,
         this.currentFloorTheme.minBlanksPerFloor,
-      ) + this.synergyEngine.effects.extraBlankOnFloorStart;
+      ) +
+      this.synergyEngine.effects.extraBlankOnFloorStart +
+      anomalyExtraBlanks;
     this.blankSystem.refillForNewFloor(floorMinBlanks);
 
     // Build deterministic layout for the new floor
@@ -682,11 +792,50 @@ export class FloorRunSimulation {
     this.gamePhase = "playing";
     this.enterRoom(this.layout.startRoomId);
     this.emitAudioEvent({ type: "floor_transition", floorNumber: this.floorNumber });
+    const anomalySuffix =
+      this.activeAnomalies.length > 0
+        ? ` · 异象【${this.activeAnomalies.map((a) => a.name).join(" / ")}】`
+        : "";
     this.setBanner(
-      `第${toChineseFloorNumeral(this.floorNumber)}重 · ${this.currentFloorTheme.name}（${this.currentFloorTheme.subtitle}）`,
+      `第${toChineseFloorNumeral(this.floorNumber)}重 · ${this.currentFloorTheme.name}${anomalySuffix}`,
       3200,
     );
     return true;
+  }
+
+  private refreshFloorAnomalies(): void {
+    if (this.overrideAnomalies) {
+      this.activeAnomalies = [...this.overrideAnomalies];
+    } else {
+      const numericSeed = this.rng ? this.rng.seed : computeDailySeed(this.dailyDateKey);
+      this.activeAnomalies = resolveAnomaliesForFloor({
+        runMode: this.runMode,
+        floorNumber: this.floorNumber,
+        runSeed: numericSeed,
+        dailySeed: this.dailySeed,
+        config: this.bundle.towerAnomalies,
+      });
+    }
+    this.anomalyModifiers = aggregateTowerAnomalyModifiers(this.activeAnomalies);
+    this.recomputeCurseLevel();
+  }
+
+  private recordModeRunEnd(cleared: boolean): void {
+    if (this.runMode === "endless") {
+      this.metaManager.recordEndlessFloorReached(this.floorNumber);
+      return;
+    }
+    if (this.runMode === "daily" && !this.dailyRecordSettled) {
+      this.dailyRecordSettled = true;
+      this.metaManager.recordDailyRunResult({
+        dateKey: this.dailyDateKey,
+        characterId: this.characterConfig.id,
+        floorReached: this.floorNumber,
+        enemiesDefeated: this.enemiesDefeated,
+        elapsedSec: Math.round(this.elapsedSec * 10) / 10,
+        cleared,
+      });
+    }
   }
 
   private applyImmediateCultivationHpBonus(halfHeartDelta: number): void {
@@ -713,11 +862,15 @@ export class FloorRunSimulation {
 
   private resolveFloorTheme(floorIndex: number): FloorThemeEntryConfig {
     const sorted = [...this.bundle.floors.floors].sort((a, b) => a.floorIndex - b.floorIndex);
-    const exact = sorted.find((f) => f.floorIndex === floorIndex);
+    const themeIdx =
+      this.runMode === "endless"
+        ? resolveEndlessFloorScaling(floorIndex, sorted.length, this.bundle.towerAnomalies).themeFloorIndex
+        : Math.max(1, Math.min(sorted.length, floorIndex));
+    const exact = sorted.find((f) => f.floorIndex === themeIdx);
     if (exact) {
       return exact;
     }
-    const clampedIdx = Math.max(0, Math.min(sorted.length - 1, floorIndex - 1));
+    const clampedIdx = Math.max(0, Math.min(sorted.length - 1, themeIdx - 1));
     return sorted[clampedIdx]!;
   }
 
@@ -746,7 +899,8 @@ export class FloorRunSimulation {
       this.gamePhase === "victory" ||
       this.gamePhase === "gameover" ||
       this.gamePhase === "hub" ||
-      this.gamePhase === "breakthrough"
+      this.gamePhase === "breakthrough" ||
+      this.gamePhase === "forge"
     ) {
       return;
     }
@@ -766,14 +920,197 @@ export class FloorRunSimulation {
   }
 
   public selectWeaponSlot(slotIndex: number): boolean {
-    if (this.gamePhase === "breakthrough") {
+    if (this.gamePhase === "breakthrough" || this.gamePhase === "forge") {
       return false;
     }
+    const prevElem = this.weaponSystem.activeSlot.config.element;
     const changed = this.weaponSystem.switchToSlot(slotIndex);
     if (changed) {
-      this.emitAudioEvent({ type: "ui_click" });
+      const nextElem = this.weaponSystem.activeSlot.config.element;
+      const triggeredGen = this.tryTriggerGenerationOnSwitch(prevElem, nextElem);
+      if (!triggeredGen) {
+        this.emitAudioEvent({ type: "ui_click" });
+      }
     }
     return changed;
+  }
+
+  /**
+   * Opens the Nine-Heavens Spirit Forge (九霄炼器炉) workshop overlay, pausing combat.
+   */
+  public openForgeWorkshop(stationOrId?: SpiritForgeStationRuntime | string): boolean {
+    if (this.gamePhase !== "playing") {
+      return false;
+    }
+    let station: SpiritForgeStationRuntime | null = null;
+    if (typeof stationOrId === "string") {
+      station = this.currentRoom.forges.find((f) => f.id === stationOrId) ?? null;
+    } else if (stationOrId) {
+      station = stationOrId;
+    } else {
+      station = this.currentRoom.forges[0] ?? null;
+    }
+    if (!station) {
+      return false;
+    }
+    this.activeForgeStation = station;
+    this.spiritForgeSystem.ensureStationOffers(
+      station,
+      this.weaponSystem.activeSlot.config,
+      () => this.rng.next(),
+    );
+    this.gamePhase = "forge";
+    this.player.recoilVx = 0;
+    this.player.recoilVy = 0;
+    this.emitAudioEvent({ type: "ui_click" });
+    this.setBanner(`九霄炼器炉 · 淬炼「${this.weaponSystem.activeSlot.config.name}」`, 2400);
+    return true;
+  }
+
+  public selectForgeOption(optionId: string): boolean {
+    if (this.gamePhase !== "forge" || !this.activeForgeStation) {
+      return false;
+    }
+    const activeWeapon = this.weaponSystem.activeSlot.config;
+    const priceMult = this.getEffectiveForgePriceMultiplier();
+    const res = this.spiritForgeSystem.selectOption(
+      this.activeForgeStation,
+      optionId,
+      activeWeapon,
+      this.coins,
+      priceMult,
+      () => this.rng.next(),
+    );
+    if (!res.ok) {
+      if (res.reason === "insufficient_coins") {
+        this.setBanner("灵石不足，无法进行此项淬炼", 1800);
+      } else if (res.reason === "max_stacks_reached") {
+        this.setBanner("该法器词条已达铭刻上限", 1800);
+      }
+      return false;
+    }
+
+    this.coins = Math.max(0, this.coins - res.costSpent);
+    if (res.capacityChanged) {
+      this.syncWeaponForgeCapacity(activeWeapon.id, res.refillFullAmmo);
+    }
+    this.emitAudioEvent({ type: "forge_temper", kind: res.kind! });
+    this.gameFeel.spawnShockwave(
+      this.activeForgeStation.x,
+      this.activeForgeStation.y,
+      58,
+      "#F5D042",
+      260,
+    );
+    if (res.kind === "infuse_orb" && res.infusedElement) {
+      const elLabel = WUXING_PALETTE[res.infusedElement].label;
+      this.setBanner(
+        `灵珠灌注成功！「${activeWeapon.name}」铭刻【${elLabel}】副印记 (-${res.costSpent} 灵石)`,
+        2600,
+      );
+    } else if (res.kind === "expand_ammo") {
+      this.setBanner(
+        `灵能拓容成功！「${activeWeapon.name}」备弹上限提升并已回满 (-${res.costSpent} 灵石)`,
+        2400,
+      );
+    } else {
+      this.setBanner(
+        `淬炼铭刻「${res.optionName ?? optionId}」至「${activeWeapon.name}」(-${res.costSpent} 灵石)`,
+        2400,
+      );
+    }
+    return true;
+  }
+
+  public rerollForgeOptions(): boolean {
+    if (this.gamePhase !== "forge" || !this.activeForgeStation) {
+      return false;
+    }
+    const activeWeapon = this.weaponSystem.activeSlot.config;
+    const priceMult = this.getEffectiveForgePriceMultiplier();
+    const res = this.spiritForgeSystem.rerollStation(
+      this.activeForgeStation,
+      activeWeapon,
+      this.coins,
+      priceMult,
+      () => this.rng.next(),
+    );
+    if (!res.ok) {
+      this.setBanner("灵石不足，无法刷新炉火选项", 1800);
+      return false;
+    }
+    this.coins = Math.max(0, this.coins - res.costSpent);
+    this.emitAudioEvent({ type: "forge_temper", kind: "reroll" });
+    this.setBanner(`重燃炉火！已刷新炼器选项 (-${res.costSpent} 灵石)`, 2000);
+    return true;
+  }
+
+  public closeForgeWorkshop(): boolean {
+    if (this.gamePhase !== "forge") {
+      return false;
+    }
+    this.activeForgeStation = null;
+    this.gamePhase = "playing";
+    this.emitAudioEvent({ type: "ui_click" });
+    return true;
+  }
+
+  private syncWeaponForgeCapacity(weaponId: string, refillFull: boolean): void {
+    const forgeEff = this.spiritForgeSystem.getWeaponForgeEffects(weaponId);
+    this.weaponSystem.applyForgeCapacityUpgrade(weaponId, {
+      expandMultiplier: forgeEff.ammoExpandMultiplier,
+      magazineFlatBonus: forgeEff.magazineSizeBonus,
+      magazineMultiplierBonus: forgeEff.magazineSizeMultiplierBonus,
+      reserveMultiplierBonus: forgeEff.reserveAmmoMultiplierBonus,
+      refillFull,
+    });
+  }
+
+  private getEffectiveForgePriceMultiplier(): number {
+    const discount = Math.min(0.5, Math.max(0, this.modifiers.shopDiscountRatio));
+    return Math.max(0.25, (1 - discount) * this.anomalyModifiers.shopPriceMultiplier);
+  }
+
+  private tryTriggerGenerationOnSwitch(
+    fromElement: ElementType,
+    toElement: ElementType,
+  ): boolean {
+    const inActiveCombat =
+      this.gamePhase === "playing" &&
+      !this.currentRoom.cleared &&
+      this.enemySystem.aliveCount > 0;
+    const res = this.generationEngine.tryTriggerOnWeaponSwitch({
+      fromElement,
+      toElement,
+      inActiveCombat,
+      gamePhase: this.gamePhase,
+    });
+    if (!res.triggered || !res.link) {
+      return false;
+    }
+
+    if (res.instantArmorGrant > 0) {
+      this.player.armor += res.instantArmorGrant;
+    }
+    if (res.instantHealHalfHearts > 0) {
+      if (this.characterConfig.stats.armorOnly) {
+        this.player.armor += Math.max(1, Math.ceil(res.instantHealHalfHearts / 2));
+      } else {
+        this.player.halfHearts = Math.min(
+          this.player.maxHalfHearts,
+          this.player.halfHearts + res.instantHealHalfHearts,
+        );
+      }
+    }
+    if (res.instantMagRefillRatio > 0) {
+      this.weaponSystem.refillActiveMagazineRatio(res.instantMagRefillRatio);
+    }
+
+    const pulseColor = res.link.color ?? WUXING_PALETTE[res.link.toElement].outline;
+    this.emitAudioEvent({ type: "generation_link", linkId: res.link.id });
+    this.gameFeel.spawnShockwave(this.player.x, this.player.y, 64, pulseColor, 260);
+    this.setBanner(`五行相生 · 【${res.link.name}】${res.link.summary}`, 2400);
+    return true;
   }
 
   public setTouchLayout(enabled: boolean): void {
@@ -828,7 +1165,8 @@ export class FloorRunSimulation {
 
   public computeShopOfferPrice(offer: ShopOfferRuntime): number {
     const discount = Math.min(0.5, Math.max(0, this.modifiers.shopDiscountRatio));
-    return Math.max(1, Math.floor(offer.priceCoins * (1 - discount)));
+    const anomalyPrice = Math.max(0.25, this.anomalyModifiers.shopPriceMultiplier);
+    return Math.max(1, Math.floor(offer.priceCoins * (1 - discount) * anomalyPrice));
   }
 
   /**
@@ -943,13 +1281,28 @@ export class FloorRunSimulation {
       }
     }
 
+    // 4b. Nine-Heavens Spirit Forge (range 36px)
+    for (const forge of this.currentRoom.forges) {
+      const dist = Math.hypot(px - forge.x, py - forge.y);
+      if (dist <= 36) {
+        consider(dist, 4, {
+          kind: "forge",
+          forge,
+          hint: {
+            kind: "forge",
+            label: "九霄炼器炉",
+          },
+        });
+      }
+    }
+
     // 5. Active Boss Exit Formation (range 34px)
     const exit = this.currentRoom.exitFormation;
     if (exit && exit.active) {
       const dist = Math.hypot(px - exit.x, py - exit.y);
       if (dist <= 34) {
         let exitLabel = "飞升传送阵 · 破界通关";
-        if (this.floorNumber < this.totalFloors) {
+        if (this.runMode === "endless" || this.floorNumber < this.themeFloorCount) {
           const nextTheme = this.resolveFloorTheme(this.floorNumber + 1);
           exitLabel = `传送阵 · 踏入第${toChineseFloorNumeral(this.floorNumber + 1)}重·${nextTheme.name}`;
         }
@@ -1048,6 +1401,25 @@ export class FloorRunSimulation {
       target.world.setCombatLocked(false);
     }
 
+    // Spawn any chest-mimic ambushes generated by Tower Anomaly `mimicChanceBonus`
+    if (target.mimicAmbushSpawns.length > 0) {
+      const mimicCfg = this.resolveEnemyConfig("enemy_chest_mimic");
+      if (mimicCfg) {
+        const scaling = this.getEffectiveEnemyScaling();
+        for (const m of target.mimicAmbushSpawns) {
+          if (m.spawned) continue;
+          m.spawned = true;
+          this.enemySystem.spawn(
+            `enemy_chest_mimic_${this.nextEntityUid++}`,
+            mimicCfg,
+            m.x,
+            m.y,
+            scaling,
+          );
+        }
+      }
+    }
+
     // Immediately run Fire Crow mimic detection on entering room
     this.updateFireCrowMimicScan();
 
@@ -1084,6 +1456,14 @@ export class FloorRunSimulation {
       return;
     }
 
+    // Spirit Forge workshop pause state: combat frozen; Esc cleanly exits forge back to 'playing'
+    if (this.gamePhase === "forge") {
+      if (input.pausePressed) {
+        this.closeForgeWorkshop();
+      }
+      return;
+    }
+
     if (input.pausePressed) {
       this.togglePause();
       return;
@@ -1096,6 +1476,10 @@ export class FloorRunSimulation {
     this.elapsedSec += dtSec;
     this.spikeCycleMs += dtMs;
     this.playerAnimTimeMs += dtMs;
+    this.generationEngine.step(dtMs);
+    if (this.blankCooldownRemainingMs > 0) {
+      this.blankCooldownRemainingMs = Math.max(0, this.blankCooldownRemainingMs - dtMs);
+    }
     if (this.frostCloneCooldownMs > 0) {
       this.frostCloneCooldownMs = Math.max(0, this.frostCloneCooldownMs - dtMs);
     }
@@ -1133,14 +1517,22 @@ export class FloorRunSimulation {
     // Step pending wave spawns
     this.stepPendingWaveSpawns(dtMs);
 
-    // Weapon switching
+    // Weapon switching (triggers WuXing Generation Cycle in active combat!)
     if (input.weaponSlotPressed !== null) {
+      const prevElem = this.weaponSystem.activeSlot.config.element;
       if (this.weaponSystem.switchToSlot(input.weaponSlotPressed)) {
-        this.emitAudioEvent({ type: "ui_click" });
+        const nextElem = this.weaponSystem.activeSlot.config.element;
+        if (!this.tryTriggerGenerationOnSwitch(prevElem, nextElem)) {
+          this.emitAudioEvent({ type: "ui_click" });
+        }
       }
     } else if (input.weaponWheelDelta !== 0) {
+      const prevElem = this.weaponSystem.activeSlot.config.element;
       if (this.weaponSystem.switchByDelta(input.weaponWheelDelta > 0 ? 1 : -1)) {
-        this.emitAudioEvent({ type: "ui_click" });
+        const nextElem = this.weaponSystem.activeSlot.config.element;
+        if (!this.tryTriggerGenerationOnSwitch(prevElem, nextElem)) {
+          this.emitAudioEvent({ type: "ui_click" });
+        }
       }
     }
 
@@ -1158,79 +1550,91 @@ export class FloorRunSimulation {
       this.handleActiveItemPress();
     }
 
-    // Blank trigger (Q - 破阵符, allowed anytime including mid-roll)
+    // Blank trigger (Q - 破阵符, allowed anytime including mid-roll; respects anomaly blankCooldownBonus)
     if (input.blankPressed) {
-      const synEffects = this.synergyEngine.effects;
-      const blankRadius = 360 + synEffects.blankRadiusBonusPx;
-      const res = this.blankSystem.trigger({
-        originX: this.player.x,
-        originY: this.player.y,
-        projectilePool: this.projectilePool,
-        enemies: this.enemySystem.allEnemies,
-        secretWallHost: this.currentRoom.world,
-        consumeBlank: true,
-        canOpenSecret: true,
-        effectRadiusPx: blankRadius,
-      });
-      if (res.triggered) {
-        this.emitAudioEvent({ type: "blank" });
-        this.gameFeel.spawnShockwave(this.player.x, this.player.y, Math.min(340, blankRadius * 0.72), "#38BDF8", 280);
-        this.gameFeel.triggerDirectionalShake(0, 1, 5, 140);
-
-        // Synergy blank damage to affected enemies
-        if (synEffects.blankDamage > 0 && res.affectedEnemyIds.length > 0) {
-          const hitSet = new Set(res.affectedEnemyIds);
-          for (const enemy of this.enemySystem.allEnemies) {
-            if (!enemy.alive || !hitSet.has(enemy.id)) continue;
-            const died = enemy.takeDamage(synEffects.blankDamage);
-            if (died) {
-              this.onEnemyDefeated(enemy);
-            }
-          }
-        }
-
-        // Cultivation art: `blank_thunder_strike` calls lightning down on enemies in range
-        const cultEffects = this.cultivationSystem.effects;
-        if (cultEffects.blankThunderDamage > 0) {
-          const strikeRadius = cultEffects.blankThunderRadiusPx;
-          let struckCount = 0;
-          for (const enemy of this.enemySystem.allEnemies) {
-            if (!enemy.alive || enemy.isMimicDisguised) continue;
-            const dist = Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y);
-            if (strikeRadius > 0 && dist > strikeRadius) continue;
-            struckCount += 1;
-            this.activeLightningVfx.push({
-              x: enemy.x,
-              y: enemy.y,
-              color: "#FDE047",
-              remainingMs: 240,
-              totalMs: 240,
-            });
-            this.gameFeel.spawnShockwave(enemy.x, enemy.y, 34, "#F5D042", 200);
-            const died = enemy.takeDamage(cultEffects.blankThunderDamage);
-            this.activeItemSystem.addDamageCharge(cultEffects.blankThunderDamage);
-            if (died) {
-              this.onEnemyDefeated(enemy);
-            }
-          }
-          if (struckCount > 0) {
-            this.emitAudioEvent({ type: "element_reaction", reactionId: "blank_thunder" });
-            this.gameFeel.triggerDirectionalShake(0, 1, 4.5, 120);
-          }
-        }
-
-        // Blank disperses nearby Poison Mist for 6s
-        const dispersed = this.currentRoom.terrainSystem.dispersePoisonMistInRadius(
-          this.player.x,
-          this.player.y,
-          140,
-          6000,
+      if (this.blankCooldownRemainingMs > 0) {
+        this.setBanner(
+          `破阵符天劫压制冷却中 (${(this.blankCooldownRemainingMs / 1000).toFixed(1)}s)`,
+          1200,
         );
-        if (res.openedSecretWalls > 0) {
-          this.syncOpenedSecretNeighborDoors(this.currentRoom);
-          this.setBanner("破阵符震开灵脉暗门！隐秘洞府已现", 2600);
-        } else if (dispersed > 0) {
-          this.setBanner("破阵符震散周边毒瘴！", 1800);
+      } else {
+        const synEffects = this.synergyEngine.effects;
+        const blankRadius = 360 + synEffects.blankRadiusBonusPx;
+        const res = this.blankSystem.trigger({
+          originX: this.player.x,
+          originY: this.player.y,
+          projectilePool: this.projectilePool,
+          enemies: this.enemySystem.allEnemies,
+          secretWallHost: this.currentRoom.world,
+          consumeBlank: true,
+          canOpenSecret: true,
+          effectRadiusPx: blankRadius,
+        });
+        if (res.triggered) {
+          if (this.anomalyModifiers.blankCooldownBonusSec > 0) {
+            this.blankCooldownRemainingMs = Math.round(
+              this.anomalyModifiers.blankCooldownBonusSec * 1000,
+            );
+          }
+          this.emitAudioEvent({ type: "blank" });
+          this.gameFeel.spawnShockwave(this.player.x, this.player.y, Math.min(340, blankRadius * 0.72), "#38BDF8", 280);
+          this.gameFeel.triggerDirectionalShake(0, 1, 5, 140);
+
+          // Synergy blank damage to affected enemies
+          if (synEffects.blankDamage > 0 && res.affectedEnemyIds.length > 0) {
+            const hitSet = new Set(res.affectedEnemyIds);
+            for (const enemy of this.enemySystem.allEnemies) {
+              if (!enemy.alive || !hitSet.has(enemy.id)) continue;
+              const died = enemy.takeDamage(synEffects.blankDamage);
+              if (died) {
+                this.onEnemyDefeated(enemy);
+              }
+            }
+          }
+
+          // Cultivation art: `blank_thunder_strike` calls lightning down on enemies in range
+          const cultEffects = this.cultivationSystem.effects;
+          if (cultEffects.blankThunderDamage > 0) {
+            const strikeRadius = cultEffects.blankThunderRadiusPx;
+            let struckCount = 0;
+            for (const enemy of this.enemySystem.allEnemies) {
+              if (!enemy.alive || enemy.isMimicDisguised) continue;
+              const dist = Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y);
+              if (strikeRadius > 0 && dist > strikeRadius) continue;
+              struckCount += 1;
+              this.activeLightningVfx.push({
+                x: enemy.x,
+                y: enemy.y,
+                color: "#FDE047",
+                remainingMs: 240,
+                totalMs: 240,
+              });
+              this.gameFeel.spawnShockwave(enemy.x, enemy.y, 34, "#F5D042", 200);
+              const died = enemy.takeDamage(cultEffects.blankThunderDamage);
+              this.activeItemSystem.addDamageCharge(cultEffects.blankThunderDamage);
+              if (died) {
+                this.onEnemyDefeated(enemy);
+              }
+            }
+            if (struckCount > 0) {
+              this.emitAudioEvent({ type: "element_reaction", reactionId: "blank_thunder" });
+              this.gameFeel.triggerDirectionalShake(0, 1, 4.5, 120);
+            }
+          }
+
+          // Blank disperses nearby Poison Mist for 6s
+          const dispersed = this.currentRoom.terrainSystem.dispersePoisonMistInRadius(
+            this.player.x,
+            this.player.y,
+            140,
+            6000,
+          );
+          if (res.openedSecretWalls > 0) {
+            this.syncOpenedSecretNeighborDoors(this.currentRoom);
+            this.setBanner("破阵符震开灵脉暗门！隐秘洞府已现", 2600);
+          } else if (dispersed > 0) {
+            this.setBanner("破阵符震散周边毒瘴！", 1800);
+          }
         }
       }
     }
@@ -1238,6 +1642,9 @@ export class FloorRunSimulation {
     // Context interact (E): unified single-source interactable resolution
     if (input.interactPressed && !this.dodgeRoll.isRolling) {
       this.handleInteractPress();
+      if (this.gamePhase !== "playing") {
+        return;
+      }
     }
 
     // Normalize WASD / analog touch stick movement
@@ -1327,10 +1734,13 @@ export class FloorRunSimulation {
       }
     }
 
+    const genEff = this.generationEngine.getActiveEffects();
     const baseSpeed =
       this.characterConfig.stats.moveSpeedPxPerSec *
       this.modifiers.moveSpeedMultiplier *
       (1 + this.cultivationSystem.effects.moveSpeedBonus) *
+      genEff.moveSpeedMultiplier *
+      this.anomalyModifiers.playerMoveSpeedMultiplier *
       terrainSpeedMult;
 
     let vx = 0;
@@ -1381,7 +1791,9 @@ export class FloorRunSimulation {
           this.currentRoom.world.isOverSpikes(this.player.x, this.player.y) &&
           this.player.hurtInvulnMs <= 0
         ) {
-          this.applyPlayerDamage(1);
+          this.applyPlayerDamage(
+            Math.max(1, Math.round(1 * this.anomalyModifiers.hazardDamageMultiplier)),
+          );
         }
         if (
           this.currentRoom.world.isCompletelySafeFloor(this.player.x, this.player.y, halfW, halfH)
@@ -1460,9 +1872,22 @@ export class FloorRunSimulation {
 
       const synEff = this.synergyEngine.effects;
       const cultEff = this.cultivationSystem.effects;
+      const genLinkEff = this.generationEngine.getActiveEffects();
+      const forgeEff = this.spiritForgeSystem.getWeaponForgeEffects(shot.weapon.id);
       const cultPierce = resolveElementScopedBonus(cultEff.projectilePierceBonus, shot.weapon.element);
       const cultBounce = resolveElementScopedBonus(cultEff.projectileBounceBonus, shot.weapon.element);
       const chargeDmgMult = shot.chargeDamageMultiplier ?? 1;
+      const combinedSpawnDmgMult = chargeDmgMult * forgeEff.damageMultiplier;
+      const infusedElem = forgeEff.infusedElement;
+      const secondaryMark =
+        infusedElem && infusedElem !== shot.weapon.element
+          ? {
+              element: infusedElem,
+              durationMs: forgeEff.infusedMarkDurationMs,
+              stacks: 1,
+            }
+          : null;
+
       for (const angleRad of shot.anglesRad) {
         const spawned = this.projectilePool.acquire({
           config: shot.projectileConfig,
@@ -1471,15 +1896,33 @@ export class FloorRunSimulation {
           y: muzzle.muzzleWorldY,
           angleRad,
           speedOverride:
-            shot.projectileConfig.speedPxPerSec * this.modifiers.projectileSpeedMultiplier,
+            shot.projectileConfig.speedPxPerSec *
+            this.modifiers.projectileSpeedMultiplier *
+            forgeEff.projectileSpeedMultiplier,
           damageOverride:
-            chargeDmgMult !== 1 ? shot.projectileConfig.damage * chargeDmgMult : undefined,
+            combinedSpawnDmgMult !== 1
+              ? shot.projectileConfig.damage * combinedSpawnDmgMult
+              : undefined,
+          infusedElement: infusedElem,
+          secondaryElementMark: secondaryMark,
+          forgeCounterMultiplierBonus: forgeEff.counterMultiplierBonus,
+          forgeReactionDamageBonus: forgeEff.reactionDamageBonus,
+          forgeShieldBreakBonus: forgeEff.shieldBreakBonus,
+          forgeCritAmmoRefundChance: forgeEff.critAmmoRefundChance,
         });
         if (spawned) {
           spawned.remainingPierce +=
-            this.modifiers.projectilePierceBonus + synEff.projectilePierceBonus + cultPierce;
+            this.modifiers.projectilePierceBonus +
+            synEff.projectilePierceBonus +
+            cultPierce +
+            genLinkEff.pierceBonus +
+            forgeEff.projectilePierceBonus;
           spawned.remainingBounces +=
-            this.modifiers.projectileBounceBonus + synEff.projectileBounceBonus + cultBounce;
+            this.modifiers.projectileBounceBonus +
+            synEff.projectileBounceBonus +
+            cultBounce +
+            genLinkEff.bounceBonus +
+            forgeEff.projectileBounceBonus;
           spawned.homingStrengthDegPerSec += this.modifiers.homingStrengthDegPerSec;
         }
       }
@@ -1677,6 +2120,8 @@ export class FloorRunSimulation {
   public buildHudSnapshot(): HudStateSnapshot {
     const weapons: WeaponSlotSnapshot[] = this.weaponSystem.allSlots.map((slot, idx) => {
       const isActive = idx === this.weaponSystem.activeSlotIndex;
+      const infusedElement = this.spiritForgeSystem.getWeaponInfusedElement(slot.config.id);
+      const affixCount = this.spiritForgeSystem.getWeaponAffixCount(slot.config.id);
       if (slot.isOverheatWeapon) {
         return {
           id: slot.config.id,
@@ -1693,6 +2138,8 @@ export class FloorRunSimulation {
             ? Math.min(1, Math.max(0, 1 - slot.heat / 100))
             : 0,
           isActive,
+          infusedElement,
+          affixCount,
         };
       }
       const isReloading = isActive && this.weaponSystem.isReloading;
@@ -1703,7 +2150,7 @@ export class FloorRunSimulation {
         artifactForm: slot.config.artifactForm,
         spriteId: slot.config.spriteId,
         magAmmo: slot.magazineAmmo,
-        magSize: slot.config.magazineSize,
+        magSize: slot.maxMagazineSize,
         reserveAmmo: slot.reserveAmmo,
         infiniteAmmo: slot.config.infiniteAmmo,
         isReloading,
@@ -1711,24 +2158,51 @@ export class FloorRunSimulation {
           ? Math.min(1, Math.max(0, this.weaponSystem.reloadProgress))
           : 0,
         isActive,
+        infusedElement,
+        affixCount,
       };
     });
 
-    const aliveBoss = this.enemySystem.getAliveBoss();
-    const boss: BossHudSnapshot | null = aliveBoss
-      ? {
-          id: aliveBoss.config.id,
-          name: aliveBoss.config.name,
-          element: aliveBoss.config.element,
-          hp: Math.ceil(aliveBoss.hp),
-          maxHp: Math.ceil(aliveBoss.maxHp),
-          shieldHp: Math.ceil(aliveBoss.shieldHp),
-          shieldMaxHp: aliveBoss.maxShieldHp,
-          shieldElement: aliveBoss.shieldHp > 0 ? aliveBoss.shieldElement : null,
-          phaseIndex: aliveBoss.phaseIndex,
-          totalPhases: aliveBoss.totalPhases,
-        }
-      : null;
+    const aliveBosses = this.enemySystem.getAliveBosses();
+    let boss: BossHudSnapshot | null = null;
+    if (aliveBosses.length === 1) {
+      const aliveBoss = aliveBosses[0]!;
+      boss = {
+        id: aliveBoss.config.id,
+        name: aliveBoss.config.name,
+        element: aliveBoss.config.element,
+        hp: Math.ceil(aliveBoss.hp),
+        maxHp: Math.ceil(aliveBoss.maxHp),
+        shieldHp: Math.ceil(aliveBoss.shieldHp),
+        shieldMaxHp: aliveBoss.maxShieldHp,
+        shieldElement: aliveBoss.shieldHp > 0 ? aliveBoss.shieldElement : null,
+        phaseIndex: aliveBoss.phaseIndex,
+        totalPhases: aliveBoss.totalPhases,
+      };
+    } else if (aliveBosses.length > 1) {
+      const primary = aliveBosses[0]!;
+      const shielded = aliveBosses.find((b) => b.shieldHp > 0) ?? primary;
+      let totalHp = 0;
+      let totalMaxHp = 0;
+      let maxPhase = 0;
+      for (const b of aliveBosses) {
+        totalHp += Math.ceil(b.hp);
+        totalMaxHp += Math.ceil(b.maxHp);
+        maxPhase = Math.max(maxPhase, b.phaseIndex);
+      }
+      boss = {
+        id: primary.config.id,
+        name: aliveBosses.map((b) => b.config.name).join(" & "),
+        element: primary.config.element,
+        hp: totalHp,
+        maxHp: totalMaxHp,
+        shieldHp: Math.ceil(shielded.shieldHp),
+        shieldMaxHp: shielded.maxShieldHp,
+        shieldElement: shielded.shieldHp > 0 ? shielded.shieldElement : null,
+        phaseIndex: maxPhase,
+        totalPhases: primary.totalPhases,
+      };
+    }
 
     const minimapRooms: MinimapRoomSnapshot[] = [];
     for (const roomState of this.rooms.values()) {
@@ -1782,7 +2256,15 @@ export class FloorRunSimulation {
         elapsedSec: Math.round(this.elapsedSec * 10) / 10,
         flawlessBoss: this.flawlessBoss,
       },
-      hub: this.gamePhase === "hub" ? this.metaManager.buildHubSnapshot(this.bundle) : null,
+      hub:
+        this.gamePhase === "hub"
+          ? this.metaManager.buildHubSnapshot(this.bundle, {
+              selectedRunMode: this.runMode,
+              dailyDateKey: this.dailyDateKey,
+              dailySeed: this.dailySeed,
+              dailyAnomalies: this.getDailyAnomaliesPreview(),
+            })
+          : null,
       activeSynergies: this.synergyEngine.toBadges(),
       curseLevel: this.curseLevel,
       audioMuted: this.audioMuted,
@@ -1795,6 +2277,19 @@ export class FloorRunSimulation {
       breakthrough:
         this.gamePhase === "breakthrough"
           ? this.cultivationSystem.toBreakthroughSnapshot()
+          : null,
+      runMode: this.runMode,
+      activeGenerationLink: this.generationEngine.toSnapshot(),
+      activeAnomalies: this.activeAnomalies.map(toTowerAnomalySnapshot),
+      forge:
+        this.gamePhase === "forge" && this.activeForgeStation
+          ? this.spiritForgeSystem.buildSnapshot(
+              this.activeForgeStation,
+              this.weaponSystem.activeSlot.config,
+              this.coins,
+              this.getEffectiveForgePriceMultiplier(),
+              () => this.rng.next(),
+            )
           : null,
     };
   }
@@ -1832,6 +2327,7 @@ export class FloorRunSimulation {
         this.player.dead = true;
         this.gamePhase = "gameover";
         this.settleCurrentRunRewards();
+        this.recordModeRunEnd(false);
         this.emitAudioEvent({ type: "gameover" });
       }
       return;
@@ -1843,6 +2339,7 @@ export class FloorRunSimulation {
       this.player.dead = true;
       this.gamePhase = "gameover";
       this.settleCurrentRunRewards();
+      this.recordModeRunEnd(false);
       this.emitAudioEvent({ type: "gameover" });
       return;
     }
@@ -1852,6 +2349,7 @@ export class FloorRunSimulation {
       this.player.dead = true;
       this.gamePhase = "gameover";
       this.settleCurrentRunRewards();
+      this.recordModeRunEnd(false);
       this.emitAudioEvent({ type: "gameover" });
     }
   }
@@ -1922,8 +2420,12 @@ export class FloorRunSimulation {
   }
 
   private initializeRun(seed: number | string, initOpts?: { enterHub?: boolean }): void {
-    this.rng = createSeededRng(seed);
-    this.floorNumber = this.initialFloorNumber;
+    const effectiveSeed = this.runMode === "daily" ? this.dailySeed : seed;
+    this.rng = createSeededRng(effectiveSeed);
+    this.floorNumber =
+      this.runMode === "endless"
+        ? Math.max(1, this.initialFloorNumber)
+        : Math.max(1, Math.min(this.themeFloorCount, this.initialFloorNumber));
     this.currentFloorTheme = this.resolveFloorTheme(this.floorNumber);
     this.tickCounter = 0;
     this.nextEntityUid = 1;
@@ -1935,6 +2437,10 @@ export class FloorRunSimulation {
     this.frostCloneCooldownMs = 0;
     this.critAmmoRefundCooldownMs = 0;
     this.killArmorCooldownMs = 0;
+    this.blankCooldownRemainingMs = 0;
+    this.isCurrentFloorDoubleBoss = false;
+    this.activeForgeStation = null;
+    this.dailyRecordSettled = false;
     this.roomsCleared = 0;
     this.enemiesDefeated = 0;
     this.flawlessBoss = false;
@@ -1957,6 +2463,8 @@ export class FloorRunSimulation {
     this.ownedPassiveItems.length = 0;
     this.reactionModifiers.length = 0;
     this.pendingAudioEvents.length = 0;
+    this.activeAnomalies = [];
+    this.anomalyModifiers = NEUTRAL_TOWER_ANOMALY_MODIFIERS;
 
     const blessings = this.metaManager.getActiveBlessings();
 
@@ -2066,6 +2574,11 @@ export class FloorRunSimulation {
       this.bundle.cultivationArts,
       () => this.rng.next(),
     );
+    this.generationEngine = new GenerationCycleEngine(this.bundle.forgeAffixes);
+    this.spiritForgeSystem = new SpiritForgeSystem(this.bundle.forgeAffixes);
+
+    // Resolve floor Tower Anomalies before building rooms & applying floor-start bonuses
+    this.refreshFloorAnomalies();
 
     this.keys = this.characterConfig.stats.startingKeys + blessings.startingKeysBonus;
     this.coins = this.characterConfig.stats.startingCoins + blessings.startingCoinsBonus;
@@ -2098,10 +2611,16 @@ export class FloorRunSimulation {
       }
     }
 
-    // Evaluate initial synergies & apply floor-start synergy blank bonuses
+    // Evaluate initial synergies & apply floor-start synergy + anomaly blank bonuses
     this.recalculateSynergies(false);
-    if (this.synergyEngine.effects.extraBlankOnFloorStart > 0) {
-      this.blankSystem.addBlanks(this.synergyEngine.effects.extraBlankOnFloorStart);
+    const anomalyExtraBlanks =
+      this.anomalyModifiers.blankCooldownBonusSec < 0
+        ? Math.max(1, Math.round(-this.anomalyModifiers.blankCooldownBonusSec))
+        : 0;
+    if (this.synergyEngine.effects.extraBlankOnFloorStart + anomalyExtraBlanks > 0) {
+      this.blankSystem.addBlanks(
+        this.synergyEngine.effects.extraBlankOnFloorStart + anomalyExtraBlanks,
+      );
     }
 
     // Initialize Fire Crow familiar if character / passive grants it
@@ -2121,12 +2640,22 @@ export class FloorRunSimulation {
     }
 
     this.enterRoom(this.layout.startRoomId);
-    if (!initOpts?.enterHub && this.floorNumber > 1) {
-      this.metaManager.recordFloorReached(this.floorNumber);
-      this.setBanner(
-        `第${toChineseFloorNumeral(this.floorNumber)}重 · ${this.currentFloorTheme.name}（${this.currentFloorTheme.subtitle}）`,
-        3200,
-      );
+    if (!initOpts?.enterHub) {
+      if (this.runMode === "endless") {
+        this.metaManager.recordEndlessFloorReached(this.floorNumber);
+      } else if (this.floorNumber > 1) {
+        this.metaManager.recordFloorReached(this.floorNumber);
+      }
+      if (this.floorNumber > 1 || this.activeAnomalies.length > 0) {
+        const anomalySuffix =
+          this.activeAnomalies.length > 0
+            ? ` · 异象【${this.activeAnomalies.map((a) => a.name).join(" / ")}】`
+            : "";
+        this.setBanner(
+          `第${toChineseFloorNumeral(this.floorNumber)}重 · ${this.currentFloorTheme.name}${anomalySuffix}`,
+          3200,
+        );
+      }
     }
     if (initOpts?.enterHub) {
       this.bannerText = null;
@@ -2163,7 +2692,9 @@ export class FloorRunSimulation {
     const chests: SpiritChestRuntime[] = [];
     const shopOffers: ShopOfferRuntime[] = [];
     const altars: DaoAltarRuntime[] = [];
+    const forges: SpiritForgeStationRuntime[] = [];
     const pillars: PillarRuntime[] = [];
+    const mimicAmbushSpawns: Array<{ x: number; y: number; spawned: boolean }> = [];
     let exitFormation: ExitFormationRuntime | null = null;
 
     const shopCatalog = this.buildShopCatalog();
@@ -2188,15 +2719,24 @@ export class FloorRunSimulation {
           hitFlashMs: 0,
         });
       } else if (prop.propType === "chest_artifact" || prop.propType === "chest_treasure") {
-        chests.push({
-          id: `chest_${this.nextEntityUid++}`,
-          propType: prop.propType,
-          x: wx,
-          y: wy,
-          locked: prop.locked ?? true,
-          opened: false,
-          jammed: false,
-        });
+        // Tower Anomaly `mimicChanceBonus` may mutate dungeon chests into disguised Chest Mimics!
+        if (
+          this.anomalyModifiers.mimicChanceBonus > 0 &&
+          this.bundle.enemies.has("enemy_chest_mimic") &&
+          this.rng.next() < this.anomalyModifiers.mimicChanceBonus
+        ) {
+          mimicAmbushSpawns.push({ x: wx, y: wy, spawned: false });
+        } else {
+          chests.push({
+            id: `chest_${this.nextEntityUid++}`,
+            propType: prop.propType,
+            x: wx,
+            y: wy,
+            locked: prop.locked ?? true,
+            opened: false,
+            jammed: false,
+          });
+        }
       } else if (prop.propType === "shop_pedestal") {
         const entry = shopCatalog[shopOfferIdx % shopCatalog.length];
         shopOfferIdx += 1;
@@ -2220,6 +2760,10 @@ export class FloorRunSimulation {
           y: wy,
           used: false,
         });
+      } else if (prop.propType === "spirit_forge") {
+        forges.push(
+          this.spiritForgeSystem.createStation(`forge_${this.nextEntityUid++}`, wx, wy),
+        );
       } else if (prop.propType === "pillar") {
         pillars.push({
           x: prop.tileX * s,
@@ -2236,6 +2780,55 @@ export class FloorRunSimulation {
       }
     }
 
+    // Ensure every special room (or start room when ?forge=1 debug mode is enabled) hosts a Nine-Heavens Spirit Forge
+    if (
+      forges.length === 0 &&
+      (node.roomType === "special" || (this.debugForgeInStartRoom && node.roomType === "start"))
+    ) {
+      const centerTx = Math.floor(node.template.widthTiles / 2);
+      const centerTy = Math.floor(node.template.heightTiles / 2);
+      const candidates: Array<[number, number]> =
+        node.roomType === "start"
+          ? [
+              [centerTx + 2, centerTy],
+              [centerTx - 2, centerTy],
+              [centerTx, centerTy - 2],
+              [centerTx, centerTy + 2],
+            ]
+          : [
+              [centerTx, centerTy - 2],
+              [centerTx - 2, centerTy],
+              [centerTx + 2, centerTy],
+              [centerTx, centerTy + 2],
+              [centerTx, centerTy],
+            ];
+      let placedPos: Vec2 | null = null;
+      for (const [tx, ty] of candidates) {
+        if (tx <= 0 || ty <= 0 || tx >= node.template.widthTiles - 1 || ty >= node.template.heightTiles - 1) {
+          continue;
+        }
+        const cx = tx * s + s / 2;
+        const cy = ty * s + s / 2;
+        if (!world.isCompletelySafeFloor(cx, cy, 8, 8)) continue;
+        if (altars.some((a) => Math.hypot(a.x - cx, a.y - cy) < s * 1.4)) continue;
+        if (pillars.some((pl) => cx >= pl.x && cx <= pl.x + pl.widthPx && cy >= pl.y && cy <= pl.y + pl.heightPx)) {
+          continue;
+        }
+        placedPos = { x: cx, y: cy };
+        break;
+      }
+      if (!placedPos) {
+        placedPos = { x: centerTx * s + s / 2, y: Math.max(s * 2, (centerTy - 2) * s + s / 2) };
+      }
+      forges.push(
+        this.spiritForgeSystem.createStation(
+          `forge_${this.nextEntityUid++}`,
+          placedPos.x,
+          placedPos.y,
+        ),
+      );
+    }
+
     const isNonCombatCleared = node.template.waves.length === 0;
 
     return {
@@ -2247,9 +2840,11 @@ export class FloorRunSimulation {
       chests,
       shopOffers,
       altars,
+      forges,
       pillars,
       exitFormation,
       pickups: [],
+      mimicAmbushSpawns,
       visited: false,
       cleared: isNonCombatCleared,
       nextWaveCursor: 0,
@@ -2393,13 +2988,16 @@ export class FloorRunSimulation {
     const s = roomState.world.tileSize;
     const roomEnemyCounts = new Map<string, number>();
 
+    let bossSpawnedInWave = false;
     for (const spawn of wave.spawns) {
       let targetEnemyId = spawn.enemyId;
+      let isDesignatedBossSpawn = false;
       if (roomState.node.roomType === "boss") {
         // Override template boss spawn with the current floor's designated Boss ID
         const templateCfg = this.resolveEnemyConfig(spawn.enemyId);
         if (!templateCfg || templateCfg.isBoss) {
           targetEnemyId = this.currentFloorTheme.bossEnemyId;
+          isDesignatedBossSpawn = true;
         }
       } else if (roomState.node.roomType === "combat" && this.floorNumber > 1) {
         const sampled = this.sampleFloorPoolEnemyId(roomEnemyCounts);
@@ -2410,10 +3008,59 @@ export class FloorRunSimulation {
 
       const cfg = this.resolveEnemyConfig(targetEnemyId);
       if (!cfg) continue;
+
+      const baseX = spawn.tileX * s + s / 2;
+      const baseY = spawn.tileY * s + s / 2;
+
+      if (isDesignatedBossSpawn && !bossSpawnedInWave) {
+        bossSpawnedInWave = true;
+        const triggerDoubleBoss = shouldSpawnDoubleBoss({
+          runMode: this.runMode,
+          floorNumber: this.floorNumber,
+          totalThemeFloors: this.themeFloorCount,
+          config: this.bundle.towerAnomalies,
+          anomalyModifiers: this.anomalyModifiers,
+          rng: () => this.rng.next(),
+        });
+        this.isCurrentFloorDoubleBoss = triggerDoubleBoss;
+
+        if (triggerDoubleBoss) {
+          const coBossId = pickSecondaryCoBossId(
+            cfg.id,
+            this.bundle.floors.floors,
+            () => this.rng.next(),
+          );
+          const coBossCfg = this.resolveEnemyConfig(coBossId) ?? cfg;
+          const minX = s * 2.5;
+          const maxX = Math.max(minX, roomState.world.widthPx - s * 2.5);
+          const leftX = Math.max(minX, Math.min(maxX, baseX - 36));
+          const rightX = Math.max(minX, Math.min(maxX, baseX + 36));
+
+          roomState.pendingSpawns.push({
+            enemyId: cfg.id,
+            x: leftX,
+            y: baseY,
+            delayMs: spawn.delayMs ?? 0,
+          });
+          roomState.pendingSpawns.push({
+            enemyId: coBossCfg.id,
+            x: rightX,
+            y: baseY,
+            delayMs: spawn.delayMs ?? 0,
+            hpFactorOverride: 0.75,
+          });
+          this.setBanner(
+            `双尊同堂！【${cfg.name}】与【${coBossCfg.name}】联袂镇殿！`,
+            3000,
+          );
+          continue;
+        }
+      }
+
       roomState.pendingSpawns.push({
         enemyId: cfg.id,
-        x: spawn.tileX * s + s / 2,
-        y: spawn.tileY * s + s / 2,
+        x: baseX,
+        y: baseY,
         delayMs: spawn.delayMs ?? 0,
       });
     }
@@ -2433,17 +3080,46 @@ export class FloorRunSimulation {
     this.flushReadyPendingSpawns(this.currentRoom);
   }
 
+  private getEffectiveEnemyScaling(hpFactorOverride = 1): {
+    hpMultiplier: number;
+    damageMultiplier: number;
+    moveSpeedMultiplier: number;
+    bulletSpeedMultiplier: number;
+  } {
+    const endlessCycle =
+      this.runMode === "endless"
+        ? resolveEndlessFloorScaling(
+            this.floorNumber,
+            this.themeFloorCount,
+            this.bundle.towerAnomalies,
+          )
+        : null;
+    const cycleHp = endlessCycle ? endlessCycle.hpCycleMultiplier : 1;
+    const cycleDmg = endlessCycle ? endlessCycle.damageCycleMultiplier : 1;
+
+    return {
+      hpMultiplier:
+        this.currentFloorTheme.enemyHpMultiplier *
+        cycleHp *
+        this.anomalyModifiers.enemyHpMultiplier *
+        hpFactorOverride,
+      damageMultiplier:
+        this.currentFloorTheme.enemyDamageMultiplier *
+        cycleDmg *
+        this.anomalyModifiers.enemyDamageMultiplier,
+      moveSpeedMultiplier: this.anomalyModifiers.enemyMoveSpeedMultiplier,
+      bulletSpeedMultiplier: this.anomalyModifiers.enemyBulletSpeedMultiplier,
+    };
+  }
+
   private flushReadyPendingSpawns(roomState: RoomRuntimeState): void {
     const curseEliteChance = this.curseLevel > 0 ? Math.min(0.65, this.curseLevel * 0.14) : 0;
-    const scaling = {
-      hpMultiplier: this.currentFloorTheme.enemyHpMultiplier,
-      damageMultiplier: this.currentFloorTheme.enemyDamageMultiplier,
-    };
     for (let i = roomState.pendingSpawns.length - 1; i >= 0; i--) {
       const item = roomState.pendingSpawns[i]!;
       if (item.delayMs > 0) continue;
       const cfg = this.resolveEnemyConfig(item.enemyId);
       if (cfg) {
+        const scaling = this.getEffectiveEnemyScaling(item.hpFactorOverride ?? 1);
         const spawned = this.enemySystem.spawn(
           `${cfg.id}_${this.nextEntityUid++}`,
           cfg,
@@ -2470,10 +3146,7 @@ export class FloorRunSimulation {
     const allowed = Math.max(0, 4 - currentAdds);
     const toSpawn = Math.min(count, allowed);
     const s = this.currentRoom.world.tileSize;
-    const scaling = {
-      hpMultiplier: this.currentFloorTheme.enemyHpMultiplier,
-      damageMultiplier: this.currentFloorTheme.enemyDamageMultiplier,
-    };
+    const scaling = this.getEffectiveEnemyScaling();
 
     for (let i = 0; i < toSpawn; i++) {
       const angle = (i / Math.max(1, toSpawn)) * Math.PI * 2 + Math.PI / 4;
@@ -2534,7 +3207,11 @@ export class FloorRunSimulation {
       // Combat room clear drop reward
       const cx = room.world.widthPx / 2;
       const cy = room.world.heightPx / 2;
-      this.spawnPickup(room, "item_spirit_stone", cx, cy, this.rng.int(4, 8));
+      const roomCoins = Math.max(
+        1,
+        Math.round(this.rng.int(4, 8) * this.anomalyModifiers.coinDropMultiplier),
+      );
+      this.spawnPickup(room, "item_spirit_stone", cx, cy, roomCoins);
       if (this.rng.next() < 0.35) {
         this.spawnPickup(room, "item_jade_key", cx + 18, cy, 1);
       } else if (this.rng.next() < 0.4) {
@@ -2591,7 +3268,11 @@ export class FloorRunSimulation {
       }
     }
 
-    const coinReward = this.rng.int(bossCfg.lootTable.coinMin, bossCfg.lootTable.coinMax);
+    const rawCoinReward = this.rng.int(bossCfg.lootTable.coinMin, bossCfg.lootTable.coinMax);
+    const coinReward =
+      rawCoinReward > 0
+        ? Math.max(1, Math.round(rawCoinReward * this.anomalyModifiers.coinDropMultiplier))
+        : 0;
     if (coinReward > 0) {
       this.spawnPickup(room, "item_spirit_stone", cx + 24, cy - 10, coinReward);
     }
@@ -2703,6 +3384,11 @@ export class FloorRunSimulation {
       this.blankSystem.addBlanks(1);
       this.setBanner("参悟悟道古坛！气血/罡气回复并获破阵符 +1", 2600);
       this.gameFeel.spawnShockwave(altar.x, altar.y, 56, WUXING_PALETTE.wood.outline, 260);
+      return target;
+    }
+
+    if (target.kind === "forge") {
+      this.openForgeWorkshop(target.forge);
       return target;
     }
 
@@ -2819,18 +3505,21 @@ export class FloorRunSimulation {
   }
 
   private activateExitFormation(): void {
-    if (this.floorNumber < this.totalFloors) {
+    if (this.runMode === "endless" || this.floorNumber < this.themeFloorCount) {
       this.advanceToNextFloor();
       return;
     }
     this.gamePhase = "victory";
     this.settleCurrentRunRewards();
     this.metaManager.recordFloorReached(this.floorNumber);
+    this.recordModeRunEnd(true);
     this.emitAudioEvent({ type: "victory" });
     this.setBanner(
-      this.totalFloors > 1
-        ? `飞升破界！通关全部${toChineseFloorNumeral(this.totalFloors)}重秘境！`
-        : "破界通关第一重秘境！",
+      this.runMode === "daily"
+        ? `每日天劫试炼通关！(${this.dailyDateKey})`
+        : this.themeFloorCount > 1
+          ? `飞升破界！通关全部${toChineseFloorNumeral(this.themeFloorCount)}重秘境！`
+          : "破界通关第一重秘境！",
       4000,
     );
   }
@@ -3069,22 +3758,39 @@ export class FloorRunSimulation {
   private getWeaponStatModifiers(): WeaponStatModifiers {
     const syn = this.synergyEngine.effects;
     const cult = this.cultivationSystem.effects;
-    const activeElem = this.weaponSystem.activeSlot.config.element;
+    const gen = this.generationEngine.getActiveEffects();
+    const activeSlot = this.weaponSystem.activeSlot;
+    const activeElem = activeSlot.config.element;
+    const forge = this.spiritForgeSystem.getWeaponForgeEffects(activeSlot.config.id);
     const cultFireRate = resolveElementScopedBonus(cult.fireRateBonus, activeElem);
     const cultExtraProj = Math.max(0, Math.round(resolveElementScopedBonus(cult.extraProjectiles, activeElem)));
     return {
-      reloadTimeMultiplier: this.modifiers.reloadTimeMultiplier * syn.reloadTimeMultiplier,
-      spreadMultiplier: this.modifiers.spreadMultiplier,
+      reloadTimeMultiplier:
+        this.modifiers.reloadTimeMultiplier *
+        syn.reloadTimeMultiplier *
+        gen.reloadTimeMultiplier *
+        forge.reloadTimeMultiplier,
+      spreadMultiplier: this.modifiers.spreadMultiplier * forge.spreadMultiplier,
       fireRateMultiplier:
-        this.modifiers.fireRateMultiplier * syn.fireRateMultiplier * (1 + cultFireRate),
-      extraProjectiles: cultExtraProj,
+        this.modifiers.fireRateMultiplier *
+        syn.fireRateMultiplier *
+        (1 + cultFireRate) *
+        gen.fireRateMultiplier *
+        forge.fireRateMultiplier,
+      extraProjectiles: cultExtraProj + gen.extraProjectiles + forge.extraProjectiles,
+      noAmmoConsume: gen.noAmmoConsume,
     };
   }
 
-  private getEffectiveElementalBonuses(): CharacterElementalBonuses {
+  private getEffectiveElementalBonuses(extra?: {
+    counterMultiplierBonus?: number;
+    reactionDamageBonus?: number;
+    shieldBreakBonus?: number;
+  }): CharacterElementalBonuses {
     const base = this.characterConfig.elementalBonuses;
     const syn = this.synergyEngine.effects;
     const cult = this.cultivationSystem.effects;
+    const gen = this.generationEngine.getActiveEffects();
 
     const mergedByElem: Partial<Record<WuXingElement, number>> = {
       ...(base.damageBonusByElement ?? {}),
@@ -3101,13 +3807,21 @@ export class FloorRunSimulation {
       counterMultiplierBonus:
         (base.counterMultiplierBonus ?? 0) +
         this.modifiers.counterMultiplierBonus +
-        cult.counterMultiplierBonus,
+        cult.counterMultiplierBonus +
+        gen.counterMultiplierBonus +
+        (extra?.counterMultiplierBonus ?? 0),
       reactionDamageBonus:
         (base.reactionDamageBonus ?? 0) +
         this.modifiers.reactionDamageBonus +
         syn.reactionDamageBonus +
-        cult.reactionDamageBonus,
-      shieldBreakBonus: (base.shieldBreakBonus ?? 0) + syn.shieldBreakBonus,
+        cult.reactionDamageBonus +
+        gen.reactionDamageBonus +
+        this.anomalyModifiers.reactionDamageBonus +
+        (extra?.reactionDamageBonus ?? 0),
+      shieldBreakBonus:
+        (base.shieldBreakBonus ?? 0) +
+        syn.shieldBreakBonus +
+        (extra?.shieldBreakBonus ?? 0),
     };
   }
 
@@ -3203,7 +3917,7 @@ export class FloorRunSimulation {
         enemy.awakenMimic();
       }
       const elemDmg = this.elementEngine.computeElementalDamage({
-        baseDamage: 45,
+        baseDamage: 45 * this.anomalyModifiers.hazardDamageMultiplier,
         attackElement: "fire",
         targetElement: enemy.element,
         attackerBonuses: this.getEffectiveElementalBonuses(),
@@ -3253,7 +3967,9 @@ export class FloorRunSimulation {
       this.player.hurtInvulnMs <= 0 &&
       Math.hypot(this.player.x - furnace.x, this.player.y - furnace.y) <= 48
     ) {
-      this.applyPlayerDamage(1);
+      this.applyPlayerDamage(
+        Math.max(1, Math.round(1 * this.anomalyModifiers.hazardDamageMultiplier)),
+      );
     }
 
     // Chain-ignite any connected Spirit Oil clusters & detonate Poison Mist within blast radius
@@ -3296,10 +4012,11 @@ export class FloorRunSimulation {
     this.gameFeel.spawnShockwave(x, y, effectiveRadius, WUXING_PALETTE.fire.outline, 240);
     this.gameFeel.triggerDirectionalShake(0, 1, 4, 120);
     this.setBanner("毒瘴爆燃！翠瘴一扫而空", 1800);
+    const scaledHazardDamage = damage * this.anomalyModifiers.hazardDamageMultiplier;
     for (const enemy of this.enemySystem.allEnemies) {
       if (!enemy.alive) continue;
       if (Math.hypot(enemy.x - x, enemy.y - y) <= effectiveRadius + Math.max(enemy.halfW, enemy.halfH)) {
-        const died = enemy.takeDamage(damage);
+        const died = enemy.takeDamage(scaledHazardDamage);
         if (died) {
           this.onEnemyDefeated(enemy);
         }
@@ -3549,11 +4266,26 @@ export class FloorRunSimulation {
     const activeBuffBonus = this.activeItemSystem.getDamageMultiplierBonus(p.config.element);
     const synEffects = this.synergyEngine.effects;
     const cultEffects = this.cultivationSystem.effects;
+    const genEffects = this.generationEngine.getActiveEffects();
+    const anomalyElemBonus = resolveAnomalyPlayerElementDamageBonus(
+      this.anomalyModifiers,
+      p.config.element,
+      p.infusedElement,
+    );
     const totalStatDmgMult =
       this.modifiers.damageMultiplier *
       synEffects.damageMultiplier *
       (1 + activeBuffBonus) *
-      (1 + cultEffects.damageMultiplierBonus.global);
+      (1 + cultEffects.damageMultiplierBonus.global) *
+      genEffects.damageMultiplier *
+      this.anomalyModifiers.playerDamageMultiplier *
+      Math.max(0.25, 1 + anomalyElemBonus);
+
+    const effectiveElementBonuses = this.getEffectiveElementalBonuses({
+      counterMultiplierBonus: p.forgeCounterMultiplierBonus,
+      reactionDamageBonus: p.forgeReactionDamageBonus,
+      shieldBreakBonus: p.forgeShieldBreakBonus,
+    });
 
     for (const enemy of this.enemySystem.allEnemies) {
       if (!enemy.alive || !p.active) continue;
@@ -3590,7 +4322,7 @@ export class FloorRunSimulation {
           baseDamage: pipelineRes.finalDamage,
           attackElement: p.config.element,
           targetElement: enemy.element,
-          attackerBonuses: this.getEffectiveElementalBonuses(),
+          attackerBonuses: effectiveElementBonuses,
           statDamageMultiplier: totalStatDmgMult,
           shield:
             activeShieldElem && enemy.shieldHp > 0
@@ -3656,22 +4388,68 @@ export class FloorRunSimulation {
           this.activeItemSystem.addDamageCharge(elemDamage.bodyDamage);
         }
 
-        // Process WuXing element mark & dual-element reaction (native + synergy bonus element marks)
+        // Process WuXing element marks & dual-element reactions:
+        // 1) Primary projectile mark, 2) Spirit Forge infused secondary mark (enables single-weapon dual reaction!),
+        // 3) Generation Link bonusElementMark, 4) Synergy bonusElementMarks.
         let triggeredReaction = false;
         const triggerBase =
           elemDamage.bodyDamage > 0 ? elemDamage.bodyDamage : elemDamage.rawDamage;
-        if (enemy.alive && p.config.applyElementStatus) {
+        const primaryMark =
+          p.config.applyElementStatus ??
+          (p.secondaryElementMark && p.config.element !== "none"
+            ? { element: p.config.element, durationMs: 4000, stacks: 1 }
+            : null);
+
+        if (enemy.alive && primaryMark) {
           const statusRes = this.elementEngine.processElementStatus({
             targetState: enemy.elementState,
-            incoming: p.config.applyElementStatus,
+            incoming: primaryMark,
             triggerDamage: triggerBase,
-            attackerBonuses: this.getEffectiveElementalBonuses(),
+            attackerBonuses: effectiveElementBonuses,
             reactionModifiers: this.reactionModifiers,
           });
 
           if (statusRes.action === "reacted" && statusRes.reaction) {
             triggeredReaction = true;
             const reactKilled = this.executeReactionEffect(enemy, statusRes.reaction);
+            if (reactKilled) {
+              killed = true;
+            }
+          }
+        }
+
+        if (enemy.alive && p.secondaryElementMark) {
+          const infusedRes = this.elementEngine.processElementStatus({
+            targetState: enemy.elementState,
+            incoming: p.secondaryElementMark,
+            triggerDamage: triggerBase,
+            attackerBonuses: effectiveElementBonuses,
+            reactionModifiers: this.reactionModifiers,
+          });
+          if (infusedRes.action === "reacted" && infusedRes.reaction) {
+            triggeredReaction = true;
+            const reactKilled = this.executeReactionEffect(enemy, infusedRes.reaction);
+            if (reactKilled) {
+              killed = true;
+            }
+          }
+        }
+
+        if (enemy.alive && genEffects.bonusElementMark) {
+          const genMarkRes = this.elementEngine.processElementStatus({
+            targetState: enemy.elementState,
+            incoming: {
+              element: genEffects.bonusElementMark,
+              durationMs: 4000,
+              stacks: 1,
+            },
+            triggerDamage: triggerBase,
+            attackerBonuses: effectiveElementBonuses,
+            reactionModifiers: this.reactionModifiers,
+          });
+          if (genMarkRes.action === "reacted" && genMarkRes.reaction) {
+            triggeredReaction = true;
+            const reactKilled = this.executeReactionEffect(enemy, genMarkRes.reaction);
             if (reactKilled) {
               killed = true;
             }
@@ -3689,7 +4467,7 @@ export class FloorRunSimulation {
                 stacks: 1,
               },
               triggerDamage: triggerBase,
-              attackerBonuses: this.getEffectiveElementalBonuses(),
+              attackerBonuses: effectiveElementBonuses,
               reactionModifiers: this.reactionModifiers,
             });
             if (bonusRes.action === "reacted" && bonusRes.reaction) {
@@ -3702,18 +4480,22 @@ export class FloorRunSimulation {
           }
         }
 
-        // Cultivation art: `crit_ammo_refund` refunds 1 magazine ammo on counter, reaction, charged, or precision hit
+        // Cultivation art + Forge affix: `crit_ammo_refund` refunds 1 magazine ammo on counter/reaction/crit
         const isCounterOrCrit =
           elemDamage.bodyRelation === "counter" ||
           elemDamage.shieldRelation === "counter" ||
           triggeredReaction ||
           p.damage > p.config.damage * 1.1 ||
           this.weaponSystem.activeSlot.config.archetype === "precision";
+        const combinedRefundChance = Math.min(
+          1,
+          cultEffects.critAmmoRefundChance + p.forgeCritAmmoRefundChance,
+        );
         if (
           isCounterOrCrit &&
-          cultEffects.critAmmoRefundChance > 0 &&
+          combinedRefundChance > 0 &&
           this.critAmmoRefundCooldownMs <= 0 &&
-          this.rng.next() < cultEffects.critAmmoRefundChance
+          this.rng.next() < combinedRefundChance
         ) {
           this.weaponSystem.refundActiveMagazineAmmo(1);
           this.critAmmoRefundCooldownMs = cultEffects.critAmmoRefundCooldownMs;
@@ -3806,7 +4588,11 @@ export class FloorRunSimulation {
     if (!enemy.config.isBoss && !enemy.pitFallKilled) {
       const loot = enemy.config.lootTable;
       const baseCoins = this.rng.int(loot.coinMin, loot.coinMax);
-      const coinAmt = enemy.isCursedElite ? Math.ceil(baseCoins * 1.5) : baseCoins;
+      const eliteCoins = enemy.isCursedElite ? Math.ceil(baseCoins * 1.5) : baseCoins;
+      const coinAmt =
+        eliteCoins > 0
+          ? Math.max(1, Math.round(eliteCoins * this.anomalyModifiers.coinDropMultiplier))
+          : 0;
       if (coinAmt > 0) {
         this.spawnPickup(this.currentRoom, "item_spirit_stone", enemy.x, enemy.y, coinAmt);
       }
@@ -4608,7 +5394,9 @@ export class FloorRunSimulation {
     });
 
     if (events.poisonPlayerDamage > 0 && !this.dodgeRoll.isInvulnerable && this.player.hurtInvulnMs <= 0) {
-      this.applyPlayerDamage(events.poisonPlayerDamage);
+      this.applyPlayerDamage(
+        Math.max(1, Math.round(events.poisonPlayerDamage * this.anomalyModifiers.hazardDamageMultiplier)),
+      );
       this.setBanner("毒瘴侵体！气血受损", 1500);
     }
 
@@ -4623,18 +5411,21 @@ export class FloorRunSimulation {
       }
     }
 
+    const hazardMult = this.anomalyModifiers.hazardDamageMultiplier;
+
     // Burning Spirit Oil ticks fire damage + attaches fire mark
     for (const hit of events.oilBurnHits) {
       if (!hit.enemy.alive) continue;
-      const died = hit.enemy.takeDamage(hit.damage);
-      this.activeItemSystem.addDamageCharge(hit.damage);
+      const dmg = hit.damage * hazardMult;
+      const died = hit.enemy.takeDamage(dmg);
+      this.activeItemSystem.addDamageCharge(dmg);
       if (died) {
         this.onEnemyDefeated(hit.enemy);
       } else {
         const st = this.elementEngine.processElementStatus({
           targetState: hit.enemy.elementState,
           incoming: { element: "fire", durationMs: 3000, stacks: 1 },
-          triggerDamage: hit.damage,
+          triggerDamage: dmg,
           attackerBonuses: this.getEffectiveElementalBonuses(),
           reactionModifiers: this.reactionModifiers,
         });
@@ -4648,7 +5439,7 @@ export class FloorRunSimulation {
     // Poison Mist & Spike Array enemy hits
     for (const hit of [...events.poisonEnemyHits, ...events.spikeEnemyHits]) {
       if (!hit.enemy.alive) continue;
-      const died = hit.enemy.takeDamage(hit.damage);
+      const died = hit.enemy.takeDamage(hit.damage * hazardMult);
       if (died) {
         this.onEnemyDefeated(hit.enemy);
       }
@@ -4787,7 +5578,8 @@ export class FloorRunSimulation {
       itemCurse += it.curseDelta ?? 0;
     }
     const synCurse = this.synergyEngine?.effects.curseDelta ?? 0;
-    this.curseLevel = Math.max(0, Math.round(this.baseCurseLevel + itemCurse + synCurse));
+    const anomalyCurse = this.anomalyModifiers?.curseDelta ?? 0;
+    this.curseLevel = Math.max(0, Math.round(this.baseCurseLevel + itemCurse + synCurse + anomalyCurse));
   }
 
   private renderExitFormation(renderer: IRenderer): void {
@@ -5016,6 +5808,44 @@ export class FloorRunSimulation {
           heightPx: 24,
         },
       });
+    }
+
+    // Nine-Heavens Spirit Forges (九霄炼器炉)
+    const forgeFrame = Math.floor(this.tickCounter / 10) % 2;
+    for (const forge of room.forges) {
+      const near = Math.hypot(this.player.x - forge.x, this.player.y - forge.y) <= 36;
+      renderer.drawCircle({
+        x: forge.x,
+        y: forge.y,
+        radius: 14 + Math.sin(this.tickCounter * 0.14) * 2,
+        fillColor: "#F97316",
+        alpha: near ? 0.3 : 0.16,
+      });
+      renderer.drawSprite({
+        spriteId: "spr_prop_spirit_forge",
+        animation: "idle",
+        frameIndex: forgeFrame,
+        x: forge.x,
+        y: forge.y,
+        outlineOverride: near ? PALETTE.ui.accent : undefined,
+        fallbackOverride: {
+          shape: "circle",
+          fillColor: "#D97706",
+          outlineColor: near ? "#F5D042" : "#FB7128",
+          widthPx: 24,
+          heightPx: 24,
+        },
+      });
+      if (near) {
+        renderer.drawRing({
+          x: forge.x,
+          y: forge.y,
+          radius: 16 + Math.sin(this.tickCounter * 0.2) * 2,
+          strokeColor: "#F5D042",
+          lineWidth: 1.5,
+          alpha: 0.9,
+        });
+      }
     }
   }
 
@@ -5281,6 +6111,20 @@ export class FloorRunSimulation {
       fillColor: "#000000",
       alpha: 0.35,
     });
+
+    // Active WuXing Generation Link underfoot pulse ring
+    const activeGenLink = this.generationEngine.activeLinkConfig;
+    if (activeGenLink) {
+      const genColor = activeGenLink.color ?? WUXING_PALETTE[activeGenLink.toElement].outline;
+      renderer.drawRing({
+        x: this.player.x,
+        y: this.player.y + 4,
+        radius: 17 + Math.sin(this.tickCounter * 0.3) * 2.5,
+        strokeColor: genColor,
+        lineWidth: 2,
+        alpha: 0.85,
+      });
+    }
 
     // Sword Ward active aura ring
     if (this.activeItemSystem.isBuffActive) {

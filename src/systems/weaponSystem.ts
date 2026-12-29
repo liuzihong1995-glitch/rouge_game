@@ -3,7 +3,9 @@ import type { ProjectileConfig, WeaponConfig } from "../engine/types/schemas.js"
 export interface WeaponSlotState {
   readonly config: WeaponConfig;
   magazineAmmo: number;
+  maxMagazineSize: number;
   reserveAmmo: number;
+  maxReserveAmmo: number;
   fireCooldownMs: number;
   recoilKickPx: number;
   dynamicSpreadDeg: number;
@@ -29,6 +31,7 @@ export interface WeaponStatModifiers {
   spreadMultiplier?: number;
   fireRateMultiplier?: number;
   extraProjectiles?: number;
+  noAmmoConsume?: boolean;
 }
 
 export interface FiredShotResult {
@@ -76,7 +79,9 @@ export class WeaponSystem {
     this.slots = weapons.map((config) => ({
       config,
       magazineAmmo: config.magazineSize,
+      maxMagazineSize: config.magazineSize,
       reserveAmmo: config.infiniteAmmo ? 0 : config.maxReserveAmmo,
+      maxReserveAmmo: config.infiniteAmmo ? 0 : config.maxReserveAmmo,
       fireCooldownMs: 0,
       recoilKickPx: 0,
       dynamicSpreadDeg: 0,
@@ -121,14 +126,16 @@ export class WeaponSystem {
       // Refill reserve if already owned
       const existing = this.slots.find((s) => s.config.id === config.id);
       if (existing && !existing.config.infiniteAmmo) {
-        existing.reserveAmmo = existing.config.maxReserveAmmo;
+        existing.reserveAmmo = existing.maxReserveAmmo;
       }
       return false;
     }
     this.slots.push({
       config,
       magazineAmmo: config.magazineSize,
+      maxMagazineSize: config.magazineSize,
       reserveAmmo: config.infiniteAmmo ? 0 : config.maxReserveAmmo,
+      maxReserveAmmo: config.infiniteAmmo ? 0 : config.maxReserveAmmo,
       fireCooldownMs: 0,
       recoilKickPx: 0,
       dynamicSpreadDeg: 0,
@@ -156,10 +163,10 @@ export class WeaponSystem {
 
     if (allWeapons) {
       for (const slot of this.slots) {
-        if (slot.config.infiniteAmmo || slot.config.maxReserveAmmo <= 0) continue;
-        const add = Math.max(1, Math.ceil(slot.config.maxReserveAmmo * ratio));
+        if (slot.config.infiniteAmmo || slot.maxReserveAmmo <= 0) continue;
+        const add = Math.max(1, Math.ceil(slot.maxReserveAmmo * ratio));
         const before = slot.reserveAmmo;
-        slot.reserveAmmo = Math.min(slot.config.maxReserveAmmo, slot.reserveAmmo + add);
+        slot.reserveAmmo = Math.min(slot.maxReserveAmmo, slot.reserveAmmo + add);
         totalAdded += slot.reserveAmmo - before;
       }
       return totalAdded;
@@ -167,25 +174,25 @@ export class WeaponSystem {
 
     const active = this.activeSlot;
     const target =
-      !active.config.infiniteAmmo && active.reserveAmmo < active.config.maxReserveAmmo
+      !active.config.infiniteAmmo && active.reserveAmmo < active.maxReserveAmmo
         ? active
         : this.slots.find(
-            (s) => !s.config.infiniteAmmo && s.reserveAmmo < s.config.maxReserveAmmo,
+            (s) => !s.config.infiniteAmmo && s.reserveAmmo < s.maxReserveAmmo,
           );
 
-    if (!target || target.config.maxReserveAmmo <= 0) {
+    if (!target || target.maxReserveAmmo <= 0) {
       return 0;
     }
 
-    const add = Math.max(1, Math.ceil(target.config.maxReserveAmmo * ratio));
+    const add = Math.max(1, Math.ceil(target.maxReserveAmmo * ratio));
     const before = target.reserveAmmo;
-    target.reserveAmmo = Math.min(target.config.maxReserveAmmo, target.reserveAmmo + add);
+    target.reserveAmmo = Math.min(target.maxReserveAmmo, target.reserveAmmo + add);
     return target.reserveAmmo - before;
   }
 
   /**
-   * Refunds ammo directly into the active weapon's current magazine (clamped to magazineSize),
-   * or dissipates heat on overheat weapons. Used by `crit_ammo_refund` cultivation arts.
+   * Refunds ammo directly into the active weapon's current magazine (clamped to maxMagazineSize),
+   * or dissipates heat on overheat weapons. Used by `crit_ammo_refund` cultivation arts & forge affixes.
    */
   public refundActiveMagazineAmmo(amount = 1): number {
     const count = Math.max(0, Math.floor(amount));
@@ -203,8 +210,118 @@ export class WeaponSystem {
       return cooled > 0 ? 1 : 0;
     }
     const before = slot.magazineAmmo;
-    slot.magazineAmmo = Math.min(slot.config.magazineSize, slot.magazineAmmo + count);
+    slot.magazineAmmo = Math.min(slot.maxMagazineSize, slot.magazineAmmo + count);
     return slot.magazineAmmo - before;
+  }
+
+  /**
+   * Instantly refills a ratio (0..1) of the active weapon's magazine without consuming reserve ammo.
+   * Used by WuXing generation link `gen_water_to_wood` (`instantMagRefillRatio`).
+   */
+  public refillActiveMagazineRatio(ratio: number): number {
+    const clamped = Math.min(1, Math.max(0, ratio));
+    if (clamped <= 0) {
+      return 0;
+    }
+    const slot = this.activeSlot;
+    if (slot.isOverheatWeapon) {
+      const beforeHeat = slot.heat;
+      slot.heat = Math.max(0, slot.heat * (1 - clamped));
+      if (slot.heat <= 0) {
+        slot.overheated = false;
+      }
+      slot.magazineAmmo = Math.max(0, Math.round(100 - slot.heat));
+      return Math.round(beforeHeat - slot.heat);
+    }
+    this.cancelReload();
+    const before = slot.magazineAmmo;
+    const add = Math.ceil(slot.maxMagazineSize * clamped);
+    slot.magazineAmmo = Math.min(slot.maxMagazineSize, slot.magazineAmmo + add);
+    return slot.magazineAmmo - before;
+  }
+
+  /**
+   * Applies Spirit Forge ammo/magazine capacity upgrades (from `expand_ammo` and `reforge_affix`)
+   * to a weapon slot by weaponId. When `refillFull` is true, immediately fills both reserve and magazine.
+   */
+  public applyForgeCapacityUpgrade(
+    weaponId: string,
+    params: {
+      expandMultiplier: number;
+      magazineFlatBonus: number;
+      magazineMultiplierBonus: number;
+      reserveMultiplierBonus: number;
+      refillFull: boolean;
+    },
+  ): boolean {
+    const slot = this.slots.find((s) => s.config.id === weaponId);
+    if (!slot) {
+      return false;
+    }
+    const expandMult = Math.max(1, params.expandMultiplier);
+    const prevMaxMag = slot.maxMagazineSize;
+    const prevMaxReserve = slot.maxReserveAmmo;
+
+    if (slot.config.infiniteAmmo) {
+      const expandedBaseMag =
+        expandMult > 1
+          ? Math.max(slot.config.magazineSize + 1, Math.ceil(slot.config.magazineSize * expandMult))
+          : slot.config.magazineSize;
+      const nextMaxMag = Math.max(
+        1,
+        Math.ceil(expandedBaseMag * (1 + Math.max(0, params.magazineMultiplierBonus))) +
+          Math.max(0, Math.floor(params.magazineFlatBonus)),
+      );
+      slot.maxMagazineSize = nextMaxMag;
+      slot.maxReserveAmmo = 0;
+      if (params.refillFull) {
+        slot.magazineAmmo = nextMaxMag;
+        slot.heat = 0;
+        slot.overheated = false;
+        if (this.activeSlot === slot) {
+          this.cancelReload();
+        }
+      } else if (nextMaxMag > prevMaxMag) {
+        slot.magazineAmmo = Math.min(nextMaxMag, slot.magazineAmmo + (nextMaxMag - prevMaxMag));
+      }
+      return true;
+    }
+
+    const nextMaxMag = Math.max(
+      1,
+      Math.ceil(slot.config.magazineSize * (1 + Math.max(0, params.magazineMultiplierBonus))) +
+        Math.max(0, Math.floor(params.magazineFlatBonus)),
+    );
+    const nextMaxReserve = Math.max(
+      nextMaxMag,
+      Math.ceil(
+        slot.config.maxReserveAmmo *
+          expandMult *
+          (1 + Math.max(0, params.reserveMultiplierBonus)),
+      ),
+    );
+
+    slot.maxMagazineSize = nextMaxMag;
+    slot.maxReserveAmmo = nextMaxReserve;
+
+    if (params.refillFull) {
+      slot.magazineAmmo = nextMaxMag;
+      slot.reserveAmmo = nextMaxReserve;
+      if (this.activeSlot === slot) {
+        this.cancelReload();
+      }
+    } else {
+      if (nextMaxMag > prevMaxMag) {
+        slot.magazineAmmo = Math.min(nextMaxMag, slot.magazineAmmo + (nextMaxMag - prevMaxMag));
+      }
+      if (nextMaxReserve > prevMaxReserve) {
+        slot.reserveAmmo = Math.min(
+          nextMaxReserve,
+          slot.reserveAmmo + (nextMaxReserve - prevMaxReserve),
+        );
+      }
+    }
+    return true;
   }
 
   public switchToSlot(index: number): boolean {
@@ -261,7 +378,7 @@ export class WeaponSystem {
     if (this.reloading) {
       return false;
     }
-    if (slot.magazineAmmo >= slot.config.magazineSize) {
+    if (slot.magazineAmmo >= slot.maxMagazineSize) {
       return false;
     }
     if (!slot.config.infiniteAmmo && slot.reserveAmmo <= 0) {
@@ -399,8 +516,9 @@ export class WeaponSystem {
       return noShot;
     }
 
-    const ammoCost = cfg.ammoPerShot ?? 1;
-    if (!slot.isOverheatWeapon && slot.magazineAmmo < ammoCost) {
+    const noAmmoConsume = Boolean(options.modifiers?.noAmmoConsume);
+    const ammoCost = noAmmoConsume ? 0 : (cfg.ammoPerShot ?? 1);
+    if (!slot.isOverheatWeapon && ammoCost > 0 && slot.magazineAmmo < ammoCost) {
       if (this.tryStartReload(options.modifiers)) {
         return { ...noShot, startedAutoReload: true };
       }
@@ -417,13 +535,15 @@ export class WeaponSystem {
 
     let overheatedNow = false;
     if (slot.isOverheatWeapon) {
-      slot.heat = Math.min(100, slot.heat + 18);
-      if (slot.heat >= 100) {
-        slot.overheated = true;
-        overheatedNow = true;
+      if (!noAmmoConsume) {
+        slot.heat = Math.min(100, slot.heat + 18);
+        if (slot.heat >= 100) {
+          slot.overheated = true;
+          overheatedNow = true;
+        }
       }
       slot.magazineAmmo = Math.max(0, Math.round(100 - slot.heat));
-    } else {
+    } else if (ammoCost > 0) {
       // Deduct magazine ammo
       slot.magazineAmmo -= ammoCost;
     }
@@ -477,8 +597,8 @@ export class WeaponSystem {
   public refillAllAmmo(): void {
     this.cancelReload();
     for (const slot of this.slots) {
-      slot.magazineAmmo = slot.config.magazineSize;
-      slot.reserveAmmo = slot.config.infiniteAmmo ? 0 : slot.config.maxReserveAmmo;
+      slot.magazineAmmo = slot.maxMagazineSize;
+      slot.reserveAmmo = slot.config.infiniteAmmo ? 0 : slot.maxReserveAmmo;
       slot.fireCooldownMs = 0;
       slot.recoilKickPx = 0;
       slot.dynamicSpreadDeg = 0;
@@ -492,12 +612,12 @@ export class WeaponSystem {
 
   private finishReload(): number {
     const slot = this.activeSlot;
-    const needed = Math.max(0, slot.config.magazineSize - slot.magazineAmmo);
+    const needed = Math.max(0, slot.maxMagazineSize - slot.magazineAmmo);
     let loaded = 0;
 
     if (slot.config.infiniteAmmo) {
       loaded = needed;
-      slot.magazineAmmo = slot.config.magazineSize;
+      slot.magazineAmmo = slot.maxMagazineSize;
     } else {
       loaded = Math.min(needed, slot.reserveAmmo);
       slot.magazineAmmo += loaded;

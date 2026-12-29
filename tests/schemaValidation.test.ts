@@ -8,7 +8,9 @@ import {
   validateDataDirectory,
   validateElementReactionRules,
   validateEnemyLootRanges,
+  validateForgeAffixRules,
   validateRoomGeometry,
+  validateTowerAnomalyRules,
   type SchemaName,
 } from "../scripts/data-validator.js";
 import {
@@ -26,6 +28,10 @@ import {
   V11_FALLBACK_FLOORS,
   V11_FALLBACK_ITEMS,
 } from "../src/engine/v11FallbackData.js";
+import {
+  V11_S2_FALLBACK_FORGE_AFFIXES,
+  V11_S2_FALLBACK_TOWER_ANOMALIES,
+} from "../src/engine/v11S2FallbackData.js";
 import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
@@ -50,6 +56,8 @@ const ALL_SCHEMAS: readonly SchemaName[] = [
   "meta-unlock",
   "floor-theme",
   "cultivation-art",
+  "forge-affix",
+  "tower-anomaly",
 ];
 
 function readJson(filePath: string): unknown {
@@ -166,6 +174,16 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
       const res = registry.validate("item", item);
       expect(res.valid, `${item.id}: ${res.errors.join("\n")}`).toBe(true);
     }
+  });
+
+  it("validates all built-in v1.1 Sprint 2 fallback entities (forge-affixes & tower-anomalies) against frozen v1.4.0 schemas", () => {
+    const forgeRes = registry.validate("forge-affix", V11_S2_FALLBACK_FORGE_AFFIXES);
+    expect(forgeRes.valid, forgeRes.errors.join("\n")).toBe(true);
+    expect(validateForgeAffixRules("forge-affixes.json", V11_S2_FALLBACK_FORGE_AFFIXES)).toHaveLength(0);
+
+    const anomalyRes = registry.validate("tower-anomaly", V11_S2_FALLBACK_TOWER_ANOMALIES);
+    expect(anomalyRes.valid, anomalyRes.errors.join("\n")).toBe(true);
+    expect(validateTowerAnomalyRules("tower-anomalies.json", V11_S2_FALLBACK_TOWER_ANOMALIES)).toHaveLength(0);
   });
 
   it("gracefully passes when data directory does not exist", () => {
@@ -454,6 +472,79 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
       expect(badRes.errors.some((e) => e.code === "REALM_EXP_NOT_INCREASING")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "DUPLICATE_CULTIVATION_ART_ID")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "cultivation-art")).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("maps forge-affixes.json -> forge-affix and tower-anomalies.json -> tower-anomaly singletons and enforces cross-references & uniqueness rules", () => {
+    expect(SINGLETON_FILE_TO_SCHEMA["forge-affixes.json"]).toBe("forge-affix");
+    expect(SINGLETON_FILE_TO_SCHEMA["tower-anomalies.json"]).toBe("tower-anomaly");
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-v14-"));
+    try {
+      const write = (rel: string, obj: unknown) => {
+        const full = path.join(tmpDir, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, JSON.stringify(obj, null, 2), "utf-8");
+      };
+
+      const baseSprite = readJson(
+        path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json"),
+      ) as Record<string, unknown>;
+      write("sprites/spr_item_sword_ward.json", { ...baseSprite, id: "spr_item_sword_ward" });
+      write("forge-affixes.json", readJson(path.join(FIXTURES_DIR, "valid", "forge-affix.valid.json")));
+      write("tower-anomalies.json", readJson(path.join(FIXTURES_DIR, "valid", "tower-anomaly.valid.json")));
+
+      const okRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(okRes.ok, okRes.errors.map((e) => e.message).join("\n")).toBe(true);
+      expect(okRes.countsBySchema["forge-affix"]).toBe(1);
+      expect(okRes.countsBySchema["tower-anomaly"]).toBe(1);
+
+      // Inject invalid generation cycle, duplicate IDs, and broken sprite references
+      const validForge = readJson(path.join(FIXTURES_DIR, "valid", "forge-affix.valid.json")) as {
+        generationLinks: Array<Record<string, unknown>>;
+        spiritOrbs: Array<Record<string, unknown>>;
+        affixes: Array<Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      write("forge-affixes.json", {
+        ...validForge,
+        generationLinks: [
+          { ...validForge.generationLinks[0], fromElement: "wood", toElement: "water" },
+          { ...validForge.generationLinks[0] },
+        ],
+        spiritOrbs: [
+          { ...validForge.spiritOrbs[0], spriteId: "spr_missing_orb" },
+          { ...validForge.spiritOrbs[0] },
+        ],
+        affixes: [
+          { ...validForge.affixes[0], spriteId: "spr_missing_affix" },
+          { ...validForge.affixes[0] },
+        ],
+      });
+
+      const validAnom = readJson(path.join(FIXTURES_DIR, "valid", "tower-anomaly.valid.json")) as {
+        anomalies: Array<Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      write("tower-anomalies.json", {
+        ...validAnom,
+        anomalies: [
+          { ...validAnom.anomalies[0], spriteId: "spr_missing_anom" },
+          { ...validAnom.anomalies[0] },
+        ],
+      });
+
+      const badRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(badRes.ok).toBe(false);
+      expect(badRes.errors.some((e) => e.code === "INVALID_GENERATION_LINK_CYCLE")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_GENERATION_LINK_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_SPIRIT_ORB_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_FORGE_AFFIX_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_TOWER_ANOMALY_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "forge-affix")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "tower-anomaly")).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

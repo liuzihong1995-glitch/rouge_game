@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.3.0",
+  "anomalies": [
+    {
+      "id": "invalid_prefix_anomaly",
+      "name": "",
+      "description": "missing modifiers",
+      "element": "plasma",
+      "severity": "catastrophic",
+      "minFloor": 0,
+      "weight": 0,
+      "spriteId": "bad_sprite",
+      "modifiers": {}
+    }
+  ]
+}

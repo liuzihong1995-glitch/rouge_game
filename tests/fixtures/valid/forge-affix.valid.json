@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "1.4.0",
+  "id": "forge-affixes",
+  "generationCooldownMs": 6000,
+  "generationLinks": [
+    {
+      "id": "gen_wood_to_fire",
+      "name": "薪火燎原",
+      "fromElement": "wood",
+      "toElement": "fire",
+      "durationMs": 4000,
+      "summary": "伤害 +25% · 攻速 +20%",
+      "color": "#FB7128",
+      "effects": {
+        "damageMultiplier": 1.25,
+        "fireRateMultiplier": 1.2,
+        "reactionDamageBonus": 0.2
+      }
+    },
+    {
+      "id": "gen_fire_to_earth",
+      "name": "熔金固岳",
+      "fromElement": "fire",
+      "toElement": "earth",
+      "durationMs": 4000,
+      "summary": "护体罡气 +1 · 伤害 +15%",
+      "color": "#EAB308",
+      "effects": {
+        "instantArmorGrant": 1,
+        "damageMultiplier": 1.15
+      }
+    },
+    {
+      "id": "gen_earth_to_metal",
+      "name": "聚灵淬锋",
+      "fromElement": "earth",
+      "toElement": "metal",
+      "durationMs": 4000,
+      "summary": "伤害 +30% · 穿透 +1",
+      "color": "#F5D042",
+      "effects": {
+        "damageMultiplier": 1.3,
+        "pierceBonus": 1,
+        "counterMultiplierBonus": 0.2
+      }
+    },
+    {
+      "id": "gen_metal_to_water",
+      "name": "寒渊涌流",
+      "fromElement": "metal",
+      "toElement": "water",
+      "durationMs": 4000,
+      "summary": "攻速 +25% · 免耗弹",
+      "color": "#38BDF8",
+      "effects": {
+        "fireRateMultiplier": 1.25,
+        "noAmmoConsume": true,
+        "reloadTimeMultiplier": 0.75
+      }
+    },
+    {
+      "id": "gen_water_to_wood",
+      "name": "生生不息",
+      "fromElement": "water",
+      "toElement": "wood",
+      "durationMs": 4000,
+      "summary": "回血 +0.5 心 · 瞬满弹匣 · 移速 +15%",
+      "color": "#4ADE80",
+      "effects": {
+        "instantHealHalfHearts": 1,
+        "instantMagRefillRatio": 1.0,
+        "moveSpeedMultiplier": 1.15
+      }
+    }
+  ],
+  "spiritOrbs": [
+    {
+      "id": "orb_water",
+      "name": "癸水灵珠",
+      "description": "为法器铭刻水行副印记，可自触发双元素反应。",
+      "element": "water",
+      "costCoins": 40,
+      "spriteId": "spr_item_sword_ward",
+      "markDurationMs": 4000,
+      "bonusDamageMultiplier": 1.05
+    },
+    {
+      "id": "orb_fire",
+      "name": "丙火灵珠",
+      "description": "为法器铭刻火行副印记。",
+      "element": "fire",
+      "costCoins": 40,
+      "spriteId": "spr_item_sword_ward"
+    }
+  ],
+  "affixes": [
+    {
+      "id": "affix_keen_edge",
+      "name": "赤霄淬刃",
+      "description": "法器最终伤害 +22%。",
+      "element": "metal",
+      "rarity": "blue",
+      "costCoins": 35,
+      "maxStacks": 3,
+      "weight": 1.2,
+      "spriteId": "spr_item_sword_ward",
+      "effects": {
+        "damageMultiplierBonus": 0.22,
+        "shieldBreakBonus": 0.25
+      }
+    }
+  ],
+  "expandAmmoCostCoins": 35,
+  "expandAmmoMultiplier": 1.35,
+  "rerollCostCoins": 20,
+  "rerollCostStepCoins": 10,
+  "maxAffixesPerWeapon": 6
+}

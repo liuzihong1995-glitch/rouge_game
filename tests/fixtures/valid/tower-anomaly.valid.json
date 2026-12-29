@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.4.0",
+  "id": "tower-anomalies",
+  "endlessScaling": {
+    "hpGrowthPerCycle": 0.45,
+    "damageGrowthPerCycle": 0.25,
+    "doubleBossStartFloor": 4,
+    "doubleBossIntervalFloors": 3,
+    "twoAnomalyMinFloor": 3
+  },
+  "dailyAnomalyCount": 2,
+  "anomalies": [
+    {
+      "id": "anom_crimson_skyfire",
+      "name": "赤炎焚空",
+      "description": "火行法器伤害 +35%、灵石掉落 +25%；妖傀血量 +15%。",
+      "element": "fire",
+      "severity": "mild",
+      "minFloor": 1,
+      "weight": 1.2,
+      "spriteId": "spr_item_sword_ward",
+      "modifiers": {
+        "playerElementDamageBonus": 0.35,
+        "coinDropMultiplier": 1.25,
+        "enemyHpMultiplier": 1.15
+      }
+    },
+    {
+      "id": "anom_twin_demon_tribulation",
+      "name": "煞潮双尊",
+      "description": "双 Boss 同堂概率 +50%、全法器伤害 +25%。",
+      "element": "none",
+      "severity": "extreme",
+      "minFloor": 3,
+      "weight": 0.85,
+      "spriteId": "spr_item_sword_ward",
+      "modifiers": {
+        "doubleBossChance": 0.5,
+        "playerDamageMultiplier": 1.25
+      }
+    }
+  ]
+}

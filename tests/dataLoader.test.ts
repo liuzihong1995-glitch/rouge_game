@@ -63,6 +63,13 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(bundle.cultivationArts.schemaVersion).toBe("1.3.0");
     expect(bundle.cultivationArts.realms.length).toBe(5);
     expect(bundle.cultivationArts.arts.length).toBeGreaterThanOrEqual(15);
+    // v1.1 Sprint 2 v1.4 singletons always loaded cleanly (real file when present, fallback otherwise)
+    expect(bundle.forgeAffixes.schemaVersion).toBe("1.4.0");
+    expect(bundle.forgeAffixes.generationLinks.length).toBe(5);
+    expect(bundle.forgeAffixes.spiritOrbs.length).toBeGreaterThanOrEqual(1);
+    expect(bundle.forgeAffixes.affixes.length).toBeGreaterThanOrEqual(1);
+    expect(bundle.towerAnomalies.schemaVersion).toBe("1.4.0");
+    expect(bundle.towerAnomalies.anomalies.length).toBeGreaterThanOrEqual(1);
 
     // Real Data Single Source of Truth: real data/ entity collections are NEVER polluted with unused fallback entries
     expect(bundle.enemies.size).toBe(enemyFilesOnDisk);
@@ -183,7 +190,45 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(validateRuntimeEntity("meta-unlock", { schemaVersion: "1.1.0", unlocks: [] })).not.toBeNull();
     expect(validateRuntimeEntity("floor-theme", fallback.floors)).toBeNull();
     expect(validateRuntimeEntity("cultivation-art", fallback.cultivationArts)).toBeNull();
+    expect(validateRuntimeEntity("forge-affix", fallback.forgeAffixes)).toBeNull();
+    expect(validateRuntimeEntity("tower-anomaly", fallback.towerAnomalies)).toBeNull();
     expect(validateRuntimeEntity("floor-theme", { schemaVersion: "1.2.0", floors: [] })).not.toBeNull();
     expect(validateRuntimeEntity("cultivation-art", { schemaVersion: "1.2.0", realms: [], arts: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("forge-affix", { schemaVersion: "1.3.0", generationLinks: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("tower-anomaly", { schemaVersion: "1.3.0", anomalies: [] })).not.toBeNull();
+  });
+
+  it("prefers real forge-affixes.json and tower-anomalies.json over built-in fallbacks when present", async () => {
+    const customForge = {
+      ...createFallbackGameDataBundle().forgeAffixes,
+      generationCooldownMs: 4200,
+    };
+    const customAnom = {
+      ...createFallbackGameDataBundle().towerAnomalies,
+      dailyAnomalyCount: 1,
+    };
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url === "/s2/data/manifest.json") {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: "1.4.0",
+            files: ["forge-affixes.json", "tower-anomalies.json"],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("forge-affixes.json")) {
+        return new Response(JSON.stringify(customForge), { status: 200 });
+      }
+      if (url.endsWith("tower-anomalies.json")) {
+        return new Response(JSON.stringify(customAnom), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const bundle = await loadGameDataFromFetch({ baseUrl: "/s2/", fetchFn: mockFetch });
+    expect(bundle.forgeAffixes.generationCooldownMs).toBe(4200);
+    expect(bundle.towerAnomalies.dailyAnomalyCount).toBe(1);
   });
 });

@@ -1,4 +1,9 @@
-import type { ProjectileConfig, ProjectileFaction } from "../engine/types/schemas.js";
+import type {
+  ApplyElementStatusConfig,
+  ProjectileConfig,
+  ProjectileFaction,
+  WuXingElement,
+} from "../engine/types/schemas.js";
 
 export interface ProjectileEntity {
   readonly poolIndex: number;
@@ -18,6 +23,14 @@ export interface ProjectileEntity {
   remainingBounces: number;
   homingStrengthDegPerSec: number;
   hitEntityIds: Set<string>;
+  /** Secondary WuXing element infused via Spirit Forge (self-triggers dual-element reactions). */
+  infusedElement: WuXingElement | null;
+  secondaryElementMark: ApplyElementStatusConfig | null;
+  /** Per-weapon forge combat modifiers stamped on spawn so weapon switches mid-flight preserve stats. */
+  forgeCounterMultiplierBonus: number;
+  forgeReactionDamageBonus: number;
+  forgeShieldBreakBonus: number;
+  forgeCritAmmoRefundChance: number;
 }
 
 export interface ProjectileSpawnParams {
@@ -28,6 +41,12 @@ export interface ProjectileSpawnParams {
   angleRad: number;
   speedOverride?: number;
   damageOverride?: number;
+  infusedElement?: WuXingElement | null;
+  secondaryElementMark?: ApplyElementStatusConfig | null;
+  forgeCounterMultiplierBonus?: number;
+  forgeReactionDamageBonus?: number;
+  forgeShieldBreakBonus?: number;
+  forgeCritAmmoRefundChance?: number;
 }
 
 const PLACEHOLDER_CONFIG: ProjectileConfig = {
@@ -84,6 +103,12 @@ export class ProjectilePool {
         remainingBounces: 0,
         homingStrengthDegPerSec: 0,
         hitEntityIds: new Set<string>(),
+        infusedElement: null,
+        secondaryElementMark: null,
+        forgeCounterMultiplierBonus: 0,
+        forgeReactionDamageBonus: 0,
+        forgeShieldBreakBonus: 0,
+        forgeCritAmmoRefundChance: 0,
       };
       // Push in reverse so index 0 is popped first
       this.freeIndices[i] = capacity - 1 - i;
@@ -138,6 +163,12 @@ export class ProjectilePool {
     p.remainingBounces = params.config.bounceCount;
     p.homingStrengthDegPerSec = params.config.homingStrengthDegPerSec ?? 0;
     p.hitEntityIds.clear();
+    p.infusedElement = params.infusedElement ?? null;
+    p.secondaryElementMark = params.secondaryElementMark ?? null;
+    p.forgeCounterMultiplierBonus = params.forgeCounterMultiplierBonus ?? 0;
+    p.forgeReactionDamageBonus = params.forgeReactionDamageBonus ?? 0;
+    p.forgeShieldBreakBonus = params.forgeShieldBreakBonus ?? 0;
+    p.forgeCritAmmoRefundChance = params.forgeCritAmmoRefundChance ?? 0;
 
     this.activeCounter += 1;
     this.acquiredTotal += 1;
@@ -164,6 +195,12 @@ export class ProjectilePool {
     projectile.remainingLifeMs = 0;
     projectile.homingStrengthDegPerSec = 0;
     projectile.hitEntityIds.clear();
+    projectile.infusedElement = null;
+    projectile.secondaryElementMark = null;
+    projectile.forgeCounterMultiplierBonus = 0;
+    projectile.forgeReactionDamageBonus = 0;
+    projectile.forgeShieldBreakBonus = 0;
+    projectile.forgeCritAmmoRefundChance = 0;
 
     this.activeCounter -= 1;
     this.releasedTotal += 1;
