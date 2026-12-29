@@ -52,7 +52,32 @@ export const UI_SPRITE_SHEETS = {
     frameWidthPx: 16,
     frameHeightPx: 16,
   },
+  cultivationArts: {
+    relativePath: "assets/sprites/ui/ui_cultivation_arts.png",
+    cols: 15,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
 } as const satisfies Record<string, SpriteSheetDescriptor>;
+
+export const CULTIVATION_ART_ICON_COL_BY_ID: Readonly<Record<string, number>> = {
+  art_wanjian_guizong: 0,
+  art_frost_mirage_step: 1,
+  art_jiuxiao_thunder_seal: 2,
+  art_wuxing_pojie: 3,
+  art_lingxi_huiling: 4,
+  art_huixuan_jianqi: 5,
+  art_guanhong_pojia: 6,
+  art_danlu_lianhuan: 7,
+  art_shadi_ninggang: 8,
+  art_jifeng_yujian: 9,
+  art_suodi_chengcun: 10,
+  art_qinglian_yangsheng: 11,
+  art_wuxing_ganying: 12,
+  art_taiyi_hunyuan: 13,
+  art_liuyun_shanbi: 14,
+};
 
 const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = {
   // Characters (24x24, 4x5 standard cultivator sheets)
@@ -165,6 +190,20 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
   },
   spr_item_dao_fruit_floor1: {
     relativePath: "assets/sprites/items/item_dao_fruit_floor1.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_dao_fruit_floor2: {
+    relativePath: "assets/sprites/items/item_dao_fruit_floor2.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
+  spr_item_dao_fruit_floor3: {
+    relativePath: "assets/sprites/items/item_dao_fruit_floor3.png",
     cols: 2,
     rows: 1,
     frameWidthPx: 16,
@@ -385,6 +424,50 @@ export function resolveMetaUnlockSprite(
     return resolveSpriteDescriptor(spriteId, "weapon");
   }
   return resolveSpriteDescriptor(spriteId, "item");
+}
+
+export interface SpriteSliceRef {
+  readonly sheet: SpriteSheetDescriptor;
+  readonly col: number;
+  readonly row: number;
+}
+
+function hashArtIdToCol(artId: string, cols: number): number {
+  let hash = 0;
+  for (let i = 0; i < artId.length; i++) {
+    hash = (hash * 31 + artId.charCodeAt(i)) >>> 0;
+  }
+  return cols > 0 ? hash % cols : 0;
+}
+
+/**
+ * Resolves a cultivation art icon slice.
+ * - Matches the shared 15-icon sheet `spr_ui_cultivation_arts` by exact `artId` column
+ *   (falling back to deterministic column hash for synthetic/custom art IDs).
+ * - Falls back to individual item sprite descriptors if an art references a custom spriteId.
+ */
+export function resolveCultivationArtIcon(
+  artId: string,
+  spriteId: string,
+): SpriteSliceRef | null {
+  const knownCol = CULTIVATION_ART_ICON_COL_BY_ID[artId];
+  if (
+    spriteId === "spr_ui_cultivation_arts" ||
+    (knownCol !== undefined && (!spriteId || spriteId === "spr_ui_cultivation_arts"))
+  ) {
+    const sheet = UI_SPRITE_SHEETS.cultivationArts;
+    const col = knownCol ?? hashArtIdToCol(artId, sheet.cols);
+    return { sheet, col, row: 0 };
+  }
+
+  const individual = resolveSpriteDescriptor(spriteId, "item");
+  if (individual) {
+    return { sheet: individual, col: 0, row: 0 };
+  }
+  if (knownCol !== undefined) {
+    return { sheet: UI_SPRITE_SHEETS.cultivationArts, col: knownCol, row: 0 };
+  }
+  return null;
 }
 
 /**

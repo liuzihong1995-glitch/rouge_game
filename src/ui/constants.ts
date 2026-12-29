@@ -1,5 +1,7 @@
 import type {
   ArtifactForm,
+  CultivationArtRarity,
+  CultivationRealmId,
   MetaUnlockCategory,
   RoomType,
   WuXingElement,
@@ -247,3 +249,130 @@ export function toChineseFloorLabel(floor: number): string {
   const text = safe <= 10 ? numerals[safe] ?? String(safe) : String(safe);
   return `第${text}重秘境`;
 }
+
+export function formatFloorHeaderLabel(
+  floor: number,
+  totalFloors?: number,
+  floorName?: string,
+): string {
+  const safeFloor = Math.max(1, Math.floor(Number.isFinite(floor) ? floor : 1));
+  const cleanName = typeof floorName === "string" ? floorName.trim() : "";
+  const hasMultiFloors =
+    typeof totalFloors === "number" &&
+    Number.isFinite(totalFloors) &&
+    Math.floor(totalFloors) > 1;
+
+  if (hasMultiFloors) {
+    const safeTotal = Math.floor(totalFloors);
+    const prefix = `第 ${safeFloor}/${safeTotal} 层`;
+    return cleanName.length > 0 ? `${prefix} · ${cleanName}` : prefix;
+  }
+  if (cleanName.length > 0) {
+    const numerals = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+    const text = safeFloor <= 10 ? numerals[safeFloor] ?? String(safeFloor) : String(safeFloor);
+    return `第${text}重 · ${cleanName}`;
+  }
+  return toChineseFloorLabel(safeFloor);
+}
+
+export interface CultivationRarityMeta {
+  readonly rarity: CultivationArtRarity;
+  readonly label: string;
+  readonly borderColor: string;
+  readonly glowColor: string;
+  readonly badgeBg: string;
+  readonly textColor: string;
+}
+
+export const CULTIVATION_RARITY_META: Readonly<
+  Record<CultivationArtRarity, CultivationRarityMeta>
+> = {
+  white: {
+    rarity: "white",
+    label: "凡品",
+    borderColor: "#CBD5E1",
+    glowColor: "rgba(203, 213, 225, 0.25)",
+    badgeBg: "rgba(71, 85, 105, 0.85)",
+    textColor: "#F8FAFC",
+  },
+  green: {
+    rarity: "green",
+    label: "灵品",
+    borderColor: "#34D399",
+    glowColor: "rgba(52, 211, 153, 0.3)",
+    badgeBg: "rgba(6, 78, 59, 0.9)",
+    textColor: "#A7F3D0",
+  },
+  blue: {
+    rarity: "blue",
+    label: "玄品",
+    borderColor: "#38BDF8",
+    glowColor: "rgba(56, 189, 248, 0.34)",
+    badgeBg: "rgba(12, 74, 110, 0.9)",
+    textColor: "#BAE6FD",
+  },
+  purple: {
+    rarity: "purple",
+    label: "地品",
+    borderColor: "#C084FC",
+    glowColor: "rgba(192, 132, 252, 0.38)",
+    badgeBg: "rgba(88, 28, 135, 0.9)",
+    textColor: "#E9D5FF",
+  },
+  gold: {
+    rarity: "gold",
+    label: "仙品",
+    borderColor: "#F5D042",
+    glowColor: "rgba(245, 208, 66, 0.45)",
+    badgeBg: "rgba(113, 63, 18, 0.94)",
+    textColor: "#FEF08A",
+  },
+};
+
+export interface CultivationRealmMeta {
+  readonly id: CultivationRealmId;
+  readonly label: string;
+  readonly glyph: string;
+  readonly accentColor: string;
+  readonly badgeBg: string;
+}
+
+export const CULTIVATION_REALM_META: Readonly<
+  Record<CultivationRealmId, CultivationRealmMeta>
+> = {
+  qi_refining: {
+    id: "qi_refining",
+    label: "炼气",
+    glyph: "气",
+    accentColor: "#94A3B8",
+    badgeBg: "#1E293B",
+  },
+  foundation: {
+    id: "foundation",
+    label: "筑基",
+    glyph: "基",
+    accentColor: "#34D399",
+    badgeBg: "#064E3B",
+  },
+  golden_core: {
+    id: "golden_core",
+    label: "金丹",
+    glyph: "丹",
+    accentColor: "#F5D042",
+    badgeBg: "#713F12",
+  },
+  nascent_soul: {
+    id: "nascent_soul",
+    label: "元婴",
+    glyph: "婴",
+    accentColor: "#C084FC",
+    badgeBg: "#581C87",
+  },
+  deity_transformation: {
+    id: "deity_transformation",
+    label: "化神",
+    glyph: "神",
+    accentColor: "#FB7128",
+    badgeBg: "#7C2D12",
+  },
+};

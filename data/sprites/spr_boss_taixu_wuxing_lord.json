@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_boss_taixu_wuxing_lord",
+  "imagePath": "sprites/enemies/boss_taixu_wuxing_lord.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 48,
+  "frameHeightPx": 48,
+  "anchor": { "x": 24, "y": 24 },
+  "element": "metal",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#3B2D63",
+    "outlineColor": "#F5D042",
+    "widthPx": 38,
+    "heightPx": 40
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 6, "loop": true },
+    "move": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true },
+    "telegraph": { "row": 2, "startCol": 0, "frameCount": 2, "fps": 10, "loop": false },
+    "attack": { "row": 2, "startCol": 2, "frameCount": 2, "fps": 12, "loop": false },
+    "hurt": { "row": 3, "startCol": 0, "frameCount": 2, "fps": 12, "loop": false },
+    "death": { "row": 3, "startCol": 2, "frameCount": 2, "fps": 8, "loop": false }
+  }
+}

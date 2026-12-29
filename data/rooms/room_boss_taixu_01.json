@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_boss_taixu_01",
+  "name": "太虚天劫玄坛",
+  "roomType": "boss",
+  "tileSizePx": 24,
+  "widthTiles": 21,
+  "heightTiles": 15,
+  "doors": [
+    { "direction": "north", "tileX": 9, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 9, "tileY": 14, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 20, "tileY": 6, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 6, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "#########..##########",
+    "#...................#",
+    "#...................#",
+    "#..PP...........PP..#",
+    "#..PP...........PP..#",
+    "#...................#",
+    ".....................",
+    ".....................",
+    "#...................#",
+    "#...................#",
+    "#..PP...........PP..#",
+    "#..PP...........PP..#",
+    "#...................#",
+    "#...................#",
+    "#########..##########"
+  ],
+  "props": [
+    { "propType": "pillar", "tileX": 6, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 14, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 6, "tileY": 10, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 14, "tileY": 10, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "talisman_screen", "tileX": 8, "tileY": 10, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 12, "tileY": 10, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "exit_formation", "tileX": 10, "tileY": 2, "widthTiles": 1, "heightTiles": 1 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "boss_taixu_wuxing_lord", "tileX": 10, "tileY": 6, "delayMs": 400 }
+      ]
+    }
+  ],
+  "difficultyTier": 4,
+  "tags": ["floor3", "boss_arena", "taixu_wuxing_lord"]
+}

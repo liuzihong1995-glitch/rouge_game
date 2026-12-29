@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "boss_taixu_wuxing_lord",
+  "name": "太虚五行道尊",
+  "description": "镇守第三重终局太虚天劫殿的无上道尊，背负旋转五行神轮，擅长五行护盾轮转、周天星芒环弹、九霄天劫雷阵与太虚斩仙剑光，半血踏入二阶段后引动五行劫涡并唤出护道灵傀。",
+  "element": "metal",
+  "elementalShield": {
+    "element": "metal",
+    "maxShieldHp": 200,
+    "counterBreakMultiplier": 2.0,
+    "regenDelayMs": 15000,
+    "staggerOnBreakMs": 1300
+  },
+  "role": "boss",
+  "isBoss": true,
+  "spriteId": "spr_boss_taixu_wuxing_lord",
+  "hitbox": {
+    "widthPx": 38,
+    "heightPx": 40
+  },
+  "stats": {
+    "maxHp": 1120,
+    "moveSpeedPxPerSec": 82,
+    "contactDamage": 1,
+    "knockbackResistance": 0.95,
+    "preferredRangePx": 170,
+    "aggroRangePx": 560
+  },
+  "telegraphMs": 750,
+  "attackPatterns": [
+    {
+      "id": "wuxing_star_ring",
+      "name": "五行周天星芒阵",
+      "patternType": "radial_ring",
+      "projectileId": "proj_enemy_boss_tribulation",
+      "telegraphMs": 700,
+      "telegraphStyle": "flash",
+      "bulletCount": 18,
+      "spreadDeg": 360,
+      "burstCount": 2,
+      "burstIntervalMs": 360,
+      "cooldownMs": 3600,
+      "recoveryWindowMs": 1100,
+      "weight": 1.2,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "taixu_thunder_array",
+      "name": "九霄太虚天劫雷阵",
+      "patternType": "hazard_zone",
+      "projectileId": "proj_enemy_boss_tribulation",
+      "telegraphMs": 920,
+      "telegraphStyle": "ground_marker",
+      "bulletCount": 10,
+      "spreadDeg": 360,
+      "burstCount": 2,
+      "burstIntervalMs": 420,
+      "cooldownMs": 4400,
+      "recoveryWindowMs": 1200,
+      "weight": 1.1,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "golden_sword_sniper",
+      "name": "太虚斩仙剑光",
+      "patternType": "sniper_laser",
+      "projectileId": "proj_enemy_earth_lance",
+      "telegraphMs": 1000,
+      "telegraphStyle": "laser_line",
+      "bulletCount": 3,
+      "spreadDeg": 18,
+      "burstCount": 2,
+      "burstIntervalMs": 320,
+      "cooldownMs": 4200,
+      "recoveryWindowMs": 1000,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "wuxing_spiral_cataclysm",
+      "name": "五行轮转天劫涡",
+      "patternType": "spiral",
+      "projectileId": "proj_enemy_boss_tribulation",
+      "telegraphMs": 750,
+      "telegraphStyle": "flash",
+      "bulletCount": 16,
+      "spreadDeg": 360,
+      "burstCount": 3,
+      "burstIntervalMs": 260,
+      "cooldownMs": 4000,
+      "recoveryWindowMs": 1250,
+      "weight": 1.3,
+      "minHpRatio": 0,
+      "maxHpRatio": 0.55
+    },
+    {
+      "id": "summon_tribulation_guards",
+      "name": "唤阵护道灵傀",
+      "patternType": "summon",
+      "projectileId": null,
+      "telegraphMs": 900,
+      "telegraphStyle": "ground_marker",
+      "bulletCount": 1,
+      "spreadDeg": 0,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "cooldownMs": 16000,
+      "recoveryWindowMs": 1450,
+      "weight": 0.9,
+      "minHpRatio": 0,
+      "maxHpRatio": 0.5,
+      "summonEnemyId": "enemy_formation_controller",
+      "summonCount": 2
+    }
+  ],
+  "lootTable": {
+    "coinMin": 50,
+    "coinMax": 80,
+    "drops": [
+      {
+        "itemId": "item_spirit_heart_full",
+        "chance": 1.0,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_qi_armor",
+        "chance": 1.0,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": "item_dao_fruit_floor3"
+  }
+}

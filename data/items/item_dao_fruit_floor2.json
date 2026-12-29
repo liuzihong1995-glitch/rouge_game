@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_dao_fruit_floor2",
+  "name": "玄渊本命道果",
+  "description": "无伤渡劫击败第二重秘境镇殿 Boss「玄冥青蛟」所结本命道果，服之永久提升 1 颗最大气血（+2 半格；纯罡气修士转化为 +1 层护体罡气），并增幅五行相克与灵泽反应。",
+  "element": "water",
+  "cultivationCategory": "dao_fruit",
+  "itemType": "relic",
+  "category": "stat_relic",
+  "rarity": "gold",
+  "spriteId": "spr_item_dao_fruit_floor2",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "maxHalfHearts",
+      "op": "add",
+      "value": 2
+    },
+    {
+      "stat": "counterMultiplierBonus",
+      "op": "add",
+      "value": 0.1
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "react_lingze",
+      "damageMultiplierAdd": 0.15,
+      "areaRadiusBonusPx": 12,
+      "durationBonusMs": 400
+    }
+  ],
+  "synergyTags": ["dao_fruit", "flawless_boss_relic"]
+}

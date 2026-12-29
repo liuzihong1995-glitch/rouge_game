@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "item_dao_fruit_floor3",
+  "name": "太虚本命道果",
+  "description": "无伤渡劫击败第三重终局镇殿 Boss「太虚五行道尊」所结无上道果，服之永久提升 1 颗最大气血（+2 半格；纯罡气修士转化为 +1 层护体罡气），并大幅增强全系法器与五行反应威能。",
+  "element": "metal",
+  "cultivationCategory": "dao_fruit",
+  "itemType": "relic",
+  "category": "stat_relic",
+  "rarity": "gold",
+  "spriteId": "spr_item_dao_fruit_floor3",
+  "shopPriceCoins": 0,
+  "curseDelta": 0,
+  "statModifiers": [
+    {
+      "stat": "maxHalfHearts",
+      "op": "add",
+      "value": 2
+    },
+    {
+      "stat": "damageMultiplier",
+      "op": "multiply",
+      "value": 1.1
+    }
+  ],
+  "reactionModifiers": [
+    {
+      "reactionId": "all",
+      "damageMultiplierAdd": 0.15,
+      "areaRadiusBonusPx": 12,
+      "durationBonusMs": 300
+    }
+  ],
+  "synergyTags": ["dao_fruit", "flawless_boss_relic"]
+}
