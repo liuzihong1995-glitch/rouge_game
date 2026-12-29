@@ -248,6 +248,9 @@ describe("V11-ENG-01: 3-Floor Progression Loop & 2 New Boss AI State Machines", 
     const playerPos = { x: 140, y: 180 };
 
     for (let i = 0; i < 1600; i++) {
+      if (i === 500) {
+        boss.hp = Math.round(boss.maxHp * 0.55);
+      }
       const ev = enemies.step(FIXED_DT, playerPos, pool, OPEN_ARENA_MOVER);
       if (boss.aiState === "RECOVERY" && boss.stateTimerMs >= 800) {
         sawRecoveryWindow = true;
