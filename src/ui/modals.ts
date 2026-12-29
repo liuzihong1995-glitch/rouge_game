@@ -1,5 +1,14 @@
-import type { GamePhase, RunStatsSnapshot, UiCallbacks } from "./contract.js";
-import { formatElapsedTime, toChineseFloorLabel } from "./constants.js";
+import type {
+  CultivationProgressSnapshot,
+  GamePhase,
+  RunStatsSnapshot,
+  UiCallbacks,
+} from "./contract.js";
+import {
+  CULTIVATION_REALM_META,
+  formatElapsedTime,
+  formatFloorHeaderLabel,
+} from "./constants.js";
 import {
   applySpriteSlice,
   UI_SPRITE_SHEETS,
@@ -40,12 +49,16 @@ export class ModalController {
   private readonly cardEl: HTMLDivElement;
   private readonly subtitleEl: HTMLDivElement;
   private readonly titleEl: HTMLHeadingElement;
+  private readonly ascensionBannerEl: HTMLDivElement;
   private readonly controlsSectionEl: HTMLDivElement;
   private readonly statsSectionEl: HTMLDivElement;
   private readonly floorValEl: HTMLDivElement;
   private readonly roomsValEl: HTMLDivElement;
   private readonly enemiesValEl: HTMLDivElement;
   private readonly timeValEl: HTMLDivElement;
+  private readonly cultivationSummaryEl: HTMLDivElement;
+  private readonly cultRealmSummaryEl: HTMLDivElement;
+  private readonly cultArtsSummaryEl: HTMLDivElement;
   private readonly flawlessBadgeEl: HTMLDivElement;
   private readonly flawlessTitleEl: HTMLDivElement;
   private readonly flawlessDescEl: HTMLDivElement;
@@ -61,12 +74,14 @@ export class ModalController {
 
   private lastPhase: GamePhase | null = null;
   private lastTouchMode: boolean | null = null;
-  private lastFloor = -1;
+  private lastAscension: boolean | null = null;
+  private lastFloorText = "";
   private lastRoomsCleared = -1;
   private lastTotalRooms = -1;
   private lastEnemiesDefeated = -1;
   private lastElapsedFormatted = "";
   private lastFlawless: boolean | null = null;
+  private lastCultSummaryKey = "";
 
   public constructor(
     doc: Document,
@@ -94,6 +109,29 @@ export class ModalController {
     this.titleEl.className = "rg-modal-title";
 
     headerEl.append(this.subtitleEl, this.titleEl);
+
+    // 3-Floor Full Ascension Highlight Banner (visible when victory & floor >= totalFloors >= 3)
+    this.ascensionBannerEl = doc.createElement("div");
+    this.ascensionBannerEl.className = "rg-ascension-banner";
+    this.ascensionBannerEl.dataset.visible = "false";
+
+    const ascensionCrest = doc.createElement("span");
+    ascensionCrest.className = "rg-ascension-crest";
+    ascensionCrest.textContent = "✦";
+
+    const ascensionCopy = doc.createElement("div");
+    ascensionCopy.className = "rg-ascension-copy";
+
+    const ascensionTitle = doc.createElement("div");
+    ascensionTitle.className = "rg-ascension-title";
+    ascensionTitle.textContent = "飞升圆满 · 贯通三界秘境";
+
+    const ascensionDesc = doc.createElement("div");
+    ascensionDesc.className = "rg-ascension-desc";
+    ascensionDesc.textContent = "踏破赤煞古殿、玄渊青林、太虚天劫殿三重大劫，功行圆满证道飞升！";
+
+    ascensionCopy.append(ascensionTitle, ascensionDesc);
+    this.ascensionBannerEl.append(ascensionCrest, ascensionCopy);
 
     // Controls reference (visible on paused; switches cleanly between PC & Touch guides)
     this.controlsSectionEl = doc.createElement("div");
@@ -131,6 +169,19 @@ export class ModalController {
 
     statsGrid.append(floorBox.boxEl, roomsBox.boxEl, enemiesBox.boxEl, timeBox.boxEl);
     this.statsSectionEl.appendChild(statsGrid);
+
+    // Cultivation realm & acquired arts summary (visible on victory / gameover when cultivation present)
+    this.cultivationSummaryEl = doc.createElement("div");
+    this.cultivationSummaryEl.className = "rg-modal-cultivation";
+    this.cultivationSummaryEl.dataset.visible = "false";
+
+    this.cultRealmSummaryEl = doc.createElement("div");
+    this.cultRealmSummaryEl.className = "rg-modal-cult-realm";
+
+    this.cultArtsSummaryEl = doc.createElement("div");
+    this.cultArtsSummaryEl.className = "rg-modal-cult-arts";
+
+    this.cultivationSummaryEl.append(this.cultRealmSummaryEl, this.cultArtsSummaryEl);
 
     // Flawless Boss Dao Fruit badge (visible on victory)
     this.flawlessBadgeEl = doc.createElement("div");
@@ -190,8 +241,10 @@ export class ModalController {
 
     this.cardEl.append(
       headerEl,
+      this.ascensionBannerEl,
       this.controlsSectionEl,
       this.statsSectionEl,
+      this.cultivationSummaryEl,
       this.flawlessBadgeEl,
       actionsEl,
     );
@@ -208,16 +261,31 @@ export class ModalController {
     phase: GamePhase,
     stats: RunStatsSnapshot,
     isTouchLayout: boolean = false,
+    floorName?: string,
+    totalFloors?: number,
+    cultivation: CultivationProgressSnapshot | null = null,
   ): void {
     if (isTouchLayout !== this.lastTouchMode) {
       this.lastTouchMode = isTouchLayout;
       this.controlsSectionEl.dataset.mode = isTouchLayout ? "touch" : "pc";
     }
 
+    const isAscensionVictory =
+      phase === "victory" &&
+      typeof totalFloors === "number" &&
+      Number.isFinite(totalFloors) &&
+      totalFloors >= 3 &&
+      stats.floor >= totalFloors;
+
     const phaseChanged = phase !== this.lastPhase;
-    if (phaseChanged) {
+    const ascensionChanged = isAscensionVictory !== this.lastAscension;
+
+    if (phaseChanged || ascensionChanged) {
       this.lastPhase = phase;
+      this.lastAscension = isAscensionVictory;
       this.cardEl.dataset.phase = phase;
+      this.cardEl.dataset.ascension = isAscensionVictory ? "true" : "false";
+      this.ascensionBannerEl.dataset.visible = isAscensionVictory ? "true" : "false";
 
       const isModalOpen =
         phase === "paused" || phase === "victory" || phase === "gameover";
@@ -235,8 +303,13 @@ export class ModalController {
         this.restartBtnEl.className = "rg-btn";
         this.restartBtnEl.textContent = "重开本局";
       } else if (phase === "victory") {
-        this.subtitleEl.textContent = "REALM CLEARED · 渡劫破境";
-        this.titleEl.textContent = "秘境通关";
+        if (isAscensionVictory) {
+          this.subtitleEl.textContent = "ASCENSION COMPLETE · 贯通三界秘境";
+          this.titleEl.textContent = "飞升圆满";
+        } else {
+          this.subtitleEl.textContent = "REALM CLEARED · 渡劫破境";
+          this.titleEl.textContent = "秘境通关";
+        }
         this.controlsSectionEl.dataset.visible = "false";
         this.statsSectionEl.dataset.visible = "true";
         this.flawlessBadgeEl.dataset.visible = "true";
@@ -259,9 +332,10 @@ export class ModalController {
       return;
     }
 
-    if (stats.floor !== this.lastFloor) {
-      this.lastFloor = stats.floor;
-      this.floorValEl.textContent = toChineseFloorLabel(stats.floor);
+    const nextFloorText = formatFloorHeaderLabel(stats.floor, totalFloors, floorName);
+    if (nextFloorText !== this.lastFloorText) {
+      this.lastFloorText = nextFloorText;
+      this.floorValEl.textContent = nextFloorText;
     }
 
     if (
@@ -293,6 +367,35 @@ export class ModalController {
       } else {
         this.flawlessTitleEl.textContent = "本命道果未得";
         this.flawlessDescEl.textContent = "镇殿 Boss 战全程不受气血与罡气伤害可获本命道果。";
+      }
+    }
+
+    const showCultSummary =
+      (phase === "victory" || phase === "gameover") && cultivation !== null;
+    const cultSummaryKey = showCultSummary && cultivation
+      ? `${cultivation.realmId}|${cultivation.realmName}|${cultivation.level}|${cultivation.acquiredArts
+          .map((a) => `${a.id}:${a.name}:${a.stacks}`)
+          .join(",")}`
+      : "hidden";
+
+    if (cultSummaryKey !== this.lastCultSummaryKey) {
+      this.lastCultSummaryKey = cultSummaryKey;
+      this.cultivationSummaryEl.dataset.visible = showCultSummary ? "true" : "false";
+      if (showCultSummary && cultivation) {
+        const realmMeta = CULTIVATION_REALM_META[cultivation.realmId];
+        const realmLabel =
+          cultivation.realmName.trim().length > 0
+            ? cultivation.realmName.trim()
+            : realmMeta.label;
+        this.cultRealmSummaryEl.textContent = `本局境界：${realmLabel}境（第 ${Math.max(1, Math.floor(cultivation.level))} 境）`;
+        if (cultivation.acquiredArts.length > 0) {
+          const artsText = cultivation.acquiredArts
+            .map((a) => (a.stacks > 1 ? `${a.name} ×${a.stacks}` : a.name))
+            .join(" · ");
+          this.cultArtsSummaryEl.textContent = `已悟心法：${artsText}`;
+        } else {
+          this.cultArtsSummaryEl.textContent = "已悟心法：暂未破境领悟本命心法";
+        }
       }
     }
   }

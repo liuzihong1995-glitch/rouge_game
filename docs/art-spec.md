@@ -1,6 +1,6 @@
-# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.2.0 P3-B 扩充版）
+# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.3.0 1.1.0 Sprint 1 扩充版）
 
-> 本文档为 `rouge_game` 1.0.0（**v1.2 纯古风五行修仙主题 · P3-B 内容扩充与宗门洞府基线**）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/p3-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
+> 本文档为 `rouge_game` 1.1.0 Sprint 1（**v1.3 多层秘境主题、双新镇殿 Boss 与 15 心法卷轴像素资产基线**，向上兼容 v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.1-roadmap.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
 
 ---
 
@@ -226,7 +226,42 @@ assets/
 - **3 位新修士专属初始被动**：`spr_item_fire_talisman_core`（离火符心）、`spr_item_lotus_dual_root`（青莲双灵韵）、`spr_item_earth_golem_core`（玄土傀心）
 - **扩充机制/防御/改造/魔气遗宝**：`spr_item_xuanji_lockpick`（玄机破禁符）、`spr_item_shatter_qi_mirror`（碎罡清玄镜）、`spr_item_ricochet_jade_ring`（回灵玉环）、`spr_item_phantom_step_boots`（缩地流云履）、`spr_item_blood_demon_seal`（血煞心魔印 · 煞气）、`spr_item_abyss_soul_lantern`（幽冥引煞灯 · 煞气）
 
-### 5.5 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.5 1.1.0 Sprint 1 新增像素资产总表（V11-ART-01 · 新增 11 张，全库共 95 张）
+
+> 全部新增图集均为 **32-bit RGBA PNG（Color Type 6）**，无抗锯齿硬边像素；背景生态瓦片严格控制低饱和低明度（L ≤ 35%），绝不与水/木/金/土我方灵弹或敌弹混淆；全部新增 Boss 敌弹严格保留 `#FF3B30` / `#FF2D20` 高亮暖色危险外框。
+
+#### 1. 第 2 / 3 层秘境主题瓦片集（`assets/sprites/tiles/` · 4 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 帧序列映射（`row: 0`, `startCol` 0 起） | 低饱和色板与生态定位 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_tile_xuanyuan_floor` | `sprites/tiles/tile_xuanyuan_floor.png` | `96×24` | `24×24` | `0: plain`, `1: cracked`, `2: rune`, `3: moss` | 第 2 层「玄渊青林」低饱和青苔墨石地板（主色 `#142224`、副色 `#101C1F`、石缝 `#0B1416`、幽苔 `#22463A`） |
+| `spr_tile_xuanyuan_wall` | `sprites/tiles/tile_xuanyuan_wall.png` | `96×24` | `24×24` | `0: wall_top`, `1: wall_front`, `2: wall_trim`, `3: secret_crack` | 第 2 层「玄渊青林」暗青苔古墙（主色 `#223B3B`、顶沿 `#315250`、暗边 `#0D1819`、暗门冰裂 `#7DD3FC`） |
+| `spr_tile_taixu_floor` | `sprites/tiles/tile_taixu_floor.png` | `96×24` | `24×24` | `0: plain`, `1: cracked`, `2: rune`, `3: moss` | 第 3 层「太虚天劫殿」低饱和暗金玄紫殿砖（主色 `#1C1926`、副色 `#161320`、石缝 `#0F0C17`、古铜雷纹 `#4A3F2B`） |
+| `spr_tile_taixu_wall` | `sprites/tiles/tile_taixu_wall.png` | `96×24` | `24×24` | `0: wall_top`, `1: wall_front`, `2: wall_trim`, `3: secret_crack` | 第 3 层「太虚天劫殿」玄紫暗金殿墙（主色 `#342E47`、顶沿 `#4B4161`、暗边 `#120F1A`、暗金饰条 `#6B5832`） |
+
+#### 2. 2 名全新镇殿 Boss 精灵图集（`assets/sprites/enemies/` · 2 张）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 行列与动画映射 | 造型与色板要点 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_boss_xuanming_flood_dragon` | `sprites/enemies/boss_xuanming_flood_dragon.png` | `192×192` | `48×48` | `4×4`：`idle`(4) / `move`(4) / `telegraph`(2)+`attack`(2) / `hurt`(2)+`death`(2) | 第 2 层「玄冥青蛟」水木双相妖蛟：盘绕青碧蛟躯（`#0B4F5C`/`#15808D`/`#34D399`）、金角玄珠（`#F5D042`/`#38BDF8`）、1px `#0F121A` 墨线外描边 |
+| `spr_boss_taixu_wuxing_lord` | `sprites/enemies/boss_taixu_wuxing_lord.png` | `192×192` | `48×48` | `4×4`：`idle`(4) / `move`(4) / `telegraph`(2)+`attack`(2) / `hurt`(2)+`death`(2) | 第 3 层「太虚五行道尊」终局多阶段 Boss：玄紫金边道袍（`#1E1636`/`#3B2D63`/`#F5D042`）、悬空旋转五行神轮（金木水火土五色灵珠）、雷冠道髯、1px `#0F121A` 外描边 |
+
+#### 3. 2 种新 Boss 专属敌弹与 2 枚无伤本命道果（`assets/sprites/projectiles/`、`items/` · 4 张）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 视觉编码说明 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_proj_enemy_boss_tide` | `sprites/projectiles/proj_enemy_boss_tide.png` | `32×16` | `16×16` | `enemy_projectile` | 玄冥青蛟潮涌敌弹：强制 `#FF3B30`/`#FF2D20` 危险赤红最外框 + `#FF6B2B` 预警环 + `#38BDF8` 玄水环 + `#E8F8FF`/`#FFFDF0` 核心 |
+| `spr_proj_enemy_boss_tribulation` | `sprites/projectiles/proj_enemy_boss_tribulation.png` | `32×16` | `16×16` | `enemy_projectile` | 太虚五行道尊天劫敌弹：强制 `#FF2D20`/`#FF3B30` 危险赤红星芒外框 + `#FF6B2B` 预警环 + `#F5D042` 劫雷金环 + `#FFFDF0` 核心 |
+| `spr_item_dao_fruit_floor2` | `sprites/items/item_dao_fruit_floor2.png` | `32×16` | `16×16` | `actor` | 第 2 层零伤「玄渊本命道果」：`2×1` 悬浮微光，冰蓝灵果（`#38BDF8`/`#0369A1`）配翠青玉叶（`#34D399`）与金茎（`#F5D042`） |
+| `spr_item_dao_fruit_floor3` | `sprites/items/item_dao_fruit_floor3.png` | `32×16` | `16×16` | `actor` | 第 3 层零伤「太虚本命道果」：`2×1` 悬浮微光，仙金莲果（`#F5D042`/`#FFFDF0`）配玄紫灵萼（`#A855F7`/`#C084FC`） |
+
+#### 4. 15 种本命心法古风卷轴图标图集（`assets/sprites/ui/` · 1 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 帧序列映射（`row: 0`, `startCol` `0..14` 与 `data/cultivation-arts.json` 心法 ID 一一对应） |
+| :--- | :--- | :---: | :---: | :--- |
+| `spr_ui_cultivation_arts` | `sprites/ui/ui_cultivation_arts.png` | `240×16` | `16×16` | `0: art_wanjian_guizong`（万剑归宗诀）、`1: art_frost_mirage_step`（寒霜残影步）、`2: art_jiuxiao_thunder_seal`（九霄引雷破阵诀）、`3: art_wuxing_pojie`（五行破劫真解）、`4: art_lingxi_huiling`（灵犀暴击回灵术）、`5: art_huixuan_jianqi`（回旋折光剑气）、`6: art_guanhong_pojia`（贯虹破甲灵诀）、`7: art_danlu_lianhuan`（丹炉连锁焚天印）、`8: art_shadi_ninggang`（杀敌凝罡镇元功）、`9: art_jifeng_yujian`（疾风急射御剑诀）、`10: art_suodi_chengcun`（缩地成寸步法）、`11: art_qinglian_yangsheng`（青莲养生淬体诀）、`12: art_wuxing_ganying`（五行灵爆感应诀）、`13: art_taiyi_hunyuan`（太乙混元御灵诀）、`14: art_liuyun_shanbi`（流云无影身法） |
+
+### 5.6 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "boss_xuanming_flood_dragon",
+  "name": "玄冥青蛟",
+  "description": "盘踞第二重秘境玄渊青林的水木双相妖蛟，头生玉角、周身萦绕玄水灵障。轮换施展灵泽潮涌螺旋弹、青藤幽潭封地阵、玄冥寒霜吐息与青蛟踏浪冲杀，每招间均留有 0.95~1.3 秒清晰输出窗口。",
+  "element": "water",
+  "elementalShield": {
+    "element": "water",
+    "maxShieldHp": 160,
+    "counterBreakMultiplier": 2.0,
+    "regenDelayMs": 16000,
+    "staggerOnBreakMs": 1200
+  },
+  "role": "boss",
+  "isBoss": true,
+  "spriteId": "spr_boss_xuanming_flood_dragon",
+  "hitbox": {
+    "widthPx": 38,
+    "heightPx": 38
+  },
+  "stats": {
+    "maxHp": 880,
+    "moveSpeedPxPerSec": 78,
+    "contactDamage": 1,
+    "knockbackResistance": 0.92,
+    "preferredRangePx": 160,
+    "aggroRangePx": 540
+  },
+  "telegraphMs": 750,
+  "attackPatterns": [
+    {
+      "id": "lingze_tide_spiral",
+      "name": "灵泽潮涌螺旋阵",
+      "patternType": "spiral",
+      "projectileId": "proj_enemy_boss_tide",
+      "telegraphMs": 700,
+      "telegraphStyle": "flash",
+      "bulletCount": 12,
+      "spreadDeg": 360,
+      "burstCount": 3,
+      "burstIntervalMs": 280,
+      "cooldownMs": 3600,
+      "recoveryWindowMs": 1050,
+      "weight": 1.2,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "vine_mire_hazard",
+      "name": "青藤幽潭封地阵",
+      "patternType": "hazard_zone",
+      "projectileId": "proj_enemy_wood_orb",
+      "telegraphMs": 900,
+      "telegraphStyle": "ground_marker",
+      "bulletCount": 8,
+      "spreadDeg": 360,
+      "burstCount": 2,
+      "burstIntervalMs": 420,
+      "cooldownMs": 4400,
+      "recoveryWindowMs": 1150,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "frost_breath_fan",
+      "name": "玄冥寒霜三叠吐息",
+      "patternType": "fan_spread",
+      "projectileId": "proj_enemy_boss_tide",
+      "telegraphMs": 680,
+      "telegraphStyle": "flash",
+      "bulletCount": 9,
+      "spreadDeg": 76,
+      "burstCount": 3,
+      "burstIntervalMs": 280,
+      "cooldownMs": 3800,
+      "recoveryWindowMs": 950,
+      "weight": 1.15,
+      "minHpRatio": 0,
+      "maxHpRatio": 1
+    },
+    {
+      "id": "dragon_roar_charge",
+      "name": "青蛟踏浪冲杀",
+      "patternType": "dash_charge",
+      "projectileId": "proj_enemy_water_rune",
+      "telegraphMs": 950,
+      "telegraphStyle": "laser_line",
+      "bulletCount": 10,
+      "spreadDeg": 360,
+      "burstCount": 1,
+      "burstIntervalMs": 0,
+      "dashSpeedPxPerSec": 360,
+      "dashDurationMs": 560,
+      "cooldownMs": 4600,
+      "recoveryWindowMs": 1300,
+      "weight": 1.0,
+      "minHpRatio": 0,
+      "maxHpRatio": 0.65
+    }
+  ],
+  "lootTable": {
+    "coinMin": 35,
+    "coinMax": 55,
+    "drops": [
+      {
+        "itemId": "item_spirit_heart_full",
+        "chance": 1.0,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "itemId": "item_qi_armor",
+        "chance": 0.75,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "flawlessBossDropItemId": "item_dao_fruit_floor2"
+  }
+}

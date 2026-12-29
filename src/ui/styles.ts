@@ -2757,9 +2757,9 @@ const HUD_CSS = /* css */ `
   min-width: 10px;
 }
 
-/* Move reactions cleanly below top-left panel + synergy strip and hide duplicate active panel (integrated in right thumb arc) */
+/* Move reactions cleanly below top-left panel + arts/synergy strips and hide duplicate active panel (integrated in right thumb arc) */
 .rg-hud-root.rg-touch-layout .rg-bottom-left {
-  top: calc(108px + var(--rg-safe-top));
+  top: calc(134px + var(--rg-safe-top));
   bottom: auto;
   left: calc(8px + var(--rg-safe-left));
   max-width: 180px;
@@ -3335,6 +3335,768 @@ const HUD_CSS = /* css */ `
   .rg-hud-root:not(.rg-touch-layout) .rg-minimap-viewport {
     width: 144px;
     height: 102px;
+  }
+}
+
+/* ==================== 11. Cultivation Realm HUD & Acquired Arts Strip (V11-UI-01) ==================== */
+.rg-cultivation-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(184, 134, 11, 0.28);
+}
+
+.rg-cultivation-block[data-visible="false"] {
+  display: none;
+}
+
+.rg-cult-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rg-cult-realm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 3px;
+  background: var(--rg-realm-bg, #1e293b);
+  border: 1px solid var(--rg-realm-accent, #f5d042);
+  box-shadow: inset 0 0 0 1px #0f121a;
+}
+
+.rg-cult-realm-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  background: rgba(15, 18, 26, 0.82);
+  color: var(--rg-realm-accent, #f5d042);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rg-cult-realm-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fffdf0;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-cult-exp-text {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-cult-bar-track {
+  width: 100%;
+  height: 5px;
+  background: #0b0d12;
+  border: 1px solid rgba(245, 208, 66, 0.45);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+
+.rg-cult-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #b8860b 0%, #f5d042 65%, #fffdf0 100%);
+  transition: width 120ms linear;
+}
+
+.rg-cultivation-block[data-max-realm="true"] .rg-cult-bar-track {
+  border-color: #f5d042;
+  box-shadow: 0 0 8px rgba(245, 208, 66, 0.42);
+}
+
+.rg-cultivation-block[data-max-realm="true"] .rg-cult-bar-fill {
+  background: linear-gradient(90deg, #fb7128 0%, #f5d042 50%, #fffdf0 100%);
+}
+
+.rg-arts-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 340px;
+  pointer-events: none;
+}
+
+.rg-arts-strip[data-empty="true"] {
+  display: none;
+}
+
+.rg-art-badge {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 18, 26, 0.92);
+  border: 2px solid var(--rg-el-outline, #f5d042);
+  box-shadow: inset 0 0 0 1px #0f121a, 0 2px 6px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  cursor: help;
+}
+
+.rg-art-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.rg-art-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  background: var(--rg-el-dark, #57410a);
+  color: #fffdf0;
+  font-size: 11px;
+}
+
+.rg-art-stack {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 3px;
+  min-width: 15px;
+  height: 13px;
+  line-height: 11px;
+  text-align: center;
+  background: #0f121a;
+  border: 1px solid #f5d042;
+  color: #fef08a;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.rg-art-stack[data-visible="false"] {
+  display: none;
+}
+
+/* ==================== 12. Breakthrough 3-Choice Overlay (V11-UI-01) ==================== */
+.rg-breakthrough-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(14px + var(--rg-safe-top))
+    calc(16px + var(--rg-safe-right))
+    calc(14px + var(--rg-safe-bottom))
+    calc(16px + var(--rg-safe-left));
+  background:
+    radial-gradient(circle at 50% 18%, rgba(245, 208, 66, 0.16) 0%, rgba(10, 12, 20, 0.9) 56%, rgba(6, 8, 13, 0.96) 100%);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rg-breakthrough-overlay[data-visible="true"] {
+  display: flex;
+  pointer-events: auto;
+}
+
+.rg-bt-shell {
+  width: min(920px, 100%);
+  max-height: calc(100vh - 28px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  max-height: calc(100dvh - 28px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.rg-bt-header {
+  padding: 12px 18px;
+  border-color: #f5d042;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, rgba(35, 31, 22, 0.96) 0%, rgba(15, 18, 26, 0.97) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.35),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 8px 24px rgba(0, 0, 0, 0.7);
+}
+
+.rg-bt-emblem-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.rg-bt-realm-glyph {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--rg-realm-bg, #064e3b);
+  border: 2px solid var(--rg-realm-accent, #f5d042);
+  box-shadow:
+    inset 0 0 0 2px #0f121a,
+    0 0 14px rgba(245, 208, 66, 0.35);
+  color: #fffdf0;
+  font-size: 22px;
+  font-weight: 800;
+  text-shadow: 0 2px 0 #0f121a;
+}
+
+.rg-bt-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rg-bt-subtitle {
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  color: #cbd5e1;
+}
+
+.rg-bt-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rg-bt-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f5d042;
+  text-shadow: 0 2px 0 #0f121a;
+}
+
+.rg-bt-level-badge {
+  padding: 2px 8px;
+  background: rgba(15, 18, 26, 0.9);
+  border: 1px solid var(--rg-realm-accent, #f5d042);
+  color: var(--rg-realm-accent, #f5d042);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.rg-bt-hint {
+  font-size: 12px;
+  color: #cbd5e1;
+  letter-spacing: 0.04em;
+}
+
+.rg-bt-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px 6px 2px;
+  touch-action: pan-y;
+}
+
+.rg-bt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px 14px;
+  min-height: 236px;
+  text-align: left;
+  font-family: inherit;
+  color: #f8fafc;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  border-color: var(--rg-rarity-border, #f5d042);
+  background: linear-gradient(180deg, rgba(25, 30, 44, 0.96) 0%, rgba(12, 15, 24, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.16),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 6px 18px rgba(0, 0, 0, 0.65);
+  transition: transform 90ms steps(2, end), box-shadow 120ms linear, border-color 120ms linear;
+  outline: none;
+}
+
+.rg-bt-card:hover,
+.rg-bt-card:focus-visible {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 0 0 1px var(--rg-rarity-border, #f5d042),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 0 22px var(--rg-rarity-glow, rgba(245, 208, 66, 0.45));
+}
+
+.rg-bt-card:focus-visible {
+  outline: 2px solid #fffdf0;
+  outline-offset: 2px;
+}
+
+.rg-bt-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rg-bt-hotkey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  background: #0f121a;
+  border: 1px solid #f5d042;
+  color: #fef08a;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.rg-bt-rarity {
+  padding: 1px 7px;
+  background: var(--rg-rarity-badge-bg, rgba(113, 63, 18, 0.9));
+  border: 1px solid var(--rg-rarity-border, #f5d042);
+  color: var(--rg-rarity-text, #fef08a);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.rg-bt-stacks {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.rg-bt-stacks[data-upgrading="true"] {
+  color: #34d399;
+}
+
+.rg-bt-card-hero {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.rg-bt-icon-box {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(245, 208, 66, 0.14) 0%, #0d111a 78%);
+  border: 2px solid var(--rg-rarity-border, #f5d042);
+  box-shadow: inset 0 0 0 1px #0f121a;
+}
+
+.rg-bt-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.rg-bt-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 20px;
+  color: var(--rg-rarity-text, #fef08a);
+}
+
+.rg-bt-card-title-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-bt-card-name {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fffdf0;
+  text-shadow: 0 2px 0 #0f121a;
+  line-height: 1.25;
+}
+
+.rg-bt-card-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rg-bt-el-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 4px;
+  background: rgba(11, 14, 21, 0.86);
+  border: 1px solid var(--rg-el-outline, #94a3b8);
+}
+
+.rg-bt-el-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-bt-el-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--rg-el-outline, #cbd5e1);
+}
+
+.rg-bt-tag {
+  padding: 1px 6px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.rg-bt-card-desc {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e2e8f0;
+  padding: 8px 10px;
+  background: rgba(9, 11, 17, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.rg-bt-card-cta {
+  margin-top: auto;
+  padding: 7px 10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fffdf0;
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.78) 0%, rgba(92, 53, 12, 0.88) 100%);
+  border: 1px solid var(--rg-rarity-border, #f5d042);
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-bt-card:hover .rg-bt-card-cta {
+  background: linear-gradient(180deg, #ca8a04 0%, #854d0e 100%);
+}
+
+/* ==================== 13. 3-Floor Ascension Highlight & Cultivation Modal Summary ==================== */
+.rg-modal-card[data-ascension="true"] {
+  border-color: #f5d042;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 240, 0.45),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 0 32px rgba(245, 208, 66, 0.45);
+}
+
+.rg-ascension-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(90deg, rgba(202, 138, 4, 0.34) 0%, rgba(168, 85, 247, 0.24) 55%, rgba(251, 113, 40, 0.28) 100%);
+  border: 2px solid #f5d042;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 16px rgba(245, 208, 66, 0.28);
+}
+
+.rg-ascension-banner[data-visible="false"] {
+  display: none;
+}
+
+.rg-ascension-crest {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #713f12;
+  border: 2px solid #f5d042;
+  color: #fffdf0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.rg-ascension-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rg-ascension-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fef08a;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-ascension-desc {
+  font-size: 11px;
+  color: #f8fafc;
+  line-height: 1.4;
+}
+
+.rg-modal-cultivation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 11px;
+  background: rgba(9, 11, 17, 0.78);
+  border: 1px solid rgba(245, 208, 66, 0.35);
+}
+
+.rg-modal-cultivation[data-visible="false"] {
+  display: none;
+}
+
+.rg-modal-cult-realm {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f5d042;
+  letter-spacing: 0.06em;
+}
+
+.rg-modal-cult-arts {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+/* ==================== 14. Compact Mobile Landscape Overrides for V11-UI-01 ==================== */
+.rg-hud-root.rg-touch-layout .rg-cultivation-block {
+  padding-top: 3px;
+  gap: 2px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cult-realm-badge {
+  padding: 0 4px 0 2px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cult-realm-glyph {
+  width: 11px;
+  height: 11px;
+  font-size: 8px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cult-realm-name,
+.rg-hud-root.rg-touch-layout .rg-cult-exp-text {
+  font-size: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-cult-bar-track {
+  height: 4px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-arts-strip {
+  max-width: 220px;
+  gap: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-art-badge {
+  width: 22px;
+  height: 22px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-art-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-art-stack {
+  font-size: 8px;
+  min-width: 12px;
+  height: 11px;
+  line-height: 9px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-hotkey,
+.rg-breakthrough-overlay[data-touch="true"] .rg-bt-hotkey {
+  display: none;
+}
+
+.rg-hud-root.rg-touch-layout .rg-breakthrough-overlay {
+  padding:
+    calc(6px + var(--rg-safe-top))
+    calc(10px + var(--rg-safe-right))
+    calc(6px + var(--rg-safe-bottom))
+    calc(10px + var(--rg-safe-left));
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-shell {
+  gap: 8px;
+  max-height: calc(100vh - 12px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  max-height: calc(100dvh - 12px - var(--rg-safe-top) - var(--rg-safe-bottom));
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-header {
+  padding: 6px 12px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-realm-glyph {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-subtitle {
+  display: none;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-title {
+  font-size: 15px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-hint {
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-cards {
+  gap: 8px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-card {
+  min-height: 148px;
+  padding: 8px 9px;
+  gap: 6px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-icon-box {
+  width: 40px;
+  height: 40px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-card-name {
+  font-size: 13px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-card-desc {
+  font-size: 11px;
+  line-height: 1.38;
+  padding: 5px 7px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-bt-card-cta {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+@media (max-height: 460px) {
+  .rg-breakthrough-overlay {
+    padding:
+      calc(6px + var(--rg-safe-top))
+      calc(10px + var(--rg-safe-right))
+      calc(6px + var(--rg-safe-bottom))
+      calc(10px + var(--rg-safe-left));
+  }
+
+  .rg-bt-shell {
+    gap: 8px;
+    max-height: calc(100vh - 12px - var(--rg-safe-top) - var(--rg-safe-bottom));
+    max-height: calc(100dvh - 12px - var(--rg-safe-top) - var(--rg-safe-bottom));
+  }
+
+  .rg-bt-header {
+    padding: 6px 12px;
+  }
+
+  .rg-bt-realm-glyph {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+
+  .rg-bt-subtitle {
+    display: none;
+  }
+
+  .rg-bt-title {
+    font-size: 15px;
+  }
+
+  .rg-bt-hint {
+    font-size: 10px;
+  }
+
+  .rg-bt-cards {
+    gap: 8px;
+  }
+
+  .rg-bt-card {
+    min-height: 148px;
+    padding: 8px 9px;
+    gap: 6px;
+  }
+
+  .rg-bt-icon-box {
+    width: 38px;
+    height: 38px;
+  }
+
+  .rg-bt-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .rg-bt-card-name {
+    font-size: 13px;
+  }
+
+  .rg-bt-card-desc {
+    font-size: 11px;
+    line-height: 1.38;
+    padding: 5px 7px;
+  }
+
+  .rg-bt-card-cta {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .rg-ascension-banner {
+    padding: 6px 9px;
+    gap: 8px;
+  }
+
+  .rg-ascension-title {
+    font-size: 12px;
+  }
+
+  .rg-ascension-desc,
+  .rg-modal-cult-realm,
+  .rg-modal-cult-arts {
+    font-size: 10px;
   }
 }
 `;

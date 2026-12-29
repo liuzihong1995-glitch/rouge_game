@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_boss_tide",
+  "faction": "enemy",
+  "element": "water",
+  "applyElementStatus": {
+    "element": "water",
+    "durationMs": 4000,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_enemy_boss_tide",
+  "speedPxPerSec": 182,
+  "radiusPx": 5.5,
+  "damage": 1,
+  "lifetimeMs": 4200,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 75,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": false,
+  "coreColor": "#E8F8FF",
+  "outlineColor": "#FF3B30"
+}

@@ -1,6 +1,9 @@
 import type {
+  AcquiredCultivationArtSnapshot,
   ActiveItemSnapshot,
   BossHudSnapshot,
+  CultivationProgressSnapshot,
+  CultivationRealmId,
   GamePhase,
   GameUiHandle,
   HudStateSnapshot,
@@ -13,16 +16,19 @@ import type {
 import {
   ARTIFACT_FORM_META,
   clamp01,
+  CULTIVATION_REALM_META,
+  formatFloorHeaderLabel,
   resolveReactionVisual,
-  toChineseFloorLabel,
   WUXING_THEMES,
 } from "./constants.js";
+import { BreakthroughOverlayController } from "./breakthrough.js";
 import { HubOverlayController } from "./hub.js";
 import { MinimapController } from "./minimap.js";
 import { ModalController } from "./modals.js";
 import {
   applySpriteSlice,
   HudSpritePreloader,
+  resolveCultivationArtIcon,
   resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
 } from "./sprites.js";
@@ -89,6 +95,19 @@ interface SynergyNode {
   elementsKey: string;
 }
 
+interface AcquiredArtNode {
+  readonly badgeEl: HTMLDivElement;
+  readonly iconEl: HTMLSpanElement;
+  readonly fallbackEl: HTMLSpanElement;
+  readonly stackEl: HTMLSpanElement;
+  unwatchIcon: (() => void) | null;
+  id: string;
+  name: string;
+  element: WuXingElement | null;
+  stacks: number;
+  spriteKey: string;
+}
+
 const MAX_VISIBLE_ARMOR_ICONS = 8;
 
 function formatCurseValue(level: number): string {
@@ -129,10 +148,18 @@ export class GameHudController implements GameUiHandle {
   private readonly coinsValEl: HTMLSpanElement;
   private readonly curseBadgeEl: HTMLDivElement;
   private readonly curseValEl: HTMLSpanElement;
+  private readonly cultivationBlockEl: HTMLDivElement;
+  private readonly cultRealmBadgeEl: HTMLSpanElement;
+  private readonly cultRealmGlyphEl: HTMLSpanElement;
+  private readonly cultRealmNameEl: HTMLSpanElement;
+  private readonly cultExpTextEl: HTMLSpanElement;
+  private readonly cultBarFillEl: HTMLDivElement;
+  private readonly acquiredArtsStripEl: HTMLDivElement;
   private readonly synergiesStripEl: HTMLDivElement;
 
   private readonly heartPool: HeartNode[] = [];
   private readonly armorPool: HTMLSpanElement[] = [];
+  private readonly acquiredArtPool: AcquiredArtNode[] = [];
   private readonly synergyPool: SynergyNode[] = [];
 
   private lastCharName = "";
@@ -144,6 +171,14 @@ export class GameHudController implements GameUiHandle {
   private lastKeys = -1;
   private lastCoins = -1;
   private lastCurseLevel = -1;
+  private lastCultVisible: boolean | null = null;
+  private lastCultRealmId: CultivationRealmId | null = null;
+  private lastCultRealmName = "";
+  private lastCultLevel = -1;
+  private lastCultExp = -1;
+  private lastCultNextExp = -1;
+  private lastCultMaxRealm: boolean | null = null;
+  private lastCultArtsEmpty: boolean | null = null;
   private lastSynergiesEmpty: boolean | null = null;
 
   // 2. Bottom-Left Active Treasure & Reactions
@@ -185,6 +220,8 @@ export class GameHudController implements GameUiHandle {
   private readonly minimap: MinimapController;
 
   private lastTopFloor = -1;
+  private lastTopTotalFloors: number | undefined = undefined;
+  private lastTopFloorName: string | undefined = undefined;
   private lastTopRoomsCleared = -1;
   private lastTopTotalRooms = -1;
   private lastAudioMuted: boolean | null = null;
@@ -219,8 +256,9 @@ export class GameHudController implements GameUiHandle {
   private lastBossTotalPhases = -1;
   private lastBannerText: string | null | undefined = undefined;
 
-  // 6. Hub, Modals, Touch Controls & Portrait Guide Overlay
+  // 6. Hub, Breakthrough, Modals, Touch Controls & Portrait Guide Overlay
   private readonly hubOverlay: HubOverlayController;
+  private readonly breakthroughOverlay: BreakthroughOverlayController;
   private readonly modals: ModalController;
   private readonly touchControls: TouchControlsController;
   private readonly portraitOverlayEl: HTMLDivElement;
@@ -341,14 +379,57 @@ export class GameHudController implements GameUiHandle {
 
     resourcesRow.append(blanksChip.chipEl, keysChip.chipEl, coinsChip.chipEl);
 
-    cultivatorPanel.append(header, vitalsRow, resourcesRow);
+    // Cultivation realm & slim golden exp progress bar (v1.1.0 Sprint 1)
+    this.cultivationBlockEl = this.doc.createElement("div");
+    this.cultivationBlockEl.className = "rg-cultivation-block";
+    this.cultivationBlockEl.dataset.visible = "false";
+    this.cultivationBlockEl.dataset.maxRealm = "false";
+    this.cultivationBlockEl.setAttribute("aria-label", "修仙境界与修为");
+
+    const cultTopRow = this.doc.createElement("div");
+    cultTopRow.className = "rg-cult-row";
+
+    this.cultRealmBadgeEl = this.doc.createElement("span");
+    this.cultRealmBadgeEl.className = "rg-cult-realm-badge";
+
+    this.cultRealmGlyphEl = this.doc.createElement("span");
+    this.cultRealmGlyphEl.className = "rg-cult-realm-glyph";
+    this.cultRealmGlyphEl.textContent = "气";
+
+    this.cultRealmNameEl = this.doc.createElement("span");
+    this.cultRealmNameEl.className = "rg-cult-realm-name";
+    this.cultRealmNameEl.textContent = "炼气境";
+
+    this.cultRealmBadgeEl.append(this.cultRealmGlyphEl, this.cultRealmNameEl);
+
+    this.cultExpTextEl = this.doc.createElement("span");
+    this.cultExpTextEl.className = "rg-cult-exp-text";
+    this.cultExpTextEl.textContent = "0 / 100";
+
+    cultTopRow.append(this.cultRealmBadgeEl, this.cultExpTextEl);
+
+    const cultBarTrack = this.doc.createElement("div");
+    cultBarTrack.className = "rg-cult-bar-track";
+
+    this.cultBarFillEl = this.doc.createElement("div");
+    this.cultBarFillEl.className = "rg-cult-bar-fill";
+    cultBarTrack.appendChild(this.cultBarFillEl);
+
+    this.cultivationBlockEl.append(cultTopRow, cultBarTrack);
+
+    cultivatorPanel.append(header, vitalsRow, resourcesRow, this.cultivationBlockEl);
+
+    this.acquiredArtsStripEl = this.doc.createElement("div");
+    this.acquiredArtsStripEl.className = "rg-arts-strip";
+    this.acquiredArtsStripEl.dataset.empty = "true";
+    this.acquiredArtsStripEl.setAttribute("aria-label", "已习得本命心法");
 
     this.synergiesStripEl = this.doc.createElement("div");
     this.synergiesStripEl.className = "rg-synergies-strip";
     this.synergiesStripEl.dataset.empty = "true";
     this.synergiesStripEl.setAttribute("aria-label", "已激活法宝羁绊");
 
-    topLeft.append(cultivatorPanel, this.synergiesStripEl);
+    topLeft.append(cultivatorPanel, this.acquiredArtsStripEl, this.synergiesStripEl);
 
     // ==================== 2. Bottom-Left Active Treasure & Reactions ====================
     const bottomLeft = this.doc.createElement("div");
@@ -651,8 +732,15 @@ export class GameHudController implements GameUiHandle {
 
     topCenter.append(this.bossPanelEl, this.bannerEl);
 
-    // ==================== 6. Sect Hub & Three-State Modals ====================
+    // ==================== 6. Sect Hub, Breakthrough & Three-State Modals ====================
     this.hubOverlay = new HubOverlayController(
+      this.doc,
+      callbacks,
+      this.preloader,
+      attachCorners,
+    );
+
+    this.breakthroughOverlay = new BreakthroughOverlayController(
       this.doc,
       callbacks,
       this.preloader,
@@ -697,6 +785,7 @@ export class GameHudController implements GameUiHandle {
       bottomRight,
       this.touchControls.layerEl,
       this.hubOverlay.overlayEl,
+      this.breakthroughOverlay.overlayEl,
       this.modals.backdropEl,
       this.portraitOverlayEl,
     );
@@ -733,6 +822,7 @@ export class GameHudController implements GameUiHandle {
     );
     this.updateUtilityButtons(snapshot, isTouchLayout);
     this.updateCultivatorStatus(snapshot);
+    this.updateCultivation(snapshot.cultivation ?? null);
     this.updateSynergies(snapshot.activeSynergies ?? []);
     this.updateActiveItem(snapshot.activeItem);
     this.updateReactions(snapshot.activeReactions);
@@ -742,7 +832,19 @@ export class GameHudController implements GameUiHandle {
     this.updateBoss(snapshot.boss);
     this.updateBanner(snapshot.bannerText);
     this.touchControls.updateSnapshot(snapshot);
-    this.modals.update(snapshot.gamePhase, snapshot.runStats, isTouchLayout);
+    this.breakthroughOverlay.update(
+      snapshot.gamePhase,
+      snapshot.breakthrough ?? null,
+      isTouchLayout,
+    );
+    this.modals.update(
+      snapshot.gamePhase,
+      snapshot.runStats,
+      isTouchLayout,
+      snapshot.floorName,
+      snapshot.totalFloors,
+      snapshot.cultivation ?? null,
+    );
   }
 
   public unmount(): void {
@@ -771,6 +873,14 @@ export class GameHudController implements GameUiHandle {
         slot.unwatchThumb = null;
       }
     }
+    for (const artNode of this.acquiredArtPool) {
+      if (artNode.unwatchIcon) {
+        artNode.unwatchIcon();
+        artNode.unwatchIcon = null;
+      }
+    }
+    this.acquiredArtPool.length = 0;
+
     this.weaponPool.length = 0;
     this.heartPool.length = 0;
     this.armorPool.length = 0;
@@ -781,6 +891,7 @@ export class GameHudController implements GameUiHandle {
     this.wuxingIconEls.clear();
 
     this.hubOverlay.dispose();
+    this.breakthroughOverlay.dispose();
     this.touchControls.dispose();
     this.minimap.dispose();
     this.modals.dispose();
@@ -1131,6 +1242,174 @@ export class GameHudController implements GameUiHandle {
       } else {
         this.curseValEl.textContent = "0";
         this.curseBadgeEl.title = "";
+      }
+    }
+  }
+
+  private updateCultivation(
+    cultivation: CultivationProgressSnapshot | null,
+  ): void {
+    const visible = cultivation !== null;
+    if (visible !== this.lastCultVisible) {
+      this.lastCultVisible = visible;
+      this.cultivationBlockEl.dataset.visible = visible ? "true" : "false";
+    }
+
+    if (!cultivation) {
+      this.updateAcquiredArts([]);
+      return;
+    }
+
+    if (
+      cultivation.realmId !== this.lastCultRealmId ||
+      cultivation.realmName !== this.lastCultRealmName ||
+      cultivation.level !== this.lastCultLevel
+    ) {
+      this.lastCultRealmId = cultivation.realmId;
+      this.lastCultRealmName = cultivation.realmName;
+      this.lastCultLevel = cultivation.level;
+
+      const realmMeta = CULTIVATION_REALM_META[cultivation.realmId];
+      const realmLabel =
+        cultivation.realmName.trim().length > 0
+          ? cultivation.realmName.trim()
+          : realmMeta.label;
+      this.cultRealmGlyphEl.textContent = realmMeta.glyph;
+      this.cultRealmNameEl.textContent = `${realmLabel}境`;
+      this.cultRealmBadgeEl.style.setProperty("--rg-realm-accent", realmMeta.accentColor);
+      this.cultRealmBadgeEl.style.setProperty("--rg-realm-bg", realmMeta.badgeBg);
+    }
+
+    const safeExp = Math.max(0, Math.floor(Number.isFinite(cultivation.exp) ? cultivation.exp : 0));
+    const safeNext = Math.max(
+      0,
+      Math.floor(Number.isFinite(cultivation.nextLevelExp) ? cultivation.nextLevelExp : 0),
+    );
+    const isMax = Boolean(cultivation.isMaxRealm);
+
+    if (
+      safeExp !== this.lastCultExp ||
+      safeNext !== this.lastCultNextExp ||
+      isMax !== this.lastCultMaxRealm
+    ) {
+      this.lastCultExp = safeExp;
+      this.lastCultNextExp = safeNext;
+      this.lastCultMaxRealm = isMax;
+      this.cultivationBlockEl.dataset.maxRealm = isMax ? "true" : "false";
+
+      const pct = isMax
+        ? 100
+        : safeNext > 0
+          ? Math.round(clamp01(safeExp / safeNext) * 1000) / 10
+          : 0;
+      this.cultBarFillEl.style.width = `${pct}%`;
+      this.cultExpTextEl.textContent = isMax
+        ? `${this.cultRealmNameEl.textContent} · 圆满`
+        : `${safeExp} / ${safeNext}`;
+    }
+
+    this.updateAcquiredArts(cultivation.acquiredArts);
+  }
+
+  private updateAcquiredArts(
+    arts: ReadonlyArray<AcquiredCultivationArtSnapshot>,
+  ): void {
+    const isEmpty = arts.length === 0;
+    if (isEmpty !== this.lastCultArtsEmpty) {
+      this.lastCultArtsEmpty = isEmpty;
+      this.acquiredArtsStripEl.dataset.empty = isEmpty ? "true" : "false";
+    }
+
+    while (this.acquiredArtPool.length < arts.length) {
+      const badgeEl = this.doc.createElement("div");
+      badgeEl.className = "rg-art-badge";
+
+      const iconEl = this.doc.createElement("span");
+      iconEl.className = "rg-spr rg-art-icon";
+
+      const fallbackEl = this.doc.createElement("span");
+      fallbackEl.className = "rg-spr-fallback";
+      fallbackEl.textContent = "诀";
+      iconEl.appendChild(fallbackEl);
+
+      const stackEl = this.doc.createElement("span");
+      stackEl.className = "rg-art-stack";
+      stackEl.dataset.visible = "false";
+
+      badgeEl.append(iconEl, stackEl);
+      this.acquiredArtsStripEl.appendChild(badgeEl);
+
+      this.acquiredArtPool.push({
+        badgeEl,
+        iconEl,
+        fallbackEl,
+        stackEl,
+        unwatchIcon: null,
+        id: "",
+        name: "",
+        element: null,
+        stacks: -1,
+        spriteKey: "",
+      });
+    }
+
+    while (this.acquiredArtPool.length > arts.length) {
+      const popped = this.acquiredArtPool.pop()!;
+      if (popped.unwatchIcon) {
+        popped.unwatchIcon();
+        popped.unwatchIcon = null;
+      }
+      popped.badgeEl.remove();
+    }
+
+    for (let i = 0; i < arts.length; i++) {
+      const art = arts[i]!;
+      const node = this.acquiredArtPool[i]!;
+
+      if (art.id !== node.id) {
+        node.id = art.id;
+        node.badgeEl.dataset.artId = art.id;
+      }
+
+      if (art.element !== node.element) {
+        node.element = art.element;
+        const theme = WUXING_THEMES[art.element];
+        node.badgeEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+        node.badgeEl.style.setProperty("--rg-el-dark", theme.darkColor);
+      }
+
+      const safeStacks = Math.max(1, Math.floor(art.stacks));
+      if (art.name !== node.name || safeStacks !== node.stacks) {
+        node.name = art.name;
+        node.stacks = safeStacks;
+        node.fallbackEl.textContent = art.name.length > 0 ? art.name.slice(0, 1) : "诀";
+        const tooltip =
+          safeStacks > 1 ? `${art.name}（×${safeStacks} 层）` : `${art.name}（1 层）`;
+        node.badgeEl.title = tooltip;
+        node.badgeEl.setAttribute("aria-label", tooltip);
+        node.stackEl.dataset.visible = safeStacks > 1 ? "true" : "false";
+        node.stackEl.textContent = safeStacks > 1 ? `×${safeStacks}` : "";
+      }
+
+      const spriteKey = `${art.id}|${art.spriteId}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchIcon) {
+          node.unwatchIcon();
+          node.unwatchIcon = null;
+        }
+        node.iconEl.classList.remove("rg-spr-loaded");
+        const slice = resolveCultivationArtIcon(art.id, art.spriteId);
+        if (slice) {
+          applySpriteSlice(node.iconEl, slice.sheet, slice.col, slice.row);
+          node.unwatchIcon = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.unmounted) {
+              node.iconEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.iconEl.style.backgroundImage = "";
+        }
       }
     }
   }
@@ -1573,9 +1852,17 @@ export class GameHudController implements GameUiHandle {
 
   private updateTopRightHeader(snapshot: HudStateSnapshot): void {
     const { floor, roomsCleared, totalRooms } = snapshot.runStats;
-    if (floor !== this.lastTopFloor) {
+    const totalFloors = snapshot.totalFloors;
+    const floorName = snapshot.floorName;
+    if (
+      floor !== this.lastTopFloor ||
+      totalFloors !== this.lastTopTotalFloors ||
+      floorName !== this.lastTopFloorName
+    ) {
       this.lastTopFloor = floor;
-      this.floorLabelEl.textContent = toChineseFloorLabel(floor);
+      this.lastTopTotalFloors = totalFloors;
+      this.lastTopFloorName = floorName;
+      this.floorLabelEl.textContent = formatFloorHeaderLabel(floor, totalFloors, floorName);
     }
     if (
       roomsCleared !== this.lastTopRoomsCleared ||

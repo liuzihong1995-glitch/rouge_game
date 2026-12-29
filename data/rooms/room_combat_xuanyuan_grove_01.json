@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_combat_xuanyuan_grove_01",
+  "name": "玄渊灵潭木藤试炼房",
+  "roomType": "combat",
+  "tileSizePx": 24,
+  "widthTiles": 17,
+  "heightTiles": 13,
+  "doors": [
+    { "direction": "north", "tileX": 7, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 7, "tileY": 12, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 16, "tileY": 5, "widthTiles": 2, "canBeSecret": true },
+    { "direction": "west", "tileX": 0, "tileY": 5, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "#######..########",
+    "#...............#",
+    "#..WWW.....WWW..#",
+    "#..WW.......WW..#",
+    "#...............#",
+    "......TT.TT......",
+    "......TT.TT......",
+    "#...............#",
+    "#..WW.......WW..#",
+    "#..WWW.....WWW..#",
+    "#...............#",
+    "#...............#",
+    "#######..########"
+  ],
+  "props": [
+    { "propType": "stone_table", "tileX": 5, "tileY": 3, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 11, "tileY": 3, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 5, "tileY": 9, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 11, "tileY": 9, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 8, "flipClearRadiusPx": 48 },
+    { "propType": "alchemy_furnace", "tileX": 8, "tileY": 4, "widthTiles": 1, "heightTiles": 1, "durability": 4 },
+    { "propType": "alchemy_furnace", "tileX": 8, "tileY": 8, "widthTiles": 1, "heightTiles": 1, "durability": 4 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "enemy_formation_controller", "tileX": 4, "tileY": 6, "delayMs": 0 },
+        { "enemyId": "enemy_wood_puppet", "tileX": 8, "tileY": 2, "delayMs": 150 },
+        { "enemyId": "enemy_spirit_summoner", "tileX": 12, "tileY": 6, "delayMs": 300 }
+      ]
+    },
+    {
+      "waveIndex": 1,
+      "trigger": "on_previous_clear",
+      "spawns": [
+        { "enemyId": "enemy_charger_bomber", "tileX": 4, "tileY": 4, "delayMs": 0 },
+        { "enemyId": "enemy_formation_controller", "tileX": 12, "tileY": 4, "delayMs": 200 },
+        { "enemyId": "enemy_spirit_summoner", "tileX": 8, "tileY": 10, "delayMs": 350 }
+      ]
+    }
+  ],
+  "difficultyTier": 2,
+  "tags": ["floor2", "xuanyuan_grove", "spirit_pool", "poison_mist"]
+}

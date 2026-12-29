@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_ui_cultivation_arts",
+  "imagePath": "sprites/ui/ui_cultivation_arts.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "ui",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#F5D042",
+    "outlineColor": "#FFFDF0",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "art_wanjian_guizong": { "row": 0, "startCol": 0, "frameCount": 1, "fps": 1, "loop": false },
+    "art_frost_mirage_step": { "row": 0, "startCol": 1, "frameCount": 1, "fps": 1, "loop": false },
+    "art_jiuxiao_thunder_seal": { "row": 0, "startCol": 2, "frameCount": 1, "fps": 1, "loop": false },
+    "art_wuxing_pojie": { "row": 0, "startCol": 3, "frameCount": 1, "fps": 1, "loop": false },
+    "art_lingxi_huiling": { "row": 0, "startCol": 4, "frameCount": 1, "fps": 1, "loop": false },
+    "art_huixuan_jianqi": { "row": 0, "startCol": 5, "frameCount": 1, "fps": 1, "loop": false },
+    "art_guanhong_pojia": { "row": 0, "startCol": 6, "frameCount": 1, "fps": 1, "loop": false },
+    "art_danlu_lianhuan": { "row": 0, "startCol": 7, "frameCount": 1, "fps": 1, "loop": false },
+    "art_shadi_ninggang": { "row": 0, "startCol": 8, "frameCount": 1, "fps": 1, "loop": false },
+    "art_jifeng_yujian": { "row": 0, "startCol": 9, "frameCount": 1, "fps": 1, "loop": false },
+    "art_suodi_chengcun": { "row": 0, "startCol": 10, "frameCount": 1, "fps": 1, "loop": false },
+    "art_qinglian_yangsheng": { "row": 0, "startCol": 11, "frameCount": 1, "fps": 1, "loop": false },
+    "art_wuxing_ganying": { "row": 0, "startCol": 12, "frameCount": 1, "fps": 1, "loop": false },
+    "art_taiyi_hunyuan": { "row": 0, "startCol": 13, "frameCount": 1, "fps": 1, "loop": false },
+    "art_liuyun_shanbi": { "row": 0, "startCol": 14, "frameCount": 1, "fps": 1, "loop": false }
+  }
+}
