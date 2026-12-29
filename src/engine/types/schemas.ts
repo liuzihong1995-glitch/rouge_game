@@ -2,6 +2,7 @@ export type SchemaVersion = "1.1.0";
 export type SchemaVersionV12 = "1.2.0";
 export type SchemaVersionV13 = "1.3.0";
 export type SchemaVersionV14 = "1.4.0";
+export type SchemaVersionV15 = "1.5.0";
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth";
 export type ElementType = WuXingElement | "none";
@@ -456,6 +457,7 @@ export type RoomPropType =
   | "shop_pedestal"
   | "dao_altar"
   | "spirit_forge"
+  | "encounter_shrine"
   | "pillar"
   | "rolling_boulder"
   | "exit_formation";
@@ -829,6 +831,136 @@ export interface TowerAnomalyConfig {
   endlessScaling?: TowerEndlessScalingConfig;
   dailyAnomalyCount?: number;
   anomalies: TowerAnomalyEntryConfig[];
+}
+
+export type EncounterRiskTag = "safe" | "medium" | "high" | "rescue" | "leave";
+
+export type EncounterOutcomeTier =
+  | "great_fortune"
+  | "minor_fortune"
+  | "neutral"
+  | "misfortune"
+  | "rescue";
+
+export interface HubNpcBlessingEffectsConfig {
+  startingArmorBonus?: number;
+  startingBlanksBonus?: number;
+  startingCoinsBonus?: number;
+  startingKeysBonus?: number;
+  maxHalfHeartsBonus?: number;
+  starterWeaponDamageBonus?: number;
+  fireRateBonus?: number;
+  shopDiscountBonus?: number;
+}
+
+export interface HubNpcConfig {
+  npcId: string;
+  npcName: string;
+  title: string;
+  description?: string;
+  spriteId: string;
+  blessingId: string;
+  blessingName: string;
+  blessingDescription: string;
+  blessingEffects: HubNpcBlessingEffectsConfig;
+}
+
+export interface EncounterChoiceCostConfig {
+  coins?: number;
+  keys?: number;
+  blanks?: number;
+  hpHalfHearts?: number;
+  maxHpHalfHearts?: number;
+  armor?: number;
+  curseGain?: number;
+}
+
+export interface EncounterOutcomeEffectsConfig {
+  healHalfHearts?: number;
+  fullHeal?: boolean;
+  maxHpDeltaHalfHearts?: number;
+  armorDelta?: number;
+  coinsDelta?: number;
+  keysDelta?: number;
+  blanksDelta?: number;
+  curseDelta?: number;
+  cleanseAllCurse?: boolean;
+  expDelta?: number;
+  daoEssenceDelta?: number;
+  damageMultiplierBonus?: number;
+  grantRandomItemRarity?: Rarity;
+  grantRandomWeaponRarity?: Rarity;
+  grantSpecificItemId?: string;
+  grantSpecificWeaponId?: string;
+  rescueNpcId?: string;
+  takeDamageHalfHearts?: number;
+  spawnAmbushCount?: number;
+}
+
+export interface EncounterOutcomeConfig {
+  id?: string;
+  weight: number;
+  tier?: EncounterOutcomeTier;
+  resultText: string;
+  effects: EncounterOutcomeEffectsConfig;
+}
+
+export interface EncounterChoiceConfig {
+  id: string;
+  label: string;
+  costText?: string;
+  rewardText?: string;
+  riskTag?: EncounterRiskTag;
+  cost: EncounterChoiceCostConfig;
+  outcomes: EncounterOutcomeConfig[];
+}
+
+export interface EncounterEntryConfig {
+  id: string;
+  title: string;
+  description: string;
+  npcName: string | null;
+  npcRescueId: string | null;
+  spriteId: string;
+  minFloor: number;
+  weight: number;
+  oncePerRun?: boolean;
+  onlyIfNpcNotRescued?: boolean;
+  choices: EncounterChoiceConfig[];
+}
+
+export interface EncounterEventConfig {
+  schemaVersion: SchemaVersionV15;
+  id?: "encounters";
+  hubNpcs: HubNpcConfig[];
+  encounters: EncounterEntryConfig[];
+}
+
+export type AchievementCategory =
+  | "combat"
+  | "wuxing"
+  | "exploration"
+  | "progression"
+  | "challenge"
+  | "collection";
+
+export interface AchievementEntryConfig {
+  id: string;
+  name: string;
+  description: string;
+  category: AchievementCategory;
+  rewardDaoEssence: number;
+  metricKey: string;
+  targetValue: number;
+  spriteId: string;
+  hidden: boolean;
+  sortOrder?: number;
+}
+
+export interface AchievementConfig {
+  schemaVersion: SchemaVersionV15;
+  id?: "achievements";
+  achievements: AchievementEntryConfig[];
 }
 
 /**

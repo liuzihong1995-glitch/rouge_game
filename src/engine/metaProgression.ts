@@ -1,13 +1,36 @@
 import { META_STORAGE_KEY, type StorageLike } from "./audio.js";
 import type { GameDataBundle } from "./dataLoader.js";
 import type {
+  AchievementConfig,
+  AchievementEntryConfig,
   CharacterConfig,
+  EncounterEventConfig,
+  HubNpcConfig,
   MetaUnlockConfig,
   MetaUnlockEntryConfig,
 } from "./types/schemas.js";
+import {
+  V12_FALLBACK_ACHIEVEMENTS,
+  V12_FALLBACK_ENCOUNTERS,
+} from "./v12FallbackData.js";
+import {
+  buildAchievementSnapshots,
+  buildCodexEntriesSnapshot,
+  cloneCodexSave,
+  computeCodexMetrics,
+  countUnclaimedAchievements,
+  createEmptyCodexSave,
+  findNewlyUnlockedAchievements,
+  normalizeCodexSave,
+  recordCodexDiscoveryInPlace,
+  type MetaCodexSaveV1,
+} from "../systems/codexAndAchievementSystem.js";
 import type {
+  AchievementSnapshot,
+  CodexCategory,
   DailyRecordSnapshot,
   HubCharacterOption,
+  HubNpcBlessingSnapshot,
   HubStateSnapshot,
   MetaUnlockCategory,
   MetaUnlockOption,
@@ -15,8 +38,10 @@ import type {
   TowerAnomalySnapshot,
 } from "../ui/contract.js";
 
+export type { MetaCodexSaveV1 };
+
 /**
- * Frozen `localStorage` schema for `rouge_game_meta_v1` (docs/p3-contract.md §5.1 + docs/v1.1-s2-contract.md §3.4).
+ * Frozen `localStorage` schema for `rouge_game_meta_v1` (docs/p3-contract.md §5.1 + docs/v1.1-s2-contract.md §3.4 + docs/v1.2-s1-contract.md §5).
  */
 export interface MetaSaveDataV1 {
   version: 1;
@@ -29,6 +54,20 @@ export interface MetaSaveDataV1 {
   autoAimEnabled: boolean;
   endlessBestFloor?: number;
   dailyRecords?: DailyRecordSnapshot[];
+  // v1.2.0 Sprint 1 backward-compatible optional persistence extensions
+  rescuedNpcIds?: string[];
+  selectedNpcBlessingId?: string | null;
+  codex?: MetaCodexSaveV1;
+  achievementProgress?: Record<string, number>;
+  claimedAchievementIds?: string[];
+}
+
+export interface AchievementClaimResult {
+  readonly ok: boolean;
+  readonly reason?: "not_found" | "not_unlocked" | "already_claimed";
+  readonly rewardDaoEssence: number;
+  readonly remainingEssence: number;
+  readonly achievement?: AchievementEntryConfig;
 }
 
 export interface HubSnapshotBuildOptions {
@@ -95,13 +134,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export class MetaProgressionManager {
   public readonly config: MetaUnlockConfig;
+  private encountersConfig: EncounterEventConfig;
+  private achievementsConfig: AchievementConfig;
   private readonly storage: StorageLike | null;
   private state: MetaSaveDataV1;
 
-  constructor(options: { config: MetaUnlockConfig; storage?: StorageLike | null }) {
+  constructor(options: {
+    config: MetaUnlockConfig;
+    encountersConfig?: EncounterEventConfig;
+    achievementsConfig?: AchievementConfig;
+    storage?: StorageLike | null;
+  }) {
     this.config = options.config;
+    this.encountersConfig = options.encountersConfig ?? V12_FALLBACK_ENCOUNTERS;
+    this.achievementsConfig = options.achievementsConfig ?? V12_FALLBACK_ACHIEVEMENTS;
     this.storage = options.storage === undefined ? getDefaultStorage() : options.storage;
     this.state = this.loadFromStorage();
+  }
+
+  public setV12Configs(
+    encountersConfig: EncounterEventConfig,
+    achievementsConfig: AchievementConfig,
+  ): void {
+    this.encountersConfig = encountersConfig;
+    this.achievementsConfig = achievementsConfig;
   }
 
   public getSaveData(): Readonly<MetaSaveDataV1> {
@@ -110,6 +166,11 @@ export class MetaProgressionManager {
       unlockedIds: [...this.state.unlockedIds],
       endlessBestFloor: this.state.endlessBestFloor ?? 0,
       dailyRecords: [...(this.state.dailyRecords ?? [])],
+      rescuedNpcIds: [...(this.state.rescuedNpcIds ?? [])],
+      selectedNpcBlessingId: this.state.selectedNpcBlessingId ?? null,
+      codex: cloneCodexSave(this.state.codex ?? createEmptyCodexSave()),
+      achievementProgress: { ...(this.state.achievementProgress ?? {}) },
+      claimedAchievementIds: [...(this.state.claimedAchievementIds ?? [])],
     };
   }
 
@@ -143,6 +204,250 @@ export class MetaProgressionManager {
 
   public get autoAimEnabled(): boolean {
     return this.state.autoAimEnabled;
+  }
+
+  public get rescuedNpcIds(): ReadonlyArray<string> {
+    return [...(this.state.rescuedNpcIds ?? [])];
+  }
+
+  public get selectedNpcBlessingId(): string | null {
+    return this.state.selectedNpcBlessingId ?? null;
+  }
+
+  public get codex(): MetaCodexSaveV1 {
+    return cloneCodexSave(this.state.codex ?? createEmptyCodexSave());
+  }
+
+  public get achievementProgress(): Readonly<Record<string, number>> {
+    return { ...(this.state.achievementProgress ?? {}) };
+  }
+
+  public get claimedAchievementIds(): ReadonlyArray<string> {
+    return [...(this.state.claimedAchievementIds ?? [])];
+  }
+
+  public isNpcRescued(npcId: string): boolean {
+    return (this.state.rescuedNpcIds ?? []).includes(npcId);
+  }
+
+  public rescueNpc(
+    npcId: string,
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+  ): { rescuedNow: boolean; unlockedAchievements: AchievementEntryConfig[] } {
+    if (!npcId) {
+      return { rescuedNow: false, unlockedAchievements: [] };
+    }
+    const list = this.state.rescuedNpcIds ?? [];
+    if (list.includes(npcId)) {
+      return { rescuedNow: false, unlockedAchievements: [] };
+    }
+    list.push(npcId);
+    this.state.rescuedNpcIds = list;
+    const unlockedAchievements = this.setMaxAchievementMetric(
+      "npcs_rescued_count",
+      list.length,
+      achievementsConfig,
+    );
+    this.saveToStorage();
+    return { rescuedNow: true, unlockedAchievements };
+  }
+
+  public selectNpcBlessing(
+    blessingId: string | null,
+    hubNpcs: readonly HubNpcConfig[] = this.encountersConfig.hubNpcs,
+  ): boolean {
+    if (blessingId === null) {
+      this.state.selectedNpcBlessingId = null;
+      this.saveToStorage();
+      return true;
+    }
+    const npc = hubNpcs.find((n) => n.blessingId === blessingId);
+    if (!npc || !this.isNpcRescued(npc.npcId)) {
+      return false;
+    }
+    this.state.selectedNpcBlessingId =
+      this.state.selectedNpcBlessingId === blessingId ? null : blessingId;
+    this.saveToStorage();
+    return true;
+  }
+
+  public getSelectedNpcBlessing(
+    hubNpcs: readonly HubNpcConfig[] = this.encountersConfig.hubNpcs,
+  ): HubNpcConfig | null {
+    const selectedId = this.state.selectedNpcBlessingId;
+    if (!selectedId) {
+      return null;
+    }
+    const npc = hubNpcs.find((n) => n.blessingId === selectedId);
+    if (!npc || !this.isNpcRescued(npc.npcId)) {
+      return null;
+    }
+    return npc;
+  }
+
+  public buildHubNpcSnapshots(
+    hubNpcs: readonly HubNpcConfig[] = this.encountersConfig.hubNpcs,
+  ): HubNpcBlessingSnapshot[] {
+    const rescuedSet = new Set(this.state.rescuedNpcIds ?? []);
+    const selectedId = this.state.selectedNpcBlessingId ?? null;
+    return hubNpcs.map((npc) => {
+      const rescued = rescuedSet.has(npc.npcId);
+      return {
+        npcId: npc.npcId,
+        npcName: npc.npcName,
+        title: npc.title,
+        spriteId: npc.spriteId,
+        rescued,
+        blessingId: npc.blessingId,
+        blessingName: npc.blessingName,
+        blessingDescription: npc.blessingDescription,
+        selected: rescued && selectedId === npc.blessingId,
+      };
+    });
+  }
+
+  public recordCodexDiscovery(
+    category: CodexCategory,
+    entityId: string,
+    increment = 1,
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+  ): { newlyDiscovered: boolean; unlockedAchievements: AchievementEntryConfig[] } {
+    if (!this.state.codex) {
+      this.state.codex = createEmptyCodexSave();
+    }
+    const res = recordCodexDiscoveryInPlace(this.state.codex, category, entityId, increment);
+    const metrics = computeCodexMetrics(this.state.codex);
+    const unlockedAchievements: AchievementEntryConfig[] = [
+      ...this.setMaxAchievementMetric(
+        "codex_weapons_discovered",
+        metrics.weaponsDiscovered,
+        achievementsConfig,
+        false,
+      ),
+      ...this.setMaxAchievementMetric(
+        "codex_enemies_discovered",
+        metrics.enemiesDiscovered,
+        achievementsConfig,
+        false,
+      ),
+      ...this.setMaxAchievementMetric(
+        "codex_total_discovered",
+        metrics.totalDiscovered,
+        achievementsConfig,
+        false,
+      ),
+    ];
+    this.saveToStorage();
+    return {
+      newlyDiscovered: res.newlyDiscovered,
+      unlockedAchievements,
+    };
+  }
+
+  public incrementAchievementMetric(
+    metricKey: string,
+    delta = 1,
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+  ): AchievementEntryConfig[] {
+    const inc = Math.max(0, Math.floor(delta));
+    if (!metricKey || inc <= 0) {
+      return [];
+    }
+    if (!this.state.achievementProgress) {
+      this.state.achievementProgress = {};
+    }
+    const prev = Math.max(0, Math.floor(this.state.achievementProgress[metricKey] ?? 0));
+    const next = prev + inc;
+    this.state.achievementProgress[metricKey] = next;
+    const newly = findNewlyUnlockedAchievements(achievementsConfig, metricKey, prev, next);
+    this.saveToStorage();
+    return newly;
+  }
+
+  public setMaxAchievementMetric(
+    metricKey: string,
+    value: number,
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+    persist = true,
+  ): AchievementEntryConfig[] {
+    const normalized = Math.max(0, Math.floor(value));
+    if (!metricKey || !Number.isFinite(normalized)) {
+      return [];
+    }
+    if (!this.state.achievementProgress) {
+      this.state.achievementProgress = {};
+    }
+    const prev = Math.max(0, Math.floor(this.state.achievementProgress[metricKey] ?? 0));
+    if (normalized <= prev) {
+      return [];
+    }
+    this.state.achievementProgress[metricKey] = normalized;
+    const newly = findNewlyUnlockedAchievements(achievementsConfig, metricKey, prev, normalized);
+    if (persist) {
+      this.saveToStorage();
+    }
+    return newly;
+  }
+
+  public getAchievementSnapshots(
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+  ): AchievementSnapshot[] {
+    return buildAchievementSnapshots(
+      achievementsConfig,
+      this.state.achievementProgress ?? {},
+      this.state.claimedAchievementIds ?? [],
+    );
+  }
+
+  public claimAchievement(
+    achievementId: string,
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+  ): AchievementClaimResult {
+    const entry = achievementsConfig.achievements.find((a) => a.id === achievementId);
+    if (!entry) {
+      return {
+        ok: false,
+        reason: "not_found",
+        rewardDaoEssence: 0,
+        remainingEssence: this.state.daoEssence,
+      };
+    }
+
+    const claimed = this.state.claimedAchievementIds ?? [];
+    if (claimed.includes(entry.id)) {
+      return {
+        ok: false,
+        reason: "already_claimed",
+        rewardDaoEssence: 0,
+        remainingEssence: this.state.daoEssence,
+        achievement: entry,
+      };
+    }
+
+    const currentProgress = Math.max(
+      0,
+      Math.floor(this.state.achievementProgress?.[entry.metricKey] ?? 0),
+    );
+    if (currentProgress < entry.targetValue) {
+      return {
+        ok: false,
+        reason: "not_unlocked",
+        rewardDaoEssence: 0,
+        remainingEssence: this.state.daoEssence,
+        achievement: entry,
+      };
+    }
+
+    claimed.push(entry.id);
+    this.state.claimedAchievementIds = claimed;
+    this.state.daoEssence += entry.rewardDaoEssence;
+    this.saveToStorage();
+    return {
+      ok: true,
+      rewardDaoEssence: entry.rewardDaoEssence,
+      remainingEssence: this.state.daoEssence,
+      achievement: entry,
+    };
   }
 
   public isUnlockOwned(unlockId: string): boolean {
@@ -443,6 +748,18 @@ export class MetaProgressionManager {
       this.state.selectedCharacterId = selectedId;
     }
 
+    const hubNpcs = this.buildHubNpcSnapshots(bundle.encounters.hubNpcs);
+    const codexEntries = buildCodexEntriesSnapshot(
+      bundle,
+      this.state.codex ?? createEmptyCodexSave(),
+    );
+    const achievements = buildAchievementSnapshots(
+      bundle.achievements,
+      this.state.achievementProgress ?? {},
+      this.state.claimedAchievementIds ?? [],
+    );
+    const unclaimedAchievementCount = countUnclaimedAchievements(achievements);
+
     return {
       characters,
       selectedCharacterId: selectedId,
@@ -456,6 +773,10 @@ export class MetaProgressionManager {
       dailyAnomalies: options?.dailyAnomalies,
       endlessBestFloor: this.state.endlessBestFloor ?? 0,
       dailyRecords: [...(this.state.dailyRecords ?? [])],
+      hubNpcs,
+      codexEntries,
+      achievements,
+      unclaimedAchievementCount,
     };
   }
 
@@ -475,6 +796,11 @@ export class MetaProgressionManager {
       autoAimEnabled: true,
       endlessBestFloor: 0,
       dailyRecords: [],
+      rescuedNpcIds: [],
+      selectedNpcBlessingId: null,
+      codex: createEmptyCodexSave(),
+      achievementProgress: {},
+      claimedAchievementIds: [],
     };
   }
 
@@ -554,6 +880,36 @@ export class MetaProgressionManager {
         dailyRecords.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
       }
 
+      const rescuedNpcSet = new Set<string>();
+      if (Array.isArray(parsed.rescuedNpcIds)) {
+        for (const item of parsed.rescuedNpcIds) {
+          if (typeof item === "string" && item.length > 0) {
+            rescuedNpcSet.add(item);
+          }
+        }
+      }
+      const selectedNpcBlessingId =
+        typeof parsed.selectedNpcBlessingId === "string" && parsed.selectedNpcBlessingId.length > 0
+          ? parsed.selectedNpcBlessingId
+          : null;
+      const codex = normalizeCodexSave(parsed.codex);
+      const achievementProgress: Record<string, number> = {};
+      if (isRecord(parsed.achievementProgress)) {
+        for (const [k, v] of Object.entries(parsed.achievementProgress)) {
+          if (typeof v === "number" && Number.isFinite(v) && v >= 0) {
+            achievementProgress[k] = Math.floor(v);
+          }
+        }
+      }
+      const claimedSet = new Set<string>();
+      if (Array.isArray(parsed.claimedAchievementIds)) {
+        for (const item of parsed.claimedAchievementIds) {
+          if (typeof item === "string" && item.length > 0) {
+            claimedSet.add(item);
+          }
+        }
+      }
+
       return {
         version: 1,
         daoEssence,
@@ -565,6 +921,11 @@ export class MetaProgressionManager {
         autoAimEnabled,
         endlessBestFloor,
         dailyRecords: dailyRecords.slice(0, 30),
+        rescuedNpcIds: [...rescuedNpcSet],
+        selectedNpcBlessingId,
+        codex,
+        achievementProgress,
+        claimedAchievementIds: [...claimedSet],
       };
     } catch {
       return defaults;
@@ -602,6 +963,11 @@ export class MetaProgressionManager {
         autoAimEnabled: this.state.autoAimEnabled,
         endlessBestFloor: this.state.endlessBestFloor ?? 0,
         dailyRecords: [...(this.state.dailyRecords ?? [])],
+        rescuedNpcIds: [...(this.state.rescuedNpcIds ?? [])],
+        selectedNpcBlessingId: this.state.selectedNpcBlessingId ?? null,
+        codex: cloneCodexSave(this.state.codex ?? createEmptyCodexSave()),
+        achievementProgress: { ...(this.state.achievementProgress ?? {}) },
+        claimedAchievementIds: [...(this.state.claimedAchievementIds ?? [])],
       };
       this.storage.setItem(META_STORAGE_KEY, JSON.stringify(payload));
       return true;

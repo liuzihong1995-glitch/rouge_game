@@ -1,7 +1,9 @@
 import type {
+  AchievementConfig,
   CharacterConfig,
   CultivationArtConfig,
   ElementReactionConfig,
+  EncounterEventConfig,
   EnemyConfig,
   FloorThemeConfig,
   ForgeAffixRootConfig,
@@ -34,6 +36,10 @@ import {
   V11_S2_FALLBACK_TOWER_ANOMALIES,
 } from "./v11S2FallbackData.js";
 import {
+  V12_FALLBACK_ACHIEVEMENTS,
+  V12_FALLBACK_ENCOUNTERS,
+} from "./v12FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -51,6 +57,8 @@ export type DataCategory =
   | "cultivation-art"
   | "forge-affix"
   | "tower-anomaly"
+  | "encounter-event"
+  | "achievement"
   | "character"
   | "weapon"
   | "projectile"
@@ -68,6 +76,8 @@ export interface GameDataBundle {
   readonly cultivationArts: CultivationArtConfig;
   readonly forgeAffixes: ForgeAffixRootConfig;
   readonly towerAnomalies: TowerAnomalyConfig;
+  readonly encounters: EncounterEventConfig;
+  readonly achievements: AchievementConfig;
   readonly characters: ReadonlyMap<string, CharacterConfig>;
   readonly weapons: ReadonlyMap<string, WeaponConfig>;
   readonly projectiles: ReadonlyMap<string, ProjectileConfig>;
@@ -197,6 +207,12 @@ export function resolveDataCategory(relPath: string): DataCategory | null {
   }
   if (normalized === "tower-anomalies.json") {
     return "tower-anomaly";
+  }
+  if (normalized === "encounters.json") {
+    return "encounter-event";
+  }
+  if (normalized === "achievements.json") {
+    return "achievement";
   }
   const topDir = normalized.split("/")[0];
   switch (topDir) {
@@ -415,6 +431,76 @@ export function validateRuntimeEntity(category: DataCategory, raw: unknown): str
         !isRecord(a.modifiers)
       ) {
         return `anomalies[${i}] missing required id/name/description/element/severity/minFloor/weight/spriteId/modifiers`;
+      }
+    }
+    return null;
+  }
+  if (category === "encounter-event") {
+    if (raw.schemaVersion !== "1.5.0") {
+      return `encounter-event schemaVersion must be "1.5.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.hubNpcs) || raw.hubNpcs.length === 0) {
+      return "encounter-event requires non-empty hubNpcs array";
+    }
+    if (!Array.isArray(raw.encounters) || raw.encounters.length === 0) {
+      return "encounter-event requires non-empty encounters array";
+    }
+    for (let i = 0; i < raw.hubNpcs.length; i++) {
+      const npc = raw.hubNpcs[i];
+      if (
+        !isRecord(npc) ||
+        typeof npc.npcId !== "string" ||
+        typeof npc.npcName !== "string" ||
+        typeof npc.title !== "string" ||
+        typeof npc.spriteId !== "string" ||
+        typeof npc.blessingId !== "string" ||
+        typeof npc.blessingName !== "string" ||
+        typeof npc.blessingDescription !== "string" ||
+        !isRecord(npc.blessingEffects)
+      ) {
+        return `hubNpcs[${i}] missing required npcId/npcName/title/spriteId/blessing*`;
+      }
+    }
+    for (let i = 0; i < raw.encounters.length; i++) {
+      const enc = raw.encounters[i];
+      if (
+        !isRecord(enc) ||
+        typeof enc.id !== "string" ||
+        typeof enc.title !== "string" ||
+        typeof enc.description !== "string" ||
+        typeof enc.spriteId !== "string" ||
+        typeof enc.minFloor !== "number" ||
+        typeof enc.weight !== "number" ||
+        !Array.isArray(enc.choices) ||
+        enc.choices.length === 0
+      ) {
+        return `encounters[${i}] missing required id/title/description/spriteId/minFloor/weight/choices`;
+      }
+    }
+    return null;
+  }
+  if (category === "achievement") {
+    if (raw.schemaVersion !== "1.5.0") {
+      return `achievement schemaVersion must be "1.5.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.achievements) || raw.achievements.length === 0) {
+      return "achievement requires non-empty achievements array";
+    }
+    for (let i = 0; i < raw.achievements.length; i++) {
+      const ach = raw.achievements[i];
+      if (
+        !isRecord(ach) ||
+        typeof ach.id !== "string" ||
+        typeof ach.name !== "string" ||
+        typeof ach.description !== "string" ||
+        typeof ach.category !== "string" ||
+        typeof ach.rewardDaoEssence !== "number" ||
+        typeof ach.metricKey !== "string" ||
+        typeof ach.targetValue !== "number" ||
+        typeof ach.spriteId !== "string" ||
+        typeof ach.hidden !== "boolean"
+      ) {
+        return `achievements[${i}] missing required id/name/description/category/rewardDaoEssence/metricKey/targetValue/spriteId/hidden`;
       }
     }
     return null;
@@ -1072,6 +1158,8 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
     cultivationArts: V11_FALLBACK_CULTIVATION_ARTS,
     forgeAffixes: V11_S2_FALLBACK_FORGE_AFFIXES,
     towerAnomalies: V11_S2_FALLBACK_TOWER_ANOMALIES,
+    encounters: V12_FALLBACK_ENCOUNTERS,
+    achievements: V12_FALLBACK_ACHIEVEMENTS,
     characters,
     weapons,
     projectiles,
@@ -1098,6 +1186,8 @@ export function assembleGameDataBundle(
   let cultivationArts: CultivationArtConfig | null = null;
   let forgeAffixes: ForgeAffixRootConfig | null = null;
   let towerAnomalies: TowerAnomalyConfig | null = null;
+  let encounters: EncounterEventConfig | null = null;
+  let achievements: AchievementConfig | null = null;
   const characters = new Map<string, CharacterConfig>();
   const weapons = new Map<string, WeaponConfig>();
   const projectiles = new Map<string, ProjectileConfig>();
@@ -1141,6 +1231,12 @@ export function assembleGameDataBundle(
         break;
       case "tower-anomaly":
         towerAnomalies = entry.data as TowerAnomalyConfig;
+        break;
+      case "encounter-event":
+        encounters = entry.data as EncounterEventConfig;
+        break;
+      case "achievement":
+        achievements = entry.data as AchievementConfig;
         break;
       case "character": {
         const cfg = entry.data as CharacterConfig;
@@ -1239,6 +1335,12 @@ export function assembleGameDataBundle(
   if (!towerAnomalies) {
     towerAnomalies = V11_S2_FALLBACK_TOWER_ANOMALIES;
   }
+  if (!encounters) {
+    encounters = V12_FALLBACK_ENCOUNTERS;
+  }
+  if (!achievements) {
+    achievements = V12_FALLBACK_ACHIEVEMENTS;
+  }
 
   return {
     source,
@@ -1249,6 +1351,8 @@ export function assembleGameDataBundle(
     cultivationArts,
     forgeAffixes,
     towerAnomalies,
+    encounters,
+    achievements,
     characters,
     weapons,
     projectiles,

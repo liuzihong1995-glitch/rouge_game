@@ -1,5 +1,291 @@
+import { WUXING_PALETTE } from "../engine/constants.js";
 import type { IRenderer } from "../engine/renderer/IRenderer.js";
-import type { Vec2 } from "../engine/types/schemas.js";
+import type { ElementType, Vec2 } from "../engine/types/schemas.js";
+
+export type FloatingTextKind =
+  | "normal"
+  | "crit"
+  | "counter"
+  | "shield_break"
+  | "reaction"
+  | "heal"
+  | "armor_heal";
+
+export interface FloatingTextItem {
+  active: boolean;
+  kind: FloatingTextKind;
+  text: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  outlineColor: string;
+  baseScale: number;
+  popScale: number;
+  elapsedMs: number;
+  durationMs: number;
+  scale: number;
+  alpha: number;
+}
+
+export interface FloatingTextSpawnParams {
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  readonly kind: FloatingTextKind;
+  readonly color?: string;
+  readonly outlineColor?: string;
+  readonly durationMs?: number;
+  readonly rng?: () => number;
+}
+
+const DEFAULT_FLOATING_TEXT_STYLE: Readonly<
+  Record<
+    FloatingTextKind,
+    {
+      color: string;
+      outlineColor: string;
+      baseScale: number;
+      popScale: number;
+      durationMs: number;
+      initialVy: number;
+    }
+  >
+> = {
+  normal: {
+    color: "#F8FAFC",
+    outlineColor: "#0F172A",
+    baseScale: 1.0,
+    popScale: 1.12,
+    durationMs: 680,
+    initialVy: -28,
+  },
+  crit: {
+    color: "#F5D042",
+    outlineColor: "#451A03",
+    baseScale: 1.35,
+    popScale: 1.62,
+    durationMs: 840,
+    initialVy: -36,
+  },
+  counter: {
+    color: "#38BDF8",
+    outlineColor: "#0F172A",
+    baseScale: 1.16,
+    popScale: 1.4,
+    durationMs: 780,
+    initialVy: -32,
+  },
+  shield_break: {
+    color: "#FFFFFF",
+    outlineColor: "#F5D042",
+    baseScale: 1.4,
+    popScale: 1.72,
+    durationMs: 900,
+    initialVy: -38,
+  },
+  reaction: {
+    color: "#FB7128",
+    outlineColor: "#0F172A",
+    baseScale: 1.3,
+    popScale: 1.58,
+    durationMs: 920,
+    initialVy: -34,
+  },
+  heal: {
+    color: "#34D399",
+    outlineColor: "#064E3B",
+    baseScale: 1.1,
+    popScale: 1.28,
+    durationMs: 780,
+    initialVy: -26,
+  },
+  armor_heal: {
+    color: "#38BDF8",
+    outlineColor: "#0C4A6E",
+    baseScale: 1.1,
+    popScale: 1.28,
+    durationMs: 780,
+    initialVy: -26,
+  },
+};
+
+/**
+ * Fixed-capacity pre-allocated Zero-GC object pool for pixel floating combat text.
+ * Never allocates new item objects during gameplay; recycles the oldest active slot when full.
+ */
+export class FloatingTextPool {
+  private readonly pool: FloatingTextItem[];
+
+  constructor(capacity = 80) {
+    const safeCapacity = Math.max(1, Math.floor(capacity));
+    this.pool = new Array<FloatingTextItem>(safeCapacity);
+    for (let i = 0; i < safeCapacity; i++) {
+      this.pool[i] = {
+        active: false,
+        kind: "normal",
+        text: "",
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        color: "#F8FAFC",
+        outlineColor: "#0F172A",
+        baseScale: 1,
+        popScale: 1,
+        elapsedMs: 0,
+        durationMs: 700,
+        scale: 1,
+        alpha: 1,
+      };
+    }
+  }
+
+  public get capacity(): number {
+    return this.pool.length;
+  }
+
+  public get activeCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.pool.length; i++) {
+      if (this.pool[i]!.active) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  public get allSlots(): readonly FloatingTextItem[] {
+    return this.pool;
+  }
+
+  public getActiveItems(): FloatingTextItem[] {
+    const out: FloatingTextItem[] = [];
+    for (let i = 0; i < this.pool.length; i++) {
+      const item = this.pool[i]!;
+      if (item.active) {
+        out.push(item);
+      }
+    }
+    return out;
+  }
+
+  public spawn(params: FloatingTextSpawnParams): FloatingTextItem {
+    let slot: FloatingTextItem | null = null;
+    let oldestIdx = 0;
+    let oldestProgress = -1;
+
+    for (let i = 0; i < this.pool.length; i++) {
+      const candidate = this.pool[i]!;
+      if (!candidate.active) {
+        slot = candidate;
+        break;
+      }
+      const progress = candidate.elapsedMs / Math.max(1, candidate.durationMs);
+      if (progress > oldestProgress) {
+        oldestProgress = progress;
+        oldestIdx = i;
+      }
+    }
+
+    if (!slot) {
+      slot = this.pool[oldestIdx]!;
+    }
+
+    const style = DEFAULT_FLOATING_TEXT_STYLE[params.kind];
+    const rng = params.rng ?? Math.random;
+    const jitterX = (rng() - 0.5) * 14;
+    const jitterY = (rng() - 0.5) * 4;
+
+    slot.active = true;
+    slot.kind = params.kind;
+    slot.text = params.text;
+    slot.x = params.x + jitterX;
+    slot.y = params.y + jitterY;
+    slot.vx = (rng() - 0.5) * 18;
+    slot.vy = style.initialVy;
+    slot.color = params.color ?? style.color;
+    slot.outlineColor = params.outlineColor ?? style.outlineColor;
+    slot.baseScale = style.baseScale;
+    slot.popScale = style.popScale;
+    slot.elapsedMs = 0;
+    slot.durationMs = Math.max(120, params.durationMs ?? style.durationMs);
+    slot.scale = style.popScale;
+    slot.alpha = 1;
+
+    return slot;
+  }
+
+  public step(dtSec: number): void {
+    const dtMs = dtSec * 1000;
+    const drag = Math.exp(-3.2 * dtSec);
+
+    for (let i = 0; i < this.pool.length; i++) {
+      const item = this.pool[i]!;
+      if (!item.active) continue;
+
+      item.elapsedMs += dtMs;
+      if (item.elapsedMs >= item.durationMs) {
+        item.active = false;
+        item.alpha = 0;
+        continue;
+      }
+
+      item.x += item.vx * dtSec;
+      item.y += item.vy * dtSec;
+      item.vx *= drag;
+      item.vy *= drag;
+
+      const t = item.elapsedMs / item.durationMs;
+      if (t < 0.18) {
+        const popT = t / 0.18;
+        item.scale = item.popScale + (item.baseScale - item.popScale) * popT;
+      } else {
+        item.scale = item.baseScale;
+      }
+
+      if (t > 0.65) {
+        item.alpha = Math.max(0, 1 - (t - 0.65) / 0.35);
+      } else {
+        item.alpha = 1;
+      }
+    }
+  }
+
+  public render(renderer: IRenderer): void {
+    if (!renderer.drawWorldText) {
+      return;
+    }
+    for (let i = 0; i < this.pool.length; i++) {
+      const item = this.pool[i]!;
+      if (!item.active || item.alpha <= 0.01) continue;
+      renderer.drawWorldText({
+        x: item.x,
+        y: item.y,
+        text: item.text,
+        color: item.color,
+        outlineColor: item.outlineColor,
+        font:
+          item.kind === "crit" || item.kind === "shield_break" || item.kind === "reaction"
+            ? "bold 11px ui-monospace, Menlo, Consolas, monospace"
+            : "bold 9px ui-monospace, Menlo, Consolas, monospace",
+        scale: item.scale,
+        align: "center",
+        alpha: item.alpha,
+      });
+    }
+  }
+
+  public clear(): void {
+    for (let i = 0; i < this.pool.length; i++) {
+      const item = this.pool[i]!;
+      item.active = false;
+      item.elapsedMs = 0;
+      item.alpha = 0;
+    }
+  }
+}
 
 export interface MuzzleFlashVfx {
   x: number;
@@ -79,6 +365,7 @@ export class GameFeelSystem {
   public readonly shellCasings: ShellCasingVfx[] = [];
   public readonly particles: ParticleVfx[] = [];
   public readonly shockwaves: ShockwaveRingVfx[] = [];
+  public readonly floatingTexts = new FloatingTextPool(80);
 
   private readonly maxShellCasings = 80;
 
@@ -253,6 +540,69 @@ export class GameFeelSystem {
     });
   }
 
+  public spawnFloatingText(params: FloatingTextSpawnParams): FloatingTextItem {
+    return this.floatingTexts.spawn(params);
+  }
+
+  public spawnDamageNumber(params: {
+    x: number;
+    y: number;
+    damage: number;
+    isCrit?: boolean;
+    isCounter?: boolean;
+    attackElement?: ElementType;
+    rng?: () => number;
+  }): FloatingTextItem {
+    const rounded = Math.max(1, Math.round(params.damage));
+    if (params.isCounter) {
+      const elemColor =
+        params.attackElement && params.attackElement !== "none"
+          ? WUXING_PALETTE[params.attackElement].mark
+          : "#38BDF8";
+      return this.floatingTexts.spawn({
+        x: params.x,
+        y: params.y,
+        text: params.isCrit ? `${rounded}! 克` : `${rounded} 克`,
+        kind: "counter",
+        color: elemColor,
+        rng: params.rng,
+      });
+    }
+    if (params.isCrit) {
+      return this.floatingTexts.spawn({
+        x: params.x,
+        y: params.y,
+        text: `${rounded}!`,
+        kind: "crit",
+        rng: params.rng,
+      });
+    }
+    return this.floatingTexts.spawn({
+      x: params.x,
+      y: params.y,
+      text: `${rounded}`,
+      kind: "normal",
+      rng: params.rng,
+    });
+  }
+
+  public spawnHealNumber(
+    x: number,
+    y: number,
+    amount: number,
+    isArmor = false,
+    rng?: () => number,
+  ): FloatingTextItem {
+    const rounded = Math.max(1, Math.round(amount));
+    return this.floatingTexts.spawn({
+      x,
+      y,
+      text: `+${rounded}`,
+      kind: isArmor ? "armor_heal" : "heal",
+      rng,
+    });
+  }
+
   public step(dtSec: number): void {
     const dtMs = dtSec * 1000;
 
@@ -320,6 +670,8 @@ export class GameFeelSystem {
         this.shockwaves.splice(i, 1);
       }
     }
+
+    this.floatingTexts.step(dtSec);
   }
 
   public renderFloorLayer(renderer: IRenderer): void {
@@ -414,6 +766,8 @@ export class GameFeelSystem {
         alpha: Math.max(0.1, 1 - t),
       });
     }
+
+    this.floatingTexts.render(renderer);
   }
 
   public clear(): void {
@@ -425,5 +779,6 @@ export class GameFeelSystem {
     this.shellCasings.length = 0;
     this.particles.length = 0;
     this.shockwaves.length = 0;
+    this.floatingTexts.clear();
   }
 }

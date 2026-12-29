@@ -7,10 +7,12 @@ import {
   createSchemaValidator,
   validateDataDirectory,
   validateElementReactionRules,
+  validateEncounterEventRules,
   validateEnemyLootRanges,
   validateForgeAffixRules,
   validateRoomGeometry,
   validateTowerAnomalyRules,
+  validateAchievementRules,
   type SchemaName,
 } from "../scripts/data-validator.js";
 import {
@@ -32,6 +34,10 @@ import {
   V11_S2_FALLBACK_FORGE_AFFIXES,
   V11_S2_FALLBACK_TOWER_ANOMALIES,
 } from "../src/engine/v11S2FallbackData.js";
+import {
+  V12_FALLBACK_ACHIEVEMENTS,
+  V12_FALLBACK_ENCOUNTERS,
+} from "../src/engine/v12FallbackData.js";
 import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
@@ -58,6 +64,8 @@ const ALL_SCHEMAS: readonly SchemaName[] = [
   "cultivation-art",
   "forge-affix",
   "tower-anomaly",
+  "encounter-event",
+  "achievement",
 ];
 
 function readJson(filePath: string): unknown {
@@ -186,6 +194,16 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
     const anomalyRes = registry.validate("tower-anomaly", V11_S2_FALLBACK_TOWER_ANOMALIES);
     expect(anomalyRes.valid, anomalyRes.errors.join("\n")).toBe(true);
     expect(validateTowerAnomalyRules("tower-anomalies.json", V11_S2_FALLBACK_TOWER_ANOMALIES)).toHaveLength(0);
+  });
+
+  it("validates all built-in v1.2 Sprint 1 fallback entities (encounters & achievements) against frozen v1.5.0 schemas", () => {
+    const encRes = registry.validate("encounter-event", V12_FALLBACK_ENCOUNTERS);
+    expect(encRes.valid, encRes.errors.join("\n")).toBe(true);
+    expect(validateEncounterEventRules("encounters.json", V12_FALLBACK_ENCOUNTERS)).toHaveLength(0);
+
+    const achRes = registry.validate("achievement", V12_FALLBACK_ACHIEVEMENTS);
+    expect(achRes.valid, achRes.errors.join("\n")).toBe(true);
+    expect(validateAchievementRules("achievements.json", V12_FALLBACK_ACHIEVEMENTS)).toHaveLength(0);
   });
 
   it("gracefully passes when data directory does not exist", () => {
@@ -547,6 +565,73 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
       expect(badRes.errors.some((e) => e.code === "DUPLICATE_TOWER_ANOMALY_ID")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "forge-affix")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "tower-anomaly")).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("maps encounters.json -> encounter-event and achievements.json -> achievement singletons and enforces cross-references & uniqueness rules", () => {
+    expect(SINGLETON_FILE_TO_SCHEMA["encounters.json"]).toBe("encounter-event");
+    expect(SINGLETON_FILE_TO_SCHEMA["achievements.json"]).toBe("achievement");
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-v15-"));
+    try {
+      const write = (rel: string, obj: unknown) => {
+        const full = path.join(tmpDir, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, JSON.stringify(obj, null, 2), "utf-8");
+      };
+
+      const baseSprite = readJson(
+        path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json"),
+      ) as Record<string, unknown>;
+      write("sprites/spr_item_sword_ward.json", { ...baseSprite, id: "spr_item_sword_ward" });
+      write("encounters.json", readJson(path.join(FIXTURES_DIR, "valid", "encounter-event.valid.json")));
+      write("achievements.json", readJson(path.join(FIXTURES_DIR, "valid", "achievement.valid.json")));
+
+      const okRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(okRes.ok, okRes.errors.map((e) => e.message).join("\n")).toBe(true);
+      expect(okRes.countsBySchema["encounter-event"]).toBe(1);
+      expect(okRes.countsBySchema["achievement"]).toBe(1);
+
+      // Inject duplicate IDs and broken NPC / sprite references
+      const validEnc = readJson(path.join(FIXTURES_DIR, "valid", "encounter-event.valid.json")) as {
+        hubNpcs: Array<Record<string, unknown>>;
+        encounters: Array<Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      write("encounters.json", {
+        ...validEnc,
+        hubNpcs: [
+          { ...validEnc.hubNpcs[0], spriteId: "spr_missing_npc" },
+          { ...validEnc.hubNpcs[0] },
+        ],
+        encounters: [
+          { ...validEnc.encounters[0], npcRescueId: "npc_missing_sage" },
+          { ...validEnc.encounters[0] },
+        ],
+      });
+
+      const validAch = readJson(path.join(FIXTURES_DIR, "valid", "achievement.valid.json")) as {
+        achievements: Array<Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      write("achievements.json", {
+        ...validAch,
+        achievements: [
+          { ...validAch.achievements[0], spriteId: "spr_missing_ach" },
+          { ...validAch.achievements[0] },
+        ],
+      });
+
+      const badRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(badRes.ok).toBe(false);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_HUB_NPC_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_ENCOUNTER_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_ENCOUNTER_NPC_REFERENCE")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_ACHIEVEMENT_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "encounter-event")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "achievement")).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

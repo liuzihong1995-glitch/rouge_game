@@ -65,6 +65,7 @@ function parseUrlParams(): {
   startExp: number;
   runMode: RunMode;
   debugForge: boolean;
+  debugEncounter: boolean;
 } {
   const params = new URLSearchParams(window.location.search);
   const seedParam = params.get("seed");
@@ -79,7 +80,9 @@ function parseUrlParams(): {
   const startExp = Number.isFinite(rawExp) && rawExp > 0 ? rawExp : 0;
   const rawMode = params.get("mode")?.trim().toLowerCase();
   const runMode: RunMode =
-    rawMode === "endless" || rawMode === "daily" ? rawMode : "standard";
+    rawMode === "endless" || rawMode === "daily" || rawMode === "training"
+      ? rawMode
+      : "standard";
   return {
     seed,
     allWeapons: params.get("allWeapons") === "1",
@@ -89,6 +92,7 @@ function parseUrlParams(): {
     startExp,
     runMode,
     debugForge: params.get("forge") === "1",
+    debugEncounter: params.get("encounter") === "1",
   };
 }
 
@@ -155,6 +159,8 @@ async function bootstrap(): Promise<void> {
 
   const metaManager = new MetaProgressionManager({
     config: bundle.metaUnlocks,
+    encountersConfig: bundle.encounters,
+    achievementsConfig: bundle.achievements,
   });
 
   const simulation = new FloorRunSimulation(bundle, {
@@ -162,6 +168,7 @@ async function bootstrap(): Promise<void> {
     floorNumber: urlOpts.floorNumber,
     runMode: urlOpts.runMode,
     debugForgeInStartRoom: urlOpts.debugForge,
+    debugEncounterInStartRoom: urlOpts.debugEncounter,
     viewportWidthPx: LOGICAL_WIDTH,
     viewportHeightPx: LOGICAL_HEIGHT,
     startingWeaponIds,
@@ -371,6 +378,77 @@ async function bootstrap(): Promise<void> {
       }
       pushSnapshot();
     },
+    onEncounterSelectChoice: (choiceId: string) => {
+      audio.unlock();
+      if (simulation.selectEncounterChoice(choiceId)) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      } else {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onEncounterClose: () => {
+      audio.unlock();
+      if (simulation.closeEncounter()) {
+        input.clearAllHeld();
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+        audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      }
+      pushSnapshot();
+    },
+    onSelectNpcBlessing: (blessingId: string | null) => {
+      audio.unlock();
+      if (simulation.selectNpcBlessing(blessingId)) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onClaimAchievement: (achievementId: string) => {
+      audio.unlock();
+      if (simulation.claimAchievement(achievementId)) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      } else {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onStartTraining: () => {
+      audio.unlock();
+      audio.playSfx("sfx_ui_click");
+      input.clearAllHeld();
+      simulation.startTrainingRange();
+      audio.setBgmTrack(resolveBgmForSimulation(simulation));
+      pushSnapshot();
+    },
+    onTrainingResetDps: () => {
+      audio.unlock();
+      if (simulation.resetTrainingDps()) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onTrainingCycleDummyElement: () => {
+      audio.unlock();
+      if (simulation.cycleTrainingDummyElement() !== null) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onTrainingEquipWeapon: (weaponId: string) => {
+      audio.unlock();
+      if (simulation.equipTrainingWeapon(weaponId)) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      }
+      pushSnapshot();
+    },
   });
 
   audio.setBgmTrack(resolveBgmForSimulation(simulation));
@@ -388,10 +466,12 @@ async function bootstrap(): Promise<void> {
         isTouchLayout: simulation.isTouchLayout,
         autoAimEnabled: simulation.autoAimEnabled,
       });
+      simulation.setGamepadConnected(input.gamepadConnected);
       simulation.step(dtSec, snapshot);
       if (
         (simulation.gamePhase === "breakthrough" && prevPhase !== "breakthrough") ||
-        (simulation.gamePhase === "forge" && prevPhase !== "forge")
+        (simulation.gamePhase === "forge" && prevPhase !== "forge") ||
+        (simulation.gamePhase === "encounter" && prevPhase !== "encounter")
       ) {
         input.clearAllHeld();
       }

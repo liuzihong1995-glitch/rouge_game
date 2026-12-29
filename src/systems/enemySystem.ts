@@ -74,6 +74,7 @@ export interface EnemyScalingOptions {
 export interface EnemyStepEvents {
   summons: EnemySummonEvent[];
   killedByDot: EnemyEntity[];
+  dotDamageDealt: Array<{ enemy: EnemyEntity; damage: number }>;
   dashImpacts: Array<{ enemy: EnemyEntity; x: number; y: number }>;
   hazardZonesSpawned: EnemyHazardZoneSpawnEvent[];
   thunderStrikesSpawned: EnemyThunderStrikeSpawnEvent[];
@@ -124,6 +125,10 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public warnedByFamiliar = false;
   public isCursedElite = false;
   public isFlying = false;
+  public isImmortal = false;
+  public elementOverride: ElementType | null = null;
+  public shieldRegenDelayOverrideMs = 0;
+  public shieldStaggerOverrideMs = 0;
   public pitFallKilled = false;
   public detonatedSelf = false;
   public externalSlowMultiplier = 1;
@@ -203,7 +208,30 @@ export class EnemyEntity implements BlankAffectableEnemy {
   }
 
   public get element(): ElementType {
-    return this.config.element;
+    return this.elementOverride ?? this.config.element;
+  }
+
+  /**
+   * Configures the immortal training dummy's active WuXing element and regenerable elemental shield.
+   */
+  public configureTrainingElement(element: ElementType): void {
+    this.elementOverride = element;
+    this.elementState.activeMark = null;
+    this.elementState.activeDots.length = 0;
+    this.shieldRegenTimerMs = 0;
+    if (element !== "none") {
+      this.maxShieldHp = 80;
+      this.shieldHp = 80;
+      this.shieldElement = element;
+      this.shieldRegenDelayOverrideMs = 3500;
+      this.shieldStaggerOverrideMs = 900;
+    } else {
+      this.maxShieldHp = 0;
+      this.shieldHp = 0;
+      this.shieldElement = null;
+      this.shieldRegenDelayOverrideMs = 0;
+      this.shieldStaggerOverrideMs = 0;
+    }
   }
 
   public get knockbackResistance(): number {
@@ -323,6 +351,11 @@ export class EnemyEntity implements BlankAffectableEnemy {
     }
     if (this.isMimicDisguised) {
       this.awakenMimic();
+    }
+    if (this.isImmortal) {
+      this.hitFlashMs = 42;
+      this.hp = this.maxHp;
+      return false;
     }
     this.hp -= amount;
     this.hitFlashMs = 42;
@@ -474,6 +507,7 @@ export class EnemySystem {
     const events: EnemyStepEvents = {
       summons: [],
       killedByDot: [],
+      dotDamageDealt: [],
       dashImpacts: [],
       hazardZonesSpawned: [],
       thunderStrikesSpawned: [],
@@ -523,6 +557,7 @@ export class EnemySystem {
         const dotDamage = elementEngine.tickTargetState(enemy.elementState, dtMs);
         if (dotDamage > 0) {
           const died = enemy.takeDamage(dotDamage);
+          events.dotDamageDealt.push({ enemy, damage: dotDamage });
           if (died) {
             events.killedByDot.push(enemy);
             continue;
@@ -532,15 +567,31 @@ export class EnemySystem {
 
       // Optional elemental shield regeneration after break delay
       const shieldCfg = enemy.config.elementalShield;
-      if (shieldCfg && enemy.shieldHp <= 0 && (shieldCfg.regenDelayMs ?? 0) > 0) {
+      const effectiveRegenDelayMs =
+        enemy.shieldRegenDelayOverrideMs > 0
+          ? enemy.shieldRegenDelayOverrideMs
+          : (shieldCfg?.regenDelayMs ?? 0);
+      if (enemy.maxShieldHp > 0 && enemy.shieldHp <= 0 && effectiveRegenDelayMs > 0) {
         enemy.shieldRegenTimerMs += dtMs;
-        if (enemy.shieldRegenTimerMs >= (shieldCfg.regenDelayMs ?? 0)) {
+        if (enemy.shieldRegenTimerMs >= effectiveRegenDelayMs) {
           if (isTribulationBoss(enemy)) {
             enemy.rotateWuXingShield();
           }
           enemy.shieldHp = enemy.maxShieldHp;
           enemy.shieldRegenTimerMs = 0;
         }
+      }
+
+      // Stationary immortal training dummy skips movement & attack AI
+      if (enemy.isImmortal) {
+        if (enemy.aiState === "STUNNED") {
+          enemy.stateTimerMs -= dtMs;
+          if (enemy.stateTimerMs <= 0) {
+            enemy.aiState = "MOVE";
+            enemy.stateTimerMs = 0;
+          }
+        }
+        continue;
       }
 
       // Apply knockback decay

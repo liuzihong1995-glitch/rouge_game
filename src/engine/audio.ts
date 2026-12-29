@@ -25,7 +25,8 @@ export type AudioSfxId =
   | "sfx_breakthrough"
   | "sfx_floor_teleport"
   | "sfx_generation_link"
-  | "sfx_forge_hammer";
+  | "sfx_forge_hammer"
+  | "sfx_achievement_unlock";
 
 export type BgmTrackId = "none" | "hub" | "dungeon" | "boss";
 
@@ -58,6 +59,10 @@ export type SimulationAudioEvent =
   | {
       readonly type: "forge_temper";
       readonly kind: "infuse_orb" | "reforge_affix" | "expand_ammo" | "reroll";
+    }
+  | {
+      readonly type: "achievement_unlock";
+      readonly achievementId: string;
     };
 
 export interface StorageLike {
@@ -425,6 +430,9 @@ export class XianxiaAudioEngine {
       case "forge_temper":
         this.playSfx("sfx_forge_hammer");
         break;
+      case "achievement_unlock":
+        this.playSfx("sfx_achievement_unlock");
+        break;
     }
   }
 
@@ -630,6 +638,21 @@ export class XianxiaAudioEngine {
           this.synthTone(ctx, this.sfxGain, "square", 1320, 880, t, 0.16, 0.14);
           this.synthTone(ctx, this.sfxGain, "sine", 2093, 1760, t + 0.01, 0.26, 0.13);
           this.synthNoise(ctx, this.sfxGain, t + 0.02, 0.18, 0.14, 2200, "highpass");
+          break;
+
+        case "sfx_achievement_unlock":
+          // Clear, bright Xianxia jade-chime ascending arpeggio
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [659.25, 783.99, 1046.5, 1318.5, 1567.98],
+            t,
+            0.048,
+            0.22,
+            "triangle",
+            0.21,
+          );
+          this.synthTone(ctx, this.sfxGain, "sine", 1567.98, 2093.0, t + 0.18, 0.3, 0.14);
           break;
       }
       return true;

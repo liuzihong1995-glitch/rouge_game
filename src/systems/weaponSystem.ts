@@ -65,6 +65,8 @@ export class WeaponSystem {
   private reloading = false;
   private reloadRemainingMs = 0;
   private reloadTotalMs = 0;
+  /** When true (Training Range mode), every weapon enjoys infinite reserve ammo. */
+  public forceInfiniteReserve = false;
 
   constructor(
     weapons: readonly WeaponConfig[],
@@ -370,6 +372,21 @@ export class WeaponSystem {
     return Math.min(1, Math.max(0, slot.chargeMs / target));
   }
 
+  public equipOrSwitchWeapon(config: WeaponConfig): boolean {
+    const existingIdx = this.slots.findIndex((s) => s.config.id === config.id);
+    if (existingIdx !== -1) {
+      const slot = this.slots[existingIdx]!;
+      slot.magazineAmmo = slot.maxMagazineSize;
+      slot.heat = 0;
+      slot.overheated = false;
+      if (this.forceInfiniteReserve || slot.config.infiniteAmmo) {
+        slot.reserveAmmo = slot.maxReserveAmmo;
+      }
+      return this.switchToSlot(existingIdx);
+    }
+    return this.addWeapon(config, true);
+  }
+
   public canStartReload(): boolean {
     const slot = this.activeSlot;
     if (slot.isOverheatWeapon) {
@@ -381,7 +398,7 @@ export class WeaponSystem {
     if (slot.magazineAmmo >= slot.maxMagazineSize) {
       return false;
     }
-    if (!slot.config.infiniteAmmo && slot.reserveAmmo <= 0) {
+    if (!this.forceInfiniteReserve && !slot.config.infiniteAmmo && slot.reserveAmmo <= 0) {
       return false;
     }
     return true;
@@ -615,7 +632,7 @@ export class WeaponSystem {
     const needed = Math.max(0, slot.maxMagazineSize - slot.magazineAmmo);
     let loaded = 0;
 
-    if (slot.config.infiniteAmmo) {
+    if (this.forceInfiniteReserve || slot.config.infiniteAmmo) {
       loaded = needed;
       slot.magazineAmmo = slot.maxMagazineSize;
     } else {

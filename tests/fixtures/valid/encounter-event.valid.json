@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.5.0",
+  "id": "encounters",
+  "hubNpcs": [
+    {
+      "npcId": "npc_alchemist_su",
+      "npcName": "苏青衣",
+      "title": "炼丹师",
+      "spriteId": "spr_item_sword_ward",
+      "blessingId": "bless_su_elixir_ward",
+      "blessingName": "丹香护体",
+      "blessingDescription": "开局 +1 护体罡气 且 +1 破阵符。",
+      "blessingEffects": {
+        "startingArmorBonus": 1,
+        "startingBlanksBonus": 1
+      }
+    }
+  ],
+  "encounters": [
+    {
+      "id": "enc_rescue_alchemist",
+      "title": "解救受困炼丹师",
+      "description": "破开禁制即可解救炼丹师苏青衣。",
+      "npcName": "苏青衣",
+      "npcRescueId": "npc_alchemist_su",
+      "spriteId": "spr_item_sword_ward",
+      "minFloor": 1,
+      "weight": 1.2,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": true,
+      "choices": [
+        {
+          "id": "rescue_su",
+          "label": "御剑破禁",
+          "costText": "无代价",
+          "rewardText": "解救苏青衣入驻大厅",
+          "riskTag": "rescue",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "su_freed",
+              "weight": 100,
+              "tier": "rescue",
+              "resultText": "苏青衣顺利脱困并返回宗门大厅。",
+              "effects": {
+                "rescueNpcId": "npc_alchemist_su",
+                "blanksDelta": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

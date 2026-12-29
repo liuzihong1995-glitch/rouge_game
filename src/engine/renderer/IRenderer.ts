@@ -66,6 +66,18 @@ export interface TextDrawCommand {
   alpha?: number;
 }
 
+export interface WorldTextDrawCommand {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  outlineColor?: string;
+  font?: string;
+  scale?: number;
+  align?: "left" | "center" | "right";
+  alpha?: number;
+}
+
 export interface SpriteDrawCommand {
   spriteId: string;
   animation?: string;
@@ -134,6 +146,7 @@ export interface IRenderer {
   drawSprite(cmd: SpriteDrawCommand): void;
   drawWeapon(cmd: WeaponDrawCommand): void;
   drawProjectile(cmd: ProjectileDrawCommand): void;
+  drawWorldText?(cmd: WorldTextDrawCommand): void;
   beginScreenSpace(): void;
   drawScreenRect(cmd: RectDrawCommand): void;
   drawScreenText(cmd: TextDrawCommand): void;

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.5.0",
+  "id": "achievements",
+  "achievements": [
+    {
+      "id": "ach_first_boss_kill",
+      "name": "初斩妖尊",
+      "description": "累计击败 1 位镇殿妖尊。",
+      "category": "combat",
+      "rewardDaoEssence": 25,
+      "metricKey": "bosses_defeated_total",
+      "targetValue": 1,
+      "spriteId": "spr_item_sword_ward",
+      "hidden": false,
+      "sortOrder": 1
+    }
+  ]
+}

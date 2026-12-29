@@ -3,8 +3,25 @@ import type { TouchActionKind, TouchVector } from "../ui/contract.js";
 export const TOUCH_MOVE_DEADZONE = 0.12;
 export const TOUCH_AIM_DEADZONE = 0.05;
 export const TOUCH_AIM_PROJECTION_PX = 120;
+export const GAMEPAD_MOVE_DEADZONE = 0.18;
+export const GAMEPAD_AIM_DEADZONE = 0.2;
+export const GAMEPAD_TRIGGER_THRESHOLD = 0.3;
 /** Time window (ms) after touch activity during which browser-synthesized mousemove/mousedown events are ignored. */
 export const SYNTHETIC_MOUSE_IGNORE_WINDOW_MS = 650;
+
+export interface GamepadButtonLike {
+  readonly pressed: boolean;
+  readonly value: number;
+}
+
+export interface GamepadLike {
+  readonly connected: boolean;
+  readonly mapping?: string;
+  readonly axes: readonly number[];
+  readonly buttons: ReadonlyArray<GamepadButtonLike>;
+}
+
+export type GamepadProvider = () => readonly (GamepadLike | null)[];
 
 export interface InputSnapshot {
   moveX: number;
@@ -25,6 +42,8 @@ export interface InputSnapshot {
   resetPressed: boolean;
   weaponSlotPressed: number | null;
   weaponWheelDelta: number;
+  /** True when a standard Web Gamepad controller is currently connected. */
+  gamepadConnected?: boolean;
 }
 
 export function createEmptyInput(overrides?: Partial<InputSnapshot>): InputSnapshot {
@@ -46,6 +65,7 @@ export function createEmptyInput(overrides?: Partial<InputSnapshot>): InputSnaps
     resetPressed: false,
     weaponSlotPressed: null,
     weaponWheelDelta: 0,
+    gamepadConnected: false,
     ...overrides,
   };
 }
@@ -108,10 +128,71 @@ export function sanitizeTouchVector(
   return { x: rx, y: ry };
 }
 
+/**
+ * Applies radial deadzone filtering and rescaling to a standard Gamepad analog stick.
+ */
+export function sanitizeGamepadStick(
+  rawX: number | undefined,
+  rawY: number | undefined,
+  deadzone: number,
+): { x: number; y: number } {
+  const rx = typeof rawX === "number" && Number.isFinite(rawX) ? rawX : 0;
+  const ry = typeof rawY === "number" && Number.isFinite(rawY) ? rawY : 0;
+  const len = Math.hypot(rx, ry);
+  if (len < deadzone || len <= 1e-6) {
+    return { x: 0, y: 0 };
+  }
+  const scaledMag = Math.min(1, (len - deadzone) / Math.max(1e-4, 1 - deadzone));
+  return {
+    x: (rx / len) * scaledMag,
+    y: (ry / len) * scaledMag,
+  };
+}
+
+/**
+ * Safely reads connected browser Gamepads; returns an empty array in Node/headless/SSR environments.
+ */
+export function readBrowserGamepadsSafe(): readonly (GamepadLike | null)[] {
+  try {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.getGamepads === "function"
+    ) {
+      const pads = navigator.getGamepads();
+      if (!pads) {
+        return [];
+      }
+      const list: (GamepadLike | null)[] = [];
+      for (let i = 0; i < pads.length; i++) {
+        list.push((pads[i] as GamepadLike | null) ?? null);
+      }
+      return list;
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
+function isGamepadButtonDown(
+  pad: GamepadLike,
+  index: number,
+  threshold = 0.5,
+): boolean {
+  const btn = pad.buttons[index];
+  if (!btn) {
+    return false;
+  }
+  return Boolean(btn.pressed) || (Number.isFinite(btn.value) && btn.value > threshold);
+}
+
 export interface DualInputControllerOptions {
   screenToWorld?: ScreenToWorldConverter;
   moveDeadzone?: number;
   aimDeadzone?: number;
+  gamepadMoveDeadzone?: number;
+  gamepadAimDeadzone?: number;
+  gamepadProvider?: GamepadProvider | null;
   initialAutoAimEnabled?: boolean;
   initialIsTouchLayout?: boolean;
   syntheticMouseWindowMs?: number;
@@ -128,16 +209,34 @@ export class DualInputController {
   private readonly screenToWorld: ScreenToWorldConverter;
   private readonly moveDeadzone: number;
   private readonly aimDeadzone: number;
+  private readonly gamepadMoveDeadzone: number;
+  private readonly gamepadAimDeadzone: number;
+  private readonly gamepadProvider: GamepadProvider;
   private readonly syntheticMouseWindowMs: number;
   private readonly nowFn: () => number;
   private lastTouchTimestampMs = Number.NEGATIVE_INFINITY;
 
   private mouseFireHeld = false;
   private touchFireHeld = false;
+  private gamepadFireHeld = false;
+  private gamepadConnectedState = false;
   private touchMoveVec: { x: number; y: number } = { x: 0, y: 0 };
   private touchAimVec: { x: number; y: number } = { x: 0, y: 0 };
+  private gamepadMoveVec: { x: number; y: number } = { x: 0, y: 0 };
+  private gamepadAimVec: { x: number; y: number } = { x: 0, y: 0 };
   private lastManualTouchAimDir: { x: number; y: number } | null = null;
-  private aimSource: "mouse" | "touch";
+  private lastGamepadAimDir: { x: number; y: number } | null = null;
+  private prevGamepadButtons = {
+    a: false,
+    lb: false,
+    b: false,
+    rb: false,
+    x: false,
+    y: false,
+    start: false,
+    rt: false,
+  };
+  private aimSource: "mouse" | "touch" | "gamepad";
   private autoAimEnabledState: boolean;
   private isTouchLayoutState: boolean;
 
@@ -160,6 +259,12 @@ export class DualInputController {
     this.screenToWorld = options?.screenToWorld ?? ((x, y) => ({ x, y }));
     this.moveDeadzone = options?.moveDeadzone ?? TOUCH_MOVE_DEADZONE;
     this.aimDeadzone = options?.aimDeadzone ?? TOUCH_AIM_DEADZONE;
+    this.gamepadMoveDeadzone = options?.gamepadMoveDeadzone ?? GAMEPAD_MOVE_DEADZONE;
+    this.gamepadAimDeadzone = options?.gamepadAimDeadzone ?? GAMEPAD_AIM_DEADZONE;
+    this.gamepadProvider =
+      options?.gamepadProvider === undefined
+        ? readBrowserGamepadsSafe
+        : (options.gamepadProvider ?? (() => []));
     this.syntheticMouseWindowMs = options?.syntheticMouseWindowMs ?? SYNTHETIC_MOUSE_IGNORE_WINDOW_MS;
     this.nowFn = options?.nowFn ?? (() => Date.now());
     this.isTouchLayoutState = options?.initialIsTouchLayout ?? false;
@@ -173,6 +278,10 @@ export class DualInputController {
 
   public get isTouchLayout(): boolean {
     return this.isTouchLayoutState;
+  }
+
+  public get gamepadConnected(): boolean {
+    return this.gamepadConnectedState;
   }
 
   public setTouchLayout(enabled: boolean): void {
@@ -335,16 +444,141 @@ export class DualInputController {
     }
   }
 
+  /**
+   * Polls W3C Standard Gamepad API state (or an injected mock Gamepad array for deterministic tests).
+   * Safe No-Op in Node/headless environments without `navigator.getGamepads`.
+   *
+   * Standard mapping (docs/v1.2-s1-contract.md §4.2):
+   * - Left stick axes[0,1] (deadzone 0.18): movement
+   * - Right stick axes[2,3] (deadzone 0.20): 360° aiming (keeps last valid direction)
+   * - RT / R2 buttons[7] (value > 0.3 or pressed): fire
+   * - A buttons[0] / LB buttons[4]: dodge roll (rising edge)
+   * - B buttons[1] / RB buttons[5]: blank (rising edge)
+   * - X buttons[2]: interact (rising edge)
+   * - Y buttons[3]: cycle weapon (rising edge)
+   * - Start buttons[9]: pause / close overlay (rising edge)
+   */
+  public pollGamepads(explicitGamepads?: readonly (GamepadLike | null)[] | null): boolean {
+    let pads: readonly (GamepadLike | null)[];
+    if (explicitGamepads !== undefined) {
+      pads = explicitGamepads ?? [];
+    } else {
+      try {
+        pads = this.gamepadProvider();
+      } catch {
+        pads = [];
+      }
+    }
+
+    let activePad: GamepadLike | null = null;
+    for (let i = 0; i < pads.length; i++) {
+      const candidate = pads[i];
+      if (!candidate || !candidate.connected) continue;
+      if (!activePad || candidate.mapping === "standard") {
+        activePad = candidate;
+        if (candidate.mapping === "standard") {
+          break;
+        }
+      }
+    }
+
+    if (!activePad) {
+      this.gamepadConnectedState = false;
+      this.gamepadMoveVec = { x: 0, y: 0 };
+      this.gamepadAimVec = { x: 0, y: 0 };
+      this.gamepadFireHeld = false;
+      this.prevGamepadButtons = {
+        a: false,
+        lb: false,
+        b: false,
+        rb: false,
+        x: false,
+        y: false,
+        start: false,
+        rt: false,
+      };
+      return false;
+    }
+
+    this.gamepadConnectedState = true;
+
+    const move = sanitizeGamepadStick(
+      activePad.axes[0],
+      activePad.axes[1],
+      this.gamepadMoveDeadzone,
+    );
+    const aim = sanitizeGamepadStick(
+      activePad.axes[2],
+      activePad.axes[3],
+      this.gamepadAimDeadzone,
+    );
+    this.gamepadMoveVec = move;
+    this.gamepadAimVec = aim;
+
+    const aimLen = Math.hypot(aim.x, aim.y);
+    if (aimLen > 0) {
+      this.lastGamepadAimDir = { x: aim.x / aimLen, y: aim.y / aimLen };
+      this.aimSource = "gamepad";
+    }
+
+    const rtDown = isGamepadButtonDown(activePad, 7, GAMEPAD_TRIGGER_THRESHOLD);
+    const aDown = isGamepadButtonDown(activePad, 0);
+    const lbDown = isGamepadButtonDown(activePad, 4);
+    const bDown = isGamepadButtonDown(activePad, 1);
+    const rbDown = isGamepadButtonDown(activePad, 5);
+    const xDown = isGamepadButtonDown(activePad, 2);
+    const yDown = isGamepadButtonDown(activePad, 3);
+    const startDown = isGamepadButtonDown(activePad, 9);
+
+    if (rtDown && !this.prevGamepadButtons.rt) {
+      this.firePressedBuffer = true;
+      this.aimSource = "gamepad";
+    }
+    this.gamepadFireHeld = rtDown;
+
+    if ((aDown && !this.prevGamepadButtons.a) || (lbDown && !this.prevGamepadButtons.lb)) {
+      this.rollPressedBuffer = true;
+    }
+    if ((bDown && !this.prevGamepadButtons.b) || (rbDown && !this.prevGamepadButtons.rb)) {
+      this.blankPressedBuffer = true;
+    }
+    if (xDown && !this.prevGamepadButtons.x) {
+      this.interactPressedBuffer = true;
+    }
+    if (yDown && !this.prevGamepadButtons.y) {
+      this.weaponWheelBuffer += 1;
+    }
+    if (startDown && !this.prevGamepadButtons.start) {
+      this.pausePressedBuffer = true;
+    }
+
+    this.prevGamepadButtons = {
+      a: aDown,
+      lb: lbDown,
+      b: bDown,
+      rb: rbDown,
+      x: xDown,
+      y: yDown,
+      start: startDown,
+      rt: rtDown,
+    };
+
+    return true;
+  }
+
   public clearAllHeld(): void {
     this.keysHeld.clear();
     this.mouseFireHeld = false;
     this.touchFireHeld = false;
+    this.gamepadFireHeld = false;
     this.touchMoveVec = { x: 0, y: 0 };
     this.touchAimVec = { x: 0, y: 0 };
+    this.gamepadMoveVec = { x: 0, y: 0 };
+    this.gamepadAimVec = { x: 0, y: 0 };
   }
 
   public consumeTickSnapshot(aimContext?: AimResolutionContext): InputSnapshot {
-    // 1. Fuse PC keyboard WASD/arrows and mobile left joystick cleanly without conflict
+    // 1. Fuse PC keyboard WASD/arrows, mobile left joystick, and Gamepad left stick cleanly without conflict
     let kbX = 0;
     let kbY = 0;
     if (this.keysHeld.has("KeyA") || this.keysHeld.has("ArrowLeft")) kbX -= 1;
@@ -352,16 +586,21 @@ export class DualInputController {
     if (this.keysHeld.has("KeyW") || this.keysHeld.has("ArrowUp")) kbY -= 1;
     if (this.keysHeld.has("KeyS") || this.keysHeld.has("ArrowDown")) kbY += 1;
 
-    let moveX = kbX + this.touchMoveVec.x;
-    let moveY = kbY + this.touchMoveVec.y;
+    let moveX = kbX + this.touchMoveVec.x + this.gamepadMoveVec.x;
+    let moveY = kbY + this.touchMoveVec.y + this.gamepadMoveVec.y;
     const combinedLen = Math.hypot(moveX, moveY);
-    // Preserve classic WASD diagonal values when only keyboard is active, or clamp fused touch vector <= 1
-    if ((this.touchMoveVec.x !== 0 || this.touchMoveVec.y !== 0) && combinedLen > 1) {
+    const hasAnalogMove =
+      this.touchMoveVec.x !== 0 ||
+      this.touchMoveVec.y !== 0 ||
+      this.gamepadMoveVec.x !== 0 ||
+      this.gamepadMoveVec.y !== 0;
+    // Preserve classic WASD diagonal values when only keyboard is active, or clamp fused analog vector <= 1
+    if (hasAnalogMove && combinedLen > 1) {
       moveX /= combinedLen;
       moveY /= combinedLen;
     }
 
-    // 2. Resolve world aim position (manual touch 360° > auto-aim assist > mouse world pos)
+    // 2. Resolve world aim position (manual touch/gamepad 360° > auto-aim assist > mouse world pos)
     const worldAim = this.resolveAimWorld(moveX, moveY, aimContext);
 
     const snapshot: InputSnapshot = {
@@ -369,9 +608,9 @@ export class DualInputController {
       moveY,
       aimWorldX: worldAim.x,
       aimWorldY: worldAim.y,
-      fireHeld: this.mouseFireHeld || this.touchFireHeld,
+      fireHeld: this.mouseFireHeld || this.touchFireHeld || this.gamepadFireHeld,
       firePressed: this.firePressedBuffer,
-      touchFireHeld: this.touchFireHeld,
+      touchFireHeld: this.touchFireHeld || this.gamepadFireHeld,
       rollPressed: this.rollPressedBuffer,
       blankPressed: this.blankPressedBuffer,
       interactPressed: this.interactPressedBuffer,
@@ -382,6 +621,7 @@ export class DualInputController {
       resetPressed: this.resetPressedBuffer,
       weaponSlotPressed: this.weaponSlotBuffer,
       weaponWheelDelta: this.weaponWheelBuffer,
+      gamepadConnected: this.gamepadConnectedState,
     };
 
     // Consume all one-shot buffers immediately
@@ -406,10 +646,11 @@ export class DualInputController {
     ctx?: AimResolutionContext,
   ): { x: number; y: number } {
     const manualTouchLen = Math.hypot(this.touchAimVec.x, this.touchAimVec.y);
+    const manualGamepadLen = Math.hypot(this.gamepadAimVec.x, this.gamepadAimVec.y);
     const effectiveTouchLayout = ctx?.isTouchLayout ?? this.isTouchLayoutState;
     const effectiveAutoAim = ctx?.autoAimEnabled ?? this.autoAimEnabledState;
 
-    // Priority 1: Manual right-stick drag beyond deadzone ALWAYS overrides auto-aim
+    // Priority 1a: Manual right-stick touch drag beyond deadzone ALWAYS overrides auto-aim
     if (manualTouchLen > 0) {
       const dirX = this.touchAimVec.x / manualTouchLen;
       const dirY = this.touchAimVec.y / manualTouchLen;
@@ -423,6 +664,51 @@ export class DualInputController {
         x: dirX * TOUCH_AIM_PROJECTION_PX,
         y: dirY * TOUCH_AIM_PROJECTION_PX,
       };
+    }
+
+    // Priority 1b: Active Gamepad right stick beyond deadzone (360° aiming)
+    if (manualGamepadLen > 0) {
+      const dirX = this.gamepadAimVec.x / manualGamepadLen;
+      const dirY = this.gamepadAimVec.y / manualGamepadLen;
+      if (ctx) {
+        return {
+          x: ctx.playerX + dirX * TOUCH_AIM_PROJECTION_PX,
+          y: ctx.playerY + dirY * TOUCH_AIM_PROJECTION_PX,
+        };
+      }
+      return {
+        x: dirX * TOUCH_AIM_PROJECTION_PX,
+        y: dirY * TOUCH_AIM_PROJECTION_PX,
+      };
+    }
+
+    // Priority 1c: Retained Gamepad aim direction when gamepad is the active aim source
+    if (this.aimSource === "gamepad" && this.gamepadConnectedState) {
+      if (this.lastGamepadAimDir) {
+        if (ctx) {
+          return {
+            x: ctx.playerX + this.lastGamepadAimDir.x * TOUCH_AIM_PROJECTION_PX,
+            y: ctx.playerY + this.lastGamepadAimDir.y * TOUCH_AIM_PROJECTION_PX,
+          };
+        }
+        return {
+          x: this.lastGamepadAimDir.x * TOUCH_AIM_PROJECTION_PX,
+          y: this.lastGamepadAimDir.y * TOUCH_AIM_PROJECTION_PX,
+        };
+      }
+      if (ctx) {
+        const moveLen = Math.hypot(moveX, moveY);
+        if (moveLen > 1e-4) {
+          return {
+            x: ctx.playerX + (moveX / moveLen) * TOUCH_AIM_PROJECTION_PX,
+            y: ctx.playerY + (moveY / moveLen) * TOUCH_AIM_PROJECTION_PX,
+          };
+        }
+        return {
+          x: ctx.playerX + Math.cos(ctx.playerFacingAngleRad) * TOUCH_AIM_PROJECTION_PX,
+          y: ctx.playerY + Math.sin(ctx.playerFacingAngleRad) * TOUCH_AIM_PROJECTION_PX,
+        };
+      }
     }
 
     // Priority 2: Touch firing inside deadzone OR touch-layout passive auto-aim (when mouse not actively aiming)
@@ -495,6 +781,10 @@ export class BrowserInputManager {
     return this.controller.autoAimEnabled;
   }
 
+  public get gamepadConnected(): boolean {
+    return this.controller.gamepadConnected;
+  }
+
   public setTouchLayout(enabled: boolean): void {
     this.controller.setTouchLayout(enabled);
   }
@@ -524,6 +814,7 @@ export class BrowserInputManager {
   }
 
   public consumeTickSnapshot(aimContext?: AimResolutionContext): InputSnapshot {
+    this.controller.pollGamepads();
     return this.controller.consumeTickSnapshot(aimContext);
   }
 

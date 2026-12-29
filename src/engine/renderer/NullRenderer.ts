@@ -10,6 +10,7 @@ import type {
   SpriteDrawCommand,
   TextDrawCommand,
   WeaponDrawCommand,
+  WorldTextDrawCommand,
 } from "./IRenderer.js";
 
 /**
@@ -23,6 +24,7 @@ export class NullRenderer implements IRenderer {
   public readonly projectilesDrawn: ProjectileDrawCommand[] = [];
   public readonly ringsDrawn: RingDrawCommand[] = [];
   public readonly linesDrawn: LineDrawCommand[] = [];
+  public readonly worldTextsDrawn: WorldTextDrawCommand[] = [];
   public lastFloorPalette: FloorTilePalette | null = null;
   public lastClearColor = "";
 
@@ -53,6 +55,7 @@ export class NullRenderer implements IRenderer {
     this.projectilesDrawn.length = 0;
     this.ringsDrawn.length = 0;
     this.linesDrawn.length = 0;
+    this.worldTextsDrawn.length = 0;
   }
 
   public drawRect(_cmd: RectDrawCommand): void {}
@@ -76,6 +79,10 @@ export class NullRenderer implements IRenderer {
 
   public drawProjectile(cmd: ProjectileDrawCommand): void {
     this.projectilesDrawn.push(cmd);
+  }
+
+  public drawWorldText(cmd: WorldTextDrawCommand): void {
+    this.worldTextsDrawn.push(cmd);
   }
 
   public beginScreenSpace(): void {}

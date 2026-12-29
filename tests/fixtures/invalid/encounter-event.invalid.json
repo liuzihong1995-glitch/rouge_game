@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.4.0",
+  "hubNpcs": [],
+  "encounters": [
+    {
+      "id": "bad_prefix_event",
+      "title": "",
+      "description": "",
+      "npcName": null,
+      "npcRescueId": "bad_npc",
+      "spriteId": "invalid_sprite",
+      "minFloor": 0,
+      "weight": 0,
+      "choices": []
+    }
+  ]
+}

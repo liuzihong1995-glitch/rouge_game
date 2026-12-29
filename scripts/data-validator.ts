@@ -18,7 +18,9 @@ export type SchemaName =
   | "floor-theme"
   | "cultivation-art"
   | "forge-affix"
-  | "tower-anomaly";
+  | "tower-anomaly"
+  | "encounter-event"
+  | "achievement";
 
 export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   characters: "character",
@@ -38,6 +40,8 @@ export const SINGLETON_FILE_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   "cultivation-arts.json": "cultivation-art",
   "forge-affixes.json": "forge-affix",
   "tower-anomalies.json": "tower-anomaly",
+  "encounters.json": "encounter-event",
+  "achievements.json": "achievement",
 };
 
 export interface ValidationIssue {
@@ -736,6 +740,138 @@ export function validateTowerAnomalyRules(filePath: string, data: unknown): Vali
   return issues;
 }
 
+export function validateEncounterEventRules(
+  filePath: string,
+  data: unknown,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return issues;
+  }
+
+  const definedNpcIds = new Set<string>();
+  const seenBlessingIds = new Set<string>();
+  if (Array.isArray(data.hubNpcs)) {
+    for (let i = 0; i < data.hubNpcs.length; i++) {
+      const npc = data.hubNpcs[i];
+      if (!isRecord(npc)) continue;
+      if (typeof npc.npcId === "string") {
+        if (definedNpcIds.has(npc.npcId)) {
+          issues.push({
+            filePath,
+            schemaName: "encounter-event",
+            code: "DUPLICATE_HUB_NPC_ID",
+            message: `Duplicate hubNpc npcId "${npc.npcId}" in hubNpcs array`,
+          });
+        }
+        definedNpcIds.add(npc.npcId);
+      }
+      if (typeof npc.blessingId === "string") {
+        if (seenBlessingIds.has(npc.blessingId)) {
+          issues.push({
+            filePath,
+            schemaName: "encounter-event",
+            code: "DUPLICATE_HUB_NPC_BLESSING_ID",
+            message: `Duplicate hubNpc blessingId "${npc.blessingId}" in hubNpcs array`,
+          });
+        }
+        seenBlessingIds.add(npc.blessingId);
+      }
+    }
+  }
+
+  if (Array.isArray(data.encounters)) {
+    const seenEncIds = new Set<string>();
+    for (let ei = 0; ei < data.encounters.length; ei++) {
+      const enc = data.encounters[ei];
+      if (!isRecord(enc)) continue;
+      if (typeof enc.id === "string") {
+        if (seenEncIds.has(enc.id)) {
+          issues.push({
+            filePath,
+            schemaName: "encounter-event",
+            code: "DUPLICATE_ENCOUNTER_ID",
+            message: `Duplicate encounter id "${enc.id}" in encounters array`,
+          });
+        }
+        seenEncIds.add(enc.id);
+      }
+      if (typeof enc.npcRescueId === "string" && !definedNpcIds.has(enc.npcRescueId)) {
+        issues.push({
+          filePath,
+          schemaName: "encounter-event",
+          code: "BROKEN_ENCOUNTER_NPC_REFERENCE",
+          message: `encounters[${ei}].npcRescueId "${enc.npcRescueId}" is not defined in hubNpcs[]`,
+        });
+      }
+      if (Array.isArray(enc.choices)) {
+        const seenChoiceIds = new Set<string>();
+        for (let ci = 0; ci < enc.choices.length; ci++) {
+          const ch = enc.choices[ci];
+          if (!isRecord(ch)) continue;
+          if (typeof ch.id === "string") {
+            if (seenChoiceIds.has(ch.id)) {
+              issues.push({
+                filePath,
+                schemaName: "encounter-event",
+                code: "DUPLICATE_ENCOUNTER_CHOICE_ID",
+                message: `Duplicate choice id "${ch.id}" in encounters[${ei}].choices`,
+              });
+            }
+            seenChoiceIds.add(ch.id);
+          }
+          if (Array.isArray(ch.outcomes)) {
+            for (let oi = 0; oi < ch.outcomes.length; oi++) {
+              const out = ch.outcomes[oi];
+              if (!isRecord(out) || !isRecord(out.effects)) continue;
+              if (
+                typeof out.effects.rescueNpcId === "string" &&
+                !definedNpcIds.has(out.effects.rescueNpcId)
+              ) {
+                issues.push({
+                  filePath,
+                  schemaName: "encounter-event",
+                  code: "BROKEN_ENCOUNTER_NPC_REFERENCE",
+                  message: `encounters[${ei}].choices[${ci}].outcomes[${oi}].effects.rescueNpcId "${out.effects.rescueNpcId}" is not defined in hubNpcs[]`,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
+export function validateAchievementRules(
+  filePath: string,
+  data: unknown,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !Array.isArray(data.achievements)) {
+    return issues;
+  }
+
+  const seenIds = new Set<string>();
+  for (let i = 0; i < data.achievements.length; i++) {
+    const entry = data.achievements[i];
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    if (seenIds.has(entry.id)) {
+      issues.push({
+        filePath,
+        schemaName: "achievement",
+        code: "DUPLICATE_ACHIEVEMENT_ID",
+        message: `Duplicate achievement id "${entry.id}" in achievements array`,
+      });
+    }
+    seenIds.add(entry.id);
+  }
+
+  return issues;
+}
+
 export function validateWeaponAmmoConsistency(
   filePath: string,
   data: unknown,
@@ -901,6 +1037,12 @@ export function validateDataDirectory(options?: {
       }
       if (schemaName === "tower-anomaly") {
         errors.push(...validateTowerAnomalyRules(relPath, parsed));
+      }
+      if (schemaName === "encounter-event") {
+        errors.push(...validateEncounterEventRules(relPath, parsed));
+      }
+      if (schemaName === "achievement") {
+        errors.push(...validateAchievementRules(relPath, parsed));
       }
       if (schemaName === "room-template") {
         errors.push(...validateRoomGeometry(relPath, parsed));
@@ -1181,6 +1323,58 @@ export function validateDataDirectory(options?: {
           if (!isRecord(anom)) return;
           if (typeof anom.spriteId === "string") {
             requireRef(rec, "sprite-manifest", `anomalies[${ai}].spriteId`, anom.spriteId);
+          }
+        });
+      }
+
+      if (rec.schemaName === "encounter-event") {
+        if (Array.isArray(d.hubNpcs)) {
+          d.hubNpcs.forEach((npc, ni) => {
+            if (!isRecord(npc)) return;
+            if (typeof npc.spriteId === "string") {
+              requireRef(rec, "sprite-manifest", `hubNpcs[${ni}].spriteId`, npc.spriteId);
+            }
+          });
+        }
+        if (Array.isArray(d.encounters)) {
+          d.encounters.forEach((enc, ei) => {
+            if (!isRecord(enc)) return;
+            if (typeof enc.spriteId === "string") {
+              requireRef(rec, "sprite-manifest", `encounters[${ei}].spriteId`, enc.spriteId);
+            }
+            if (Array.isArray(enc.choices)) {
+              enc.choices.forEach((ch, ci) => {
+                if (!isRecord(ch) || !Array.isArray(ch.outcomes)) return;
+                ch.outcomes.forEach((out, oi) => {
+                  if (!isRecord(out) || !isRecord(out.effects)) return;
+                  if (typeof out.effects.grantSpecificItemId === "string") {
+                    requireRef(
+                      rec,
+                      "item",
+                      `encounters[${ei}].choices[${ci}].outcomes[${oi}].effects.grantSpecificItemId`,
+                      out.effects.grantSpecificItemId,
+                    );
+                  }
+                  if (typeof out.effects.grantSpecificWeaponId === "string") {
+                    requireRef(
+                      rec,
+                      "weapon",
+                      `encounters[${ei}].choices[${ci}].outcomes[${oi}].effects.grantSpecificWeaponId`,
+                      out.effects.grantSpecificWeaponId,
+                    );
+                  }
+                });
+              });
+            }
+          });
+        }
+      }
+
+      if (rec.schemaName === "achievement" && Array.isArray(d.achievements)) {
+        d.achievements.forEach((ach, ai) => {
+          if (!isRecord(ach)) return;
+          if (typeof ach.spriteId === "string") {
+            requireRef(rec, "sprite-manifest", `achievements[${ai}].spriteId`, ach.spriteId);
           }
         });
       }

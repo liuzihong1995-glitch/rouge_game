@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.4.0",
+  "achievements": [
+    {
+      "id": "bad_ach_id",
+      "name": "",
+      "description": "",
+      "category": "unknown_category",
+      "rewardDaoEssence": 0,
+      "metricKey": "INVALID-KEY",
+      "targetValue": 0,
+      "spriteId": "bad_sprite",
+      "hidden": "nope"
+    }
+  ]
+}

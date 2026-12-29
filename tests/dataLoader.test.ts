@@ -70,6 +70,12 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(bundle.forgeAffixes.affixes.length).toBeGreaterThanOrEqual(1);
     expect(bundle.towerAnomalies.schemaVersion).toBe("1.4.0");
     expect(bundle.towerAnomalies.anomalies.length).toBeGreaterThanOrEqual(1);
+    // v1.2 Sprint 1 v1.5 singletons always loaded cleanly (real file when present, fallback otherwise)
+    expect(bundle.encounters.schemaVersion).toBe("1.5.0");
+    expect(bundle.encounters.hubNpcs.length).toBeGreaterThanOrEqual(2);
+    expect(bundle.encounters.encounters.length).toBeGreaterThanOrEqual(6);
+    expect(bundle.achievements.schemaVersion).toBe("1.5.0");
+    expect(bundle.achievements.achievements.length).toBeGreaterThanOrEqual(15);
 
     // Real Data Single Source of Truth: real data/ entity collections are NEVER polluted with unused fallback entries
     expect(bundle.enemies.size).toBe(enemyFilesOnDisk);
@@ -192,10 +198,14 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(validateRuntimeEntity("cultivation-art", fallback.cultivationArts)).toBeNull();
     expect(validateRuntimeEntity("forge-affix", fallback.forgeAffixes)).toBeNull();
     expect(validateRuntimeEntity("tower-anomaly", fallback.towerAnomalies)).toBeNull();
+    expect(validateRuntimeEntity("encounter-event", fallback.encounters)).toBeNull();
+    expect(validateRuntimeEntity("achievement", fallback.achievements)).toBeNull();
     expect(validateRuntimeEntity("floor-theme", { schemaVersion: "1.2.0", floors: [] })).not.toBeNull();
     expect(validateRuntimeEntity("cultivation-art", { schemaVersion: "1.2.0", realms: [], arts: [] })).not.toBeNull();
     expect(validateRuntimeEntity("forge-affix", { schemaVersion: "1.3.0", generationLinks: [] })).not.toBeNull();
     expect(validateRuntimeEntity("tower-anomaly", { schemaVersion: "1.3.0", anomalies: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("encounter-event", { schemaVersion: "1.4.0", hubNpcs: [], encounters: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("achievement", { schemaVersion: "1.4.0", achievements: [] })).not.toBeNull();
   });
 
   it("prefers real forge-affixes.json and tower-anomalies.json over built-in fallbacks when present", async () => {
@@ -230,5 +240,47 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     const bundle = await loadGameDataFromFetch({ baseUrl: "/s2/", fetchFn: mockFetch });
     expect(bundle.forgeAffixes.generationCooldownMs).toBe(4200);
     expect(bundle.towerAnomalies.dailyAnomalyCount).toBe(1);
+  });
+
+  it("prefers real encounters.json and achievements.json over built-in fallbacks when present", async () => {
+    const base = createFallbackGameDataBundle();
+    const customEncounters = {
+      ...base.encounters,
+      encounters: [base.encounters.encounters[0]!],
+    };
+    const customAchievements = {
+      ...base.achievements,
+      achievements: [
+        {
+          ...base.achievements.achievements[0]!,
+          rewardDaoEssence: 77,
+        },
+      ],
+    };
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url === "/v12/data/manifest.json") {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: "1.5.0",
+            files: ["encounters.json", "achievements.json"],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("encounters.json")) {
+        return new Response(JSON.stringify(customEncounters), { status: 200 });
+      }
+      if (url.endsWith("achievements.json")) {
+        return new Response(JSON.stringify(customAchievements), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const bundle = await loadGameDataFromFetch({ baseUrl: "/v12/", fetchFn: mockFetch });
+    expect(bundle.encounters.encounters).toHaveLength(1);
+    expect(bundle.achievements.achievements).toHaveLength(1);
+    expect(bundle.achievements.achievements[0]!.rewardDaoEssence).toBe(77);
   });
 });

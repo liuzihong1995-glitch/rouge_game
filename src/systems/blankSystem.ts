@@ -66,6 +66,11 @@ export class BlankSystem {
     }
   }
 
+  public adjustBlanks(delta: number): void {
+    if (delta === 0) return;
+    this.count = Math.max(0, this.count + Math.trunc(delta));
+  }
+
   /**
    * Floor transition refill rule: replenish to `targetMin` (default `minBlanksPerFloor`) if below,
    * keep surplus if already >= `targetMin`.

@@ -16,6 +16,7 @@ import type {
   SpriteDrawCommand,
   TextDrawCommand,
   WeaponDrawCommand,
+  WorldTextDrawCommand,
 } from "./IRenderer.js";
 import { SpriteRegistry } from "./SpriteRegistry.js";
 
@@ -481,6 +482,27 @@ export class Canvas2DRenderer implements IRenderer {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  public drawWorldText(cmd: WorldTextDrawCommand): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = cmd.alpha ?? 1;
+    ctx.translate(Math.round(cmd.x), Math.round(cmd.y));
+    const scale = cmd.scale ?? 1;
+    if (scale !== 1) {
+      ctx.scale(scale, scale);
+    }
+    ctx.font = cmd.font ?? "bold 10px ui-monospace, Menlo, Consolas, monospace";
+    ctx.textAlign = cmd.align ?? "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = cmd.outlineColor ?? "#0F172A";
+    ctx.strokeText(cmd.text, 0, 0);
+    ctx.fillStyle = cmd.color;
+    ctx.fillText(cmd.text, 0, 0);
     ctx.restore();
   }
 
