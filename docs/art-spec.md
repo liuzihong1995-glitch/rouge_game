@@ -1,6 +1,6 @@
-# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.4.0 1.1.0 Sprint 2 扩充版）
+# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.5.0 1.2.0 Sprint 1 扩充版）
 
-> 本文档为 `rouge_game` 1.1.0 Sprint 2（**v1.4 九霄炼器炉工坊、五行灵珠/淬炼词条与天地异象像素资产基线**，向上兼容 v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.1-roadmap.md`、`docs/v1.1-s2-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
+> 本文档为 `rouge_game` 1.2.0 Sprint 1（**v1.5 奇遇神龛、宗门 NPC 头像、五行星辰练功木桩与修仙成就勋章像素资产基线**，向上兼容 v1.4 Sprint 2、v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.2-roadmap.md`、`docs/v1.2-s1-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
 
 ---
 
@@ -277,7 +277,23 @@ assets/
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `spr_ui_forge_and_anomalies` | `sprites/ui/ui_forge_and_anomalies.png` | `400×16` | `16×16` | `ui` | **五行灵珠（0~4）**：`0: orb_metal`（庚金灵珠）、`1: orb_wood`（甲木灵珠）、`2: orb_water`（癸水灵珠）、`3: orb_fire`（丙火灵珠）、`4: orb_earth`（戊土灵珠）<br>**工坊工具（5~6）**：`5: forge_anvil`（淬炼铁砧）、`6: forge_expand_ammo`（灵能拓容）<br>**9 种法器淬炼词条（7~15）**：`7: affix_keen_edge`（赤霄淬刃）、`8: affix_rapid_chant`（疾风凝诀）、`9: affix_twin_stream`（灵脉连珠）、`10: affix_pierce_heaven`（贯虹穿甲）、`11: affix_ricochet_rune`（回澜折影）、`12: affix_spirit_reservoir`（纳灵扩匣）、`13: affix_element_resonance`（五行共鸣）、`14: affix_shield_breaker`（破障碎罡）、`15: affix_siphon_crit`（灵犀返元）<br>**9 种天地异象徽标（16~24）**：`16: anom_crimson_skyfire`（火灵暴走 · `mild`）、`17: anom_swift_barrage`（弹幕疾行 · `mild`）、`18: anom_spirit_surge`（灵脉狂涌 · `mild`）、`19: anom_mimic_swarm`（妖箱成群 · `moderate`）、`20: anom_frost_seal`（寒渊封脉 · `moderate`）、`21: anom_golden_rend`（金戈破甲 · `moderate`）、`22: anom_aftershock_ruin`（破阵余威 · `extreme`）、`23: anom_twin_fiends`（双煞降临 · `extreme`）、`24: anom_abyss_curse_tide`（煞潮蚀灵 · `extreme`） |
 
-### 5.7 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.7 1.2.0 Sprint 1 新增像素资产总表（V12-ART-01 · 新增 2 张，全库共 99 张）
+
+> 全部新增图集均为 **32-bit RGBA PNG（Color Type 6）**，透明背景、硬边像素无抗锯齿、1px 深墨 `#0F121A` 外描边；奇遇神龛采用青玉鎏金色板（`#14B8A6` / `#5EEAD4` / `#F5D042` / `#363E4F`），魔渊祭坛沿用幽冥紫红辅助色板（`#C026D3` / `#DC2626` / `#581C87`），五行星辰练功木桩严格沿用第二层五行标准色板；全部帧键名与 `data/encounters.json`、`data/achievements.json` 100% 精确对齐、零孤立文件。
+
+#### 1. 奇遇神龛与五行星辰练功木桩图集（`assets/sprites/props/` · 1 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 行列与动画帧映射（`6×2`，共 12 帧） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_prop_encounter_and_dummy` | `sprites/props/prop_encounter_and_dummy.png` | `144×48` | `24×24` | `actor` | **Row 0（奇遇场景物件，0..5）**：`0~1: idle` / `encounter_shrine`（奇遇神龛 2 帧呼吸微光，`fps: 4, loop: true`）、`2: spirit_wheel`（玄机灵签台）、`3: npc_cage`（封灵妖笼）、`4: ancient_spring`（太古灵泉）、`5: abyss_altar`（魔渊祭坛）<br>**Row 1（五行星辰练功木桩，0..5）**：`0: dummy_none`（无相星辰木桩）、`1: dummy_metal`（金灵 `#F5D042`）、`2: dummy_wood`（木灵 `#34D399`）、`3: dummy_water`（水灵 `#38BDF8`）、`4: dummy_fire`（火灵 `#FB7128`）、`5: dummy_earth`（土灵 `#D99B38`） |
+
+#### 2. 宗门 NPC 头像、6 奇遇徽标与 18 修仙成就勋章图集（`assets/sprites/ui/` · 1 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 帧序列映射（`row: 0`, `startCol` `0..25`，共 26 帧） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_ui_npcs_and_achievements` | `sprites/ui/ui_npcs_and_achievements.png` | `416×16` | `16×16` | `ui` | **宗门 NPC 像素头像（0~1）**：`0: npc_alchemist_su`（炼丹师·苏青衣）、`1: npc_blacksmith_xuan`（铸剑师·玄铁子）<br>**6 组冻结奇遇事件徽标（2~7）**：`2: enc_ancient_soul_altar`（古修残魂献祭）、`3: enc_spirit_fortune_wheel`（玄机灵签转盘）、`4: enc_rescue_alchemist`（解救受困炼丹师）、`5: enc_rescue_blacksmith`（解救受困铸剑师）、`6: enc_ancient_spring`（太古灵泉）、`7: enc_abyss_pact`（魔渊暗契）<br>**18 项修仙成就勋章（8~25）**：`8: ach_slay_demons_100`（初露锋芒）、`9: ach_boss_slayer`（镇殿伏魔）、`10: ach_flawless_boss`（无伤证道）、`11: ach_three_realms_ascension`（三界飞升）、`12: ach_endless_tower_6`（镇魔登天）、`13: ach_daily_tribulation_clear`（应劫破天）、`14: ach_wuxing_reaction_master`（五行相激）、`15: ach_generation_link_adept`（相生不息）、`16: ach_shield_breaker`（破障碎罡）、`17: ach_spirit_forge_artisan`（九霄淬器）、`18: ach_encounter_seeker`（问缘秘境）、`19: ach_sect_reunion`（宗门重聚）、`20: ach_deity_transformation`（化神大能）、`21: ach_synergy_resonance`（灵宝共鸣）、`22: ach_codex_weapons`（百兵录成）、`23: ach_codex_bestiary`（群妖伏录）、`24: ach_codex_grandmaster`（万象通玄）、`25: ach_training_dps_peak`（演武破百） |
+
+### 5.8 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

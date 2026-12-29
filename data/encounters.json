@@ -1,0 +1,477 @@
+{
+  "schemaVersion": "1.5.0",
+  "id": "encounters",
+  "hubNpcs": [
+    {
+      "npcId": "npc_alchemist_su",
+      "npcName": "苏青衣",
+      "title": "炼丹师",
+      "description": "青囊丹堂首席女丹师，精研护体灵丹与破阵符箓。于秘境重获自由后常驻宗门大厅，愿为出征弟子免费施予「丹香护体」。",
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "blessingId": "bless_su_elixir_ward",
+      "blessingName": "丹香护体",
+      "blessingDescription": "开局免费获赠 +1 层护体罡气与 +1 张破阵符，稳固初战护身根基。",
+      "blessingEffects": {
+        "startingArmorBonus": 1,
+        "startingBlanksBonus": 1
+      }
+    },
+    {
+      "npcId": "npc_blacksmith_xuan",
+      "npcName": "玄铁子",
+      "title": "铸剑师",
+      "description": "玄铁炼器峰老宗师，执锤百载善淬五金神锋。脱困入驻宗门大厅后，愿于启程前免费为本命法器开锋并赠灵石盘缠。",
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "blessingId": "bless_xuan_iron_temper",
+      "blessingName": "玄铁淬刃",
+      "blessingDescription": "开局本命及全法器基础伤害 +12%，并额外获赠 30 灵石盘缠。",
+      "blessingEffects": {
+        "starterWeaponDamageBonus": 0.12,
+        "startingCoinsBonus": 30
+      }
+    }
+  ],
+  "encounters": [
+    {
+      "id": "enc_ancient_soul_altar",
+      "title": "古修残魂献祭",
+      "description": "一座青苔斑驳的上古剑尊祭坛静立殿心，幽蓝残魂在青铜灯盏间沉浮低语：「献上自身一缕寿元血气，可承吾毕生重宝与无上剑意；若无决断，留些灵石亦可悟得皮毛。」",
+      "npcName": null,
+      "npcRescueId": null,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "minFloor": 1,
+      "weight": 1.0,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": false,
+      "choices": [
+        {
+          "id": "sacrifice_vitality",
+          "label": "割血献元 · 承接仙品遗宝",
+          "costText": "扣 1 满心气血上限（纯罡气扣等价罡气）",
+          "rewardText": "必得仙品法宝 1 件，本局全法器伤害 +15% 并得 35 修为",
+          "riskTag": "high",
+          "cost": {
+            "maxHpHalfHearts": 2
+          },
+          "outcomes": [
+            {
+              "id": "ancient_heirloom",
+              "weight": 100,
+              "tier": "great_fortune",
+              "resultText": "一缕心血没入古坛，幽蓝魂火骤然化作仙金虹光！上古剑尊遗留的仙品法宝落入囊中，凌厉剑意长驻丹田。",
+              "effects": {
+                "grantRandomItemRarity": "gold",
+                "damageMultiplierBonus": 0.15,
+                "expDelta": 35
+              }
+            }
+          ]
+        },
+        {
+          "id": "offer_spirit_stones",
+          "label": "供奉灵石 · 静听残魂剑诀",
+          "costText": "消耗 30 灵石",
+          "rewardText": "本局全法器伤害 +8% 并得 25 修为",
+          "riskTag": "medium",
+          "cost": {
+            "coins": 30
+          },
+          "outcomes": [
+            {
+              "id": "sword_whisper",
+              "weight": 100,
+              "tier": "minor_fortune",
+              "resultText": "灵石碎化清辉汇入祭坛，残魂颔首吐出一缕精纯剑气，助你理顺周天灵脉、锋芒更盛。",
+              "effects": {
+                "damageMultiplierBonus": 0.08,
+                "expDelta": 25
+              }
+            }
+          ]
+        },
+        {
+          "id": "bow_and_leave",
+          "label": "稽首礼辞 · 稳妥离去",
+          "costText": "无代价",
+          "rewardText": "不损元气，平安继续前行",
+          "riskTag": "leave",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "respectful_exit",
+              "weight": 100,
+              "tier": "neutral",
+              "resultText": "你向古修残魂抱拳行礼后悄然退步，灯火微摇，未生因果波澜。",
+              "effects": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enc_spirit_fortune_wheel",
+      "title": "玄机灵签转盘",
+      "description": "八角鎏金罗盘悬浮于秘境石台之上，五色灵签流转不息，盘面篆刻古训：「投石问卦，吉凶自担。大吉赐神兵道源，小吉得灵丹符钥，若逢凶签则招妖煞伏杀！」",
+      "npcName": null,
+      "npcRescueId": null,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "minFloor": 1,
+      "weight": 1.1,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": false,
+      "choices": [
+        {
+          "id": "spin_fortune_wheel",
+          "label": "投石问卦 · 转动玄机灵签",
+          "costText": "消耗 25 灵石",
+          "rewardText": "大吉获地品法器与道源，小吉得回血/罡气/符钥，凶签招妖傀伏击",
+          "riskTag": "medium",
+          "cost": {
+            "coins": 25
+          },
+          "outcomes": [
+            {
+              "id": "fortune_great",
+              "weight": 30,
+              "tier": "great_fortune",
+              "resultText": "【上上大吉】金指针稳落天罡紫薇位！罗盘光华大作，赐下地品古风法器 1 件，并赠 15 永久道源与 20 灵石！",
+              "effects": {
+                "grantRandomWeaponRarity": "purple",
+                "daoEssenceDelta": 15,
+                "coinsDelta": 20
+              }
+            },
+            {
+              "id": "fortune_minor",
+              "weight": 45,
+              "tier": "minor_fortune",
+              "resultText": "【中平小吉】青光绕盘三匝，灵签化作清风甘露：气血回复 1 满心，护体罡气 +1、破阵符 +1、秘境玉钥 +1！",
+              "effects": {
+                "healHalfHearts": 2,
+                "armorDelta": 1,
+                "blanksDelta": 1,
+                "keysDelta": 1
+              }
+            },
+            {
+              "id": "fortune_misfortune",
+              "weight": 25,
+              "tier": "misfortune",
+              "resultText": "【下下凶签】赤黑煞光骤然反噬！你受半心震伤并染 1 层煞气，更惊动殿暗处 2 尊伏击妖傀现身围攻！",
+              "effects": {
+                "takeDamageHalfHearts": 1,
+                "curseDelta": 1,
+                "spawnAmbushCount": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_fortune",
+          "label": "不问吉凶 · 收敛离去",
+          "costText": "无代价",
+          "rewardText": "守住灵石，避开凶签风险",
+          "riskTag": "leave",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "walk_away",
+              "weight": 100,
+              "tier": "neutral",
+              "resultText": "修道者当以己身道果为凭，你拂袖离去，罗盘渐渐归于沉寂。",
+              "effects": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enc_rescue_alchemist",
+      "title": "解救受困炼丹师",
+      "description": "玄铁封灵妖笼横亘殿隅，青衣女修手护半尊青囊丹炉被禁制所困。见你踏入，她急声呼道：「道友留步！在下青囊丹堂苏青衣，若能助我破此妖禁，必以护心丹符相谢，并随你归返宗门大厅日日赐福！」",
+      "npcName": "苏青衣",
+      "npcRescueId": "npc_alchemist_su",
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "minFloor": 1,
+      "weight": 1.4,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": true,
+      "choices": [
+        {
+          "id": "break_seal_rescue",
+          "label": "催动灵力 · 强破妖笼禁制",
+          "costText": "无代价",
+          "rewardText": "永久解救苏青衣入驻大厅，立获回血、+1 罡气、+1 破阵符与 15 道源",
+          "riskTag": "rescue",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "rescued_alchemist",
+              "weight": 100,
+              "tier": "rescue",
+              "resultText": "剑芒贯落，妖笼禁制应声崩裂！苏青衣展颜拜谢，赠予护身灵丹与破阵符，并化作青虹先返宗门大厅候你凯旋。",
+              "effects": {
+                "rescueNpcId": "npc_alchemist_su",
+                "healHalfHearts": 2,
+                "armorDelta": 1,
+                "blanksDelta": 1,
+                "daoEssenceDelta": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "unlock_with_key",
+          "label": "玉钥启锁 · 完好保全丹炉",
+          "costText": "消耗 1 把秘境玉钥",
+          "rewardText": "永久解救苏青衣，额外获赠「护心剑丹」、回血 2 心、40 修为与 20 道源",
+          "riskTag": "rescue",
+          "cost": {
+            "keys": 1
+          },
+          "outcomes": [
+            {
+              "id": "rescued_alchemist_perfect",
+              "weight": 100,
+              "tier": "rescue",
+              "resultText": "秘境玉钥轻旋解开玄锁，连同青囊丹炉亦分毫未损！苏青衣欣喜奉上珍藏「护心剑丹」，誓言永驻宗门为你调丹赐福。",
+              "effects": {
+                "rescueNpcId": "npc_alchemist_su",
+                "grantSpecificItemId": "item_sword_ward",
+                "healHalfHearts": 4,
+                "expDelta": 40,
+                "daoEssenceDelta": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "leave_alchemist",
+          "label": "暂且退避 · 留待后图",
+          "costText": "无代价",
+          "rewardText": "暂不破禁，后续秘境仍可再遇",
+          "riskTag": "leave",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "deferred_rescue_su",
+              "weight": 100,
+              "tier": "neutral",
+              "resultText": "你暗记此处方位转身继续探路，苏青衣轻叹一声，屏息静待有缘再逢。",
+              "effects": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enc_rescue_blacksmith",
+      "title": "解救受困铸剑师",
+      "description": "数道玄铁锁链缠绕着一名须髯如戟的赤铜冠老者，身畔玄铁剑砧仍余火星。老者声如洪钟：「小友来得正好！老夫铸剑峰玄铁子被这破阵锁了三日，快助我脱身，回宗门后老夫次次免费替你开锋淬刃！」",
+      "npcName": "玄铁子",
+      "npcRescueId": "npc_blacksmith_xuan",
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "minFloor": 1,
+      "weight": 1.4,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": true,
+      "choices": [
+        {
+          "id": "shatter_shackle_rescue",
+          "label": "斩断锁链 · 救出玄铁宗师",
+          "costText": "无代价",
+          "rewardText": "永久解救玄铁子入驻大厅，立得 35 灵石、全法器伤害 +6% 与 15 道源",
+          "riskTag": "rescue",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "rescued_blacksmith",
+              "weight": 100,
+              "tier": "rescue",
+              "resultText": "铁链铮然齐断！玄铁子哈哈大笑，顺手替你打磨本命法器并塞来一袋灵石，言明已在宗门大厅支起铁砧等你出征。",
+              "effects": {
+                "rescueNpcId": "npc_blacksmith_xuan",
+                "coinsDelta": 35,
+                "damageMultiplierBonus": 0.06,
+                "daoEssenceDelta": 15
+              }
+            }
+          ]
+        },
+        {
+          "id": "blank_shatter_rescue",
+          "label": "破阵符震封 · 顺取随身剑匣",
+          "costText": "消耗 1 张破阵符",
+          "rewardText": "永久解救玄铁子，额外获赠玄品法器 1 件、45 灵石与 20 道源",
+          "riskTag": "rescue",
+          "cost": {
+            "blanks": 1
+          },
+          "outcomes": [
+            {
+              "id": "rescued_blacksmith_armory",
+              "weight": 100,
+              "tier": "rescue",
+              "resultText": "破阵金光一举震散禁阵，连带护住了玄铁子的随身古剑匣！老宗师大赞你果断豪爽，慷慨赠出玄品法器并先行回宗。",
+              "effects": {
+                "rescueNpcId": "npc_blacksmith_xuan",
+                "grantRandomWeaponRarity": "blue",
+                "coinsDelta": 45,
+                "daoEssenceDelta": 20
+              }
+            }
+          ]
+        },
+        {
+          "id": "leave_blacksmith",
+          "label": "暂缓破封 · 另寻良机",
+          "costText": "无代价",
+          "rewardText": "暂不惊动阵法，后续秘境仍可再遇",
+          "riskTag": "leave",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "deferred_rescue_xuan",
+              "weight": 100,
+              "tier": "neutral",
+              "resultText": "玄铁子吹胡子瞪眼挥了挥手：「无妨，先去前面斩妖，回头记得来接老夫！」",
+              "effects": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enc_ancient_spring",
+      "title": "太古灵泉",
+      "description": "一泓碧玉清泉自青莲石台汩汩涌出，灵雾氤氲沁人心脾。泉畔古碑刻字云：「太古灵泉仅允一饮——或润脉复元以疗百伤，或涤心净念以洗万煞。」",
+      "npcName": null,
+      "npcRescueId": null,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "minFloor": 1,
+      "weight": 1.0,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": false,
+      "choices": [
+        {
+          "id": "drink_healing_spring",
+          "label": "畅饮灵泉 · 润脉重塑气血",
+          "costText": "无代价",
+          "rewardText": "回满全部气血（纯罡气角色转化罡气）并额外 +1 护体罡气",
+          "riskTag": "safe",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "spring_healed",
+              "weight": 100,
+              "tier": "minor_fortune",
+              "resultText": "清冽灵泉入喉化作暖流奔涌百骸，旧创尽复，体表更凝起一层澄澈护体罡气。",
+              "effects": {
+                "fullHeal": true,
+                "armorDelta": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "cleanse_curse_spring",
+          "label": "临泉涤心 · 洗尽心魔煞气",
+          "costText": "无代价",
+          "rewardText": "彻底清空全部心魔煞气，并领悟 30 局内修为",
+          "riskTag": "safe",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "spring_cleansed",
+              "weight": 100,
+              "tier": "minor_fortune",
+              "resultText": "你掬泉沐面静诵清心诀，缠身魔煞化作黑烟散尽，道台空明，修为随之精进。",
+              "effects": {
+                "cleanseAllCurse": true,
+                "expDelta": 30
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enc_abyss_pact",
+      "title": "魔渊暗契",
+      "description": "玄黑魔碑裂开一道幽紫缝隙，一卷染血古契浮空展开，魔音直刺灵台：「正道循规蹈矩何日方能登顶？签下此契承我魔煞，地品神兵与禁忌遗宝唾手可得！」",
+      "npcName": null,
+      "npcRescueId": null,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "minFloor": 1,
+      "weight": 0.9,
+      "oncePerRun": true,
+      "onlyIfNpcNotRescued": false,
+      "choices": [
+        {
+          "id": "sign_weapon_pact",
+          "label": "血指画押 · 以煞气换神兵",
+          "costText": "心魔煞气 +2",
+          "rewardText": "必得地品法器 1 件，本局全法器伤害 +12%",
+          "riskTag": "high",
+          "cost": {
+            "curseGain": 2
+          },
+          "outcomes": [
+            {
+              "id": "abyss_weapon_granted",
+              "weight": 100,
+              "tier": "great_fortune",
+              "resultText": "血契焚作幽紫魔炎，一柄煞气凛然的地品神兵破空落入手中！心魔低笑缠身，而你的杀伐威能暴涨。",
+              "effects": {
+                "grantRandomWeaponRarity": "purple",
+                "damageMultiplierBonus": 0.12
+              }
+            }
+          ]
+        },
+        {
+          "id": "sign_relic_pact",
+          "label": "引煞入印 · 换取血煞遗宝",
+          "costText": "心魔煞气 +1、扣半心气血",
+          "rewardText": "定向获赠「血煞心魔印」遗宝并得 25 灵石",
+          "riskTag": "medium",
+          "cost": {
+            "curseGain": 1,
+            "hpHalfHearts": 1
+          },
+          "outcomes": [
+            {
+              "id": "abyss_relic_granted",
+              "weight": 100,
+              "tier": "minor_fortune",
+              "resultText": "一滴精血唤醒禁忌遗宝，「血煞心魔印」凌空认主，魔碑裂隙同时滚出 25 枚幽光灵石。",
+              "effects": {
+                "grantSpecificItemId": "item_blood_demon_seal",
+                "coinsDelta": 25
+              }
+            }
+          ]
+        },
+        {
+          "id": "shatter_abyss_pact",
+          "label": "守持道心 · 震碎魔渊血契",
+          "costText": "无代价",
+          "rewardText": "道心愈坚，小幅洗去 0.5 层心魔煞气",
+          "riskTag": "leave",
+          "cost": {},
+          "outcomes": [
+            {
+              "id": "pact_rejected",
+              "weight": 100,
+              "tier": "neutral",
+              "resultText": "你冷哼一声剑指点碎血契，幽紫魔碑轰然合拢，道心清朗如镜，周身煞气亦消退几分。",
+              "effects": {
+                "curseDelta": -0.5
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

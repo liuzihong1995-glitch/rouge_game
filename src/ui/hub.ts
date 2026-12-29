@@ -1,7 +1,11 @@
 import type {
+  AchievementSnapshot,
+  CodexCategory,
+  CodexEntrySnapshot,
   DailyRecordSnapshot,
   GamePhase,
   HubCharacterOption,
+  HubNpcBlessingSnapshot,
   HubStateSnapshot,
   MetaUnlockCategory,
   MetaUnlockOption,
@@ -14,20 +18,41 @@ import type {
 import {
   ANOMALY_SEVERITY_META,
   CHARACTER_NAME_FALLBACK,
+  clamp01,
+  CODEX_CATEGORIES_ORDER,
+  CODEX_CATEGORY_META,
   formatElapsedTime,
   META_UNLOCK_CATEGORY_META,
+  resolveAchievementCategoryMeta,
   RUN_MODE_META,
   toChineseFloorLabel,
   WUXING_THEMES,
 } from "./constants.js";
 import {
   applySpriteSlice,
+  resolveAchievementIcon,
   resolveAnomalyIcon,
+  resolveCodexSprite,
   resolveMetaUnlockSprite,
+  resolveNpcOrEncounterIcon,
   resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
   type HudSpritePreloader,
 } from "./sprites.js";
+
+type HubTabId = "expedition" | "vault" | "codex" | "achievements";
+type CodexFilterId = "all" | CodexCategory;
+
+interface HubTabNode {
+  readonly id: HubTabId;
+  readonly buttonEl: HTMLButtonElement;
+  readonly subEl: HTMLSpanElement;
+  readonly badgeEl: HTMLSpanElement | null;
+  readonly panelEl: HTMLDivElement;
+  readonly onClick: () => void;
+  active: boolean | null;
+  subText: string;
+}
 
 interface CharacterCardNode {
   readonly cardEl: HTMLButtonElement;
@@ -54,6 +79,28 @@ interface CharacterCardNode {
   loadoutText: string;
   passiveText: string;
   unlocked: boolean | null;
+  selected: boolean | null;
+}
+
+interface NpcBlessingCardNode {
+  readonly cardEl: HTMLButtonElement;
+  readonly portraitEl: HTMLSpanElement;
+  readonly portraitFallbackEl: HTMLSpanElement;
+  readonly nameEl: HTMLSpanElement;
+  readonly titleEl: HTMLSpanElement;
+  readonly statusEl: HTMLSpanElement;
+  readonly blessingNameEl: HTMLDivElement;
+  readonly blessingDescEl: HTMLDivElement;
+  readonly onClick: () => void;
+  unwatchPortrait: (() => void) | null;
+  npcId: string;
+  blessingId: string;
+  npcName: string;
+  title: string;
+  blessingName: string;
+  blessingDescription: string;
+  spriteKey: string;
+  rescued: boolean | null;
   selected: boolean | null;
 }
 
@@ -99,7 +146,73 @@ interface DailyAnomalyNode {
   spriteKey: string;
 }
 
+interface CodexFilterNode {
+  readonly filterId: CodexFilterId;
+  readonly buttonEl: HTMLButtonElement;
+  readonly countEl: HTMLSpanElement;
+  readonly onClick: () => void;
+  selected: boolean | null;
+  countText: string;
+}
+
+interface CodexCardNode {
+  readonly cardEl: HTMLDivElement;
+  readonly iconEl: HTMLSpanElement;
+  readonly iconFallbackEl: HTMLSpanElement;
+  readonly catEl: HTMLSpanElement;
+  readonly elTagEl: HTMLSpanElement;
+  readonly nameEl: HTMLDivElement;
+  readonly summaryEl: HTMLDivElement;
+  readonly countEl: HTMLSpanElement;
+  unwatchIcon: (() => void) | null;
+  id: string;
+  category: CodexCategory | null;
+  element: WuXingElement | null;
+  discovered: boolean | null;
+  nameText: string;
+  summaryText: string;
+  countText: string;
+  spriteKey: string;
+}
+
+interface AchievementCardNode {
+  readonly cardEl: HTMLDivElement;
+  readonly iconEl: HTMLSpanElement;
+  readonly iconFallbackEl: HTMLSpanElement;
+  readonly catEl: HTMLSpanElement;
+  readonly nameEl: HTMLDivElement;
+  readonly descEl: HTMLDivElement;
+  readonly progressFillEl: HTMLDivElement;
+  readonly progressTextEl: HTMLSpanElement;
+  readonly rewardEl: HTMLSpanElement;
+  readonly statusEl: HTMLSpanElement;
+  readonly claimBtnEl: HTMLButtonElement;
+  readonly onClaimClick: () => void;
+  unwatchIcon: (() => void) | null;
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  rewardDaoEssence: number;
+  progressKey: string;
+  barPct: number;
+  state: "locked" | "claimable" | "claimed" | null;
+  spriteKey: string;
+}
+
 const RUN_MODES_ORDER: readonly RunMode[] = ["standard", "endless", "daily"];
+
+const HUB_TAB_SPECS: ReadonlyArray<{
+  readonly id: HubTabId;
+  readonly label: string;
+  readonly defaultSub: string;
+  readonly hasBadge?: boolean;
+}> = [
+  { id: "expedition", label: "出征点将", defaultSub: "修士 · 赐福" },
+  { id: "vault", label: "宗门宝库", defaultSub: "0/0" },
+  { id: "codex", label: "万象图鉴", defaultSub: "0/0" },
+  { id: "achievements", label: "成就殿堂", defaultSub: "0/0", hasBadge: true },
+];
 
 function formatCharacterVitals(ch: HubCharacterOption): string {
   const safeHp = Math.max(0, Math.floor(ch.maxHp));
@@ -128,13 +241,12 @@ export class HubOverlayController {
   private readonly muteFallbackEl: HTMLSpanElement;
   private readonly muteTextEl: HTMLSpanElement;
 
-  private readonly rosterGridEl: HTMLDivElement;
-  private readonly rosterEmptyEl: HTMLDivElement;
-  private readonly vaultListEl: HTMLDivElement;
-  private readonly vaultEmptyEl: HTMLDivElement;
-  private readonly vaultCountEl: HTMLSpanElement;
+  // 4-tab navigation (V12-UI-01)
+  private readonly hubTabs: HubTabNode[] = [];
+  private activeHubTab: HubTabId = "expedition";
+  private readonly achTabBadgeEl: HTMLSpanElement;
 
-  // Run mode switcher & Endless / Daily Trial panel (V11-UI-02)
+  // Tab 1: Expedition (Modes + Training Entry + Characters + Sect NPC Blessings)
   private readonly modeTabs: ModeTabNode[] = [];
   private readonly modeDetailEl: HTMLDivElement;
   private readonly modeDescEl: HTMLDivElement;
@@ -145,19 +257,54 @@ export class HubOverlayController {
   private readonly dailyAnomaliesEl: HTMLDivElement;
   private readonly dailyRecordsListEl: HTMLDivElement;
   private readonly dailyAnomalyPool: DailyAnomalyNode[] = [];
+  private readonly trainingBtnEl: HTMLButtonElement;
+  private readonly trainingDummyIconEl: HTMLSpanElement;
+  private readonly rosterGridEl: HTMLDivElement;
+  private readonly rosterEmptyEl: HTMLDivElement;
+  private readonly npcGridEl: HTMLDivElement;
+  private readonly npcEmptyEl: HTMLDivElement;
+  private readonly npcCountEl: HTMLSpanElement;
 
+  // Tab 2: Sect Vault
+  private readonly vaultListEl: HTMLDivElement;
+  private readonly vaultEmptyEl: HTMLDivElement;
+  private readonly vaultCountEl: HTMLSpanElement;
+
+  // Tab 3: Myriad Codex
+  private readonly codexProgressTextEl: HTMLSpanElement;
+  private readonly codexProgressFillEl: HTMLDivElement;
+  private readonly codexFilters: CodexFilterNode[] = [];
+  private readonly codexGridEl: HTMLDivElement;
+  private readonly codexEmptyEl: HTMLDivElement;
+  private activeCodexFilter: CodexFilterId = "all";
+  private latestCodexEntries: ReadonlyArray<CodexEntrySnapshot> = [];
+
+  // Tab 4: Achievements Hall
+  private readonly achSummaryTextEl: HTMLSpanElement;
+  private readonly achUnclaimedChipEl: HTMLSpanElement;
+  private readonly achListEl: HTMLDivElement;
+  private readonly achEmptyEl: HTMLDivElement;
+
+  // Bottom sticky bar
   private readonly selectedSummaryNameEl: HTMLSpanElement;
   private readonly selectedSummaryMetaEl: HTMLSpanElement;
   private readonly startRunBtnEl: HTMLButtonElement;
 
+  // Pools
   private readonly characterPool: CharacterCardNode[] = [];
+  private readonly npcPool: NpcBlessingCardNode[] = [];
   private readonly unlockPool: MetaUnlockCardNode[] = [];
+  private readonly codexPool: CodexCardNode[] = [];
+  private readonly achievementPool: AchievementCardNode[] = [];
   private readonly wuxingIconEls = new Set<HTMLSpanElement>();
 
+  // Bound listeners & unwatchers
   private readonly onMuteClick: () => void;
   private readonly onStartRunClick: () => void;
+  private readonly onStartTrainingClick: () => void;
   private readonly unwatchOrnaments: () => void;
   private readonly unwatchWuXing: () => void;
+  private readonly unwatchDummyProp: () => void;
 
   private ornamentsLoaded = false;
   private wuxingLoaded = false;
@@ -170,11 +317,16 @@ export class HubOverlayController {
   private lastSelectedMeta = "";
   private lastStartEnabled: boolean | null = null;
   private lastVaultProgress = "";
+  private lastNpcProgress = "";
   private lastRunMode: RunMode | null = null;
   private lastEndlessBestFloor = -1;
   private lastDailyDateKey = "";
   private lastDailySeedText = "";
   private lastDailyRecordsKey = "";
+  private lastCodexSummaryText = "";
+  private lastCodexBarPct = -1;
+  private lastUnclaimedAchCount = -1;
+  private lastAchSummaryText = "";
   private disposed = false;
 
   public constructor(
@@ -276,11 +428,110 @@ export class HubOverlayController {
     headerRightEl.append(daoChip, runsChip, floorChip, this.muteBtnEl);
     headerEl.append(brandEl, headerRightEl);
 
-    // ==================== Three-Mode Challenge Bar & Detail Strip (V11-UI-02) ====================
+    // ==================== 4-Tab Navigation Bar ====================
+    const navBarEl = doc.createElement("nav");
+    navBarEl.className = "rg-panel rg-hub-nav";
+    navBarEl.setAttribute("role", "tablist");
+    navBarEl.setAttribute("aria-label", "宗门大厅四页签导航");
+
+    const panelsHostEl = doc.createElement("div");
+    panelsHostEl.className = "rg-hub-panels";
+
+    // Build all 4 tab panels first
+    const expeditionPanel = doc.createElement("div");
+    expeditionPanel.className = "rg-hub-tab-panel rg-hub-panel-expedition";
+    expeditionPanel.dataset.hubPanel = "expedition";
+    expeditionPanel.dataset.active = "true";
+    expeditionPanel.setAttribute("role", "tabpanel");
+
+    const vaultPanel = doc.createElement("div");
+    vaultPanel.className = "rg-hub-tab-panel rg-hub-panel-vault";
+    vaultPanel.dataset.hubPanel = "vault";
+    vaultPanel.dataset.active = "false";
+    vaultPanel.setAttribute("role", "tabpanel");
+
+    const codexPanel = doc.createElement("div");
+    codexPanel.className = "rg-hub-tab-panel rg-hub-panel-codex";
+    codexPanel.dataset.hubPanel = "codex";
+    codexPanel.dataset.active = "false";
+    codexPanel.setAttribute("role", "tabpanel");
+
+    const achievementsPanel = doc.createElement("div");
+    achievementsPanel.className = "rg-hub-tab-panel rg-hub-panel-achievements";
+    achievementsPanel.dataset.hubPanel = "achievements";
+    achievementsPanel.dataset.active = "false";
+    achievementsPanel.setAttribute("role", "tabpanel");
+
+    const panelMap: Record<HubTabId, HTMLDivElement> = {
+      expedition: expeditionPanel,
+      vault: vaultPanel,
+      codex: codexPanel,
+      achievements: achievementsPanel,
+    };
+
+    let achBadgeRef: HTMLSpanElement | null = null;
+    for (const spec of HUB_TAB_SPECS) {
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "rg-hub-nav-tab";
+      btn.dataset.hubTab = spec.id;
+      const isInitial = spec.id === this.activeHubTab;
+      btn.dataset.active = isInitial ? "true" : "false";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", isInitial ? "true" : "false");
+
+      const titleSpan = doc.createElement("span");
+      titleSpan.className = "rg-hub-nav-title";
+      titleSpan.textContent = spec.label;
+
+      const subSpan = doc.createElement("span");
+      subSpan.className = "rg-hub-nav-sub";
+      subSpan.textContent = spec.defaultSub;
+
+      btn.append(titleSpan, subSpan);
+
+      let badgeEl: HTMLSpanElement | null = null;
+      if (spec.hasBadge) {
+        badgeEl = doc.createElement("span");
+        badgeEl.className = "rg-hub-tab-badge";
+        badgeEl.dataset.visible = "false";
+        badgeEl.textContent = "0";
+        badgeEl.setAttribute("aria-label", "待领取成就奖励数");
+        btn.appendChild(badgeEl);
+        achBadgeRef = badgeEl;
+      }
+
+      const onClick = (): void => {
+        this.switchHubTab(spec.id);
+      };
+      btn.addEventListener("click", onClick);
+      navBarEl.appendChild(btn);
+
+      this.hubTabs.push({
+        id: spec.id,
+        buttonEl: btn,
+        subEl: subSpan,
+        badgeEl,
+        panelEl: panelMap[spec.id],
+        onClick,
+        active: isInitial,
+        subText: spec.defaultSub,
+      });
+    }
+    this.achTabBadgeEl = achBadgeRef!;
+
+    // ==================== TAB 1: Expedition (Modes + Training + Roster + NPC Blessings) ====================
+    const expScroll = doc.createElement("div");
+    expScroll.className = "rg-hub-scroll rg-hub-exp-scroll";
+
+    // Mode Bar + Training Range Entry
     const modeSectionEl = doc.createElement("section");
     modeSectionEl.className = "rg-panel rg-hub-mode-section";
-    modeSectionEl.setAttribute("aria-label", "秘境挑战模式选择");
+    modeSectionEl.setAttribute("aria-label", "秘境挑战模式与演武靶场");
     attachCorners(modeSectionEl);
+
+    const modeTopRow = doc.createElement("div");
+    modeTopRow.className = "rg-hub-mode-top-row";
 
     const modeBarEl = doc.createElement("div");
     modeBarEl.className = "rg-hub-mode-bar";
@@ -329,6 +580,42 @@ export class HubOverlayController {
         subText: "",
       });
     }
+
+    // Prominent Training Dummy Range entry button
+    this.trainingBtnEl = doc.createElement("button");
+    this.trainingBtnEl.type = "button";
+    this.trainingBtnEl.className = "rg-hub-training-btn";
+    this.trainingBtnEl.setAttribute("aria-label", "进入练功木桩靶场");
+    this.trainingBtnEl.title = "进入宗门演武场：不死五行星辰木桩实时测 DPS 与法器试炼";
+
+    this.trainingDummyIconEl = doc.createElement("span");
+    this.trainingDummyIconEl.className = "rg-spr rg-hub-training-icon";
+    applySpriteSlice(this.trainingDummyIconEl, UI_SPRITE_SHEETS.encounterAndDummyProp, 0, 1);
+    const dummyFb = doc.createElement("span");
+    dummyFb.className = "rg-spr-fallback";
+    dummyFb.textContent = "桩";
+    this.trainingDummyIconEl.appendChild(dummyFb);
+
+    const trainCopy = doc.createElement("span");
+    trainCopy.className = "rg-hub-training-copy";
+
+    const trainTitle = doc.createElement("span");
+    trainTitle.className = "rg-hub-training-title";
+    trainTitle.textContent = "练功木桩靶场";
+
+    const trainSub = doc.createElement("span");
+    trainSub.className = "rg-hub-training-sub";
+    trainSub.textContent = "实时 DPS · 全法器试炼";
+
+    trainCopy.append(trainTitle, trainSub);
+    this.trainingBtnEl.append(this.trainingDummyIconEl, trainCopy);
+
+    this.onStartTrainingClick = () => {
+      this.callbacks.onStartTraining?.();
+    };
+    this.trainingBtnEl.addEventListener("click", this.onStartTrainingClick);
+
+    modeTopRow.append(modeBarEl, this.trainingBtnEl);
 
     this.modeDetailEl = doc.createElement("div");
     this.modeDetailEl.className = "rg-hub-mode-detail";
@@ -387,13 +674,13 @@ export class HubOverlayController {
 
     this.dailyBoxEl.append(dailyMetaRow, this.dailyRecordsListEl);
     this.modeDetailEl.append(modeOverviewRow, this.dailyBoxEl);
-    modeSectionEl.append(modeBarEl, this.modeDetailEl);
+    modeSectionEl.append(modeTopRow, this.modeDetailEl);
 
-    // ==================== Middle Dual-Column Body ====================
-    const bodyEl = doc.createElement("div");
-    bodyEl.className = "rg-hub-body";
+    // Expedition Dual-Section Grid: Cultivators + Sect NPC Free Blessings
+    const expGridEl = doc.createElement("div");
+    expGridEl.className = "rg-hub-exp-grid";
 
-    // Left Column: Cultivator Roster (修士点将区)
+    // Left: Cultivator Roster
     const rosterSection = doc.createElement("section");
     rosterSection.className = "rg-panel rg-hub-column rg-hub-roster-col";
     rosterSection.setAttribute("aria-label", "修士点将区");
@@ -409,9 +696,6 @@ export class HubOverlayController {
     rosterHint.textContent = "择一五行灵根传人出征";
     rosterHeader.append(rosterTitle, rosterHint);
 
-    const rosterScroll = doc.createElement("div");
-    rosterScroll.className = "rg-hub-scroll";
-
     this.rosterGridEl = doc.createElement("div");
     this.rosterGridEl.className = "rg-hub-roster-grid";
 
@@ -420,12 +704,41 @@ export class HubOverlayController {
     this.rosterEmptyEl.dataset.visible = "true";
     this.rosterEmptyEl.textContent = "正在汇聚宗门修士名录…";
 
-    rosterScroll.append(this.rosterGridEl, this.rosterEmptyEl);
-    rosterSection.append(rosterHeader, rosterScroll);
+    rosterSection.append(rosterHeader, this.rosterGridEl, this.rosterEmptyEl);
 
-    // Right Column: Sect Vault / Meta Unlocks (宗门宝库)
+    // Right: Sect NPC Free Blessings
+    const npcSection = doc.createElement("section");
+    npcSection.className = "rg-panel rg-hub-column rg-hub-npc-col";
+    npcSection.setAttribute("aria-label", "宗门 NPC 局前赐福");
+    attachCorners(npcSection);
+
+    const npcHeader = doc.createElement("div");
+    npcHeader.className = "rg-hub-col-header";
+    const npcTitle = doc.createElement("h2");
+    npcTitle.className = "rg-hub-col-title";
+    npcTitle.textContent = "宗门赐福";
+    this.npcCountEl = doc.createElement("span");
+    this.npcCountEl.className = "rg-hub-col-hint";
+    this.npcCountEl.textContent = "已入驻 0/2 · 局前免费二选一";
+    npcHeader.append(npcTitle, this.npcCountEl);
+
+    this.npcGridEl = doc.createElement("div");
+    this.npcGridEl.className = "rg-hub-npc-list";
+
+    this.npcEmptyEl = doc.createElement("div");
+    this.npcEmptyEl.className = "rg-hub-empty-tip";
+    this.npcEmptyEl.dataset.visible = "true";
+    this.npcEmptyEl.textContent = "于秘境奇遇中解救炼丹师苏青衣与铸剑师玄铁子，即可回宗免费领局前赐福";
+
+    npcSection.append(npcHeader, this.npcGridEl, this.npcEmptyEl);
+
+    expGridEl.append(rosterSection, npcSection);
+    expScroll.append(modeSectionEl, expGridEl);
+    expeditionPanel.appendChild(expScroll);
+
+    // ==================== TAB 2: Sect Vault (宗门宝库) ====================
     const vaultSection = doc.createElement("section");
-    vaultSection.className = "rg-panel rg-hub-column rg-hub-vault-col";
+    vaultSection.className = "rg-panel rg-hub-column rg-hub-full-col";
     vaultSection.setAttribute("aria-label", "宗门宝库");
     attachCorners(vaultSection);
 
@@ -433,17 +746,17 @@ export class HubOverlayController {
     vaultHeader.className = "rg-hub-col-header";
     const vaultTitle = doc.createElement("h2");
     vaultTitle.className = "rg-hub-col-title";
-    vaultTitle.textContent = "宗门宝库";
+    vaultTitle.textContent = "宗门宝库 · 永久道源解锁";
     this.vaultCountEl = doc.createElement("span");
     this.vaultCountEl.className = "rg-hub-col-hint";
-    this.vaultCountEl.textContent = "道源解锁 0/0";
+    this.vaultCountEl.textContent = "已解锁 0/0";
     vaultHeader.append(vaultTitle, this.vaultCountEl);
 
     const vaultScroll = doc.createElement("div");
     vaultScroll.className = "rg-hub-scroll";
 
     this.vaultListEl = doc.createElement("div");
-    this.vaultListEl.className = "rg-hub-vault-list";
+    this.vaultListEl.className = "rg-hub-vault-grid";
 
     this.vaultEmptyEl = doc.createElement("div");
     this.vaultEmptyEl.className = "rg-hub-empty-tip";
@@ -452,8 +765,148 @@ export class HubOverlayController {
 
     vaultScroll.append(this.vaultListEl, this.vaultEmptyEl);
     vaultSection.append(vaultHeader, vaultScroll);
+    vaultPanel.appendChild(vaultSection);
 
-    bodyEl.append(rosterSection, vaultSection);
+    // ==================== TAB 3: Myriad Codex (万象图鉴) ====================
+    const codexSection = doc.createElement("section");
+    codexSection.className = "rg-panel rg-hub-column rg-hub-full-col";
+    codexSection.setAttribute("aria-label", "万象图鉴");
+    attachCorners(codexSection);
+
+    const codexHeader = doc.createElement("div");
+    codexHeader.className = "rg-hub-codex-header";
+
+    const codexTitleRow = doc.createElement("div");
+    codexTitleRow.className = "rg-hub-col-header";
+
+    const codexTitle = doc.createElement("h2");
+    codexTitle.className = "rg-hub-col-title";
+    codexTitle.textContent = "万象图鉴";
+
+    this.codexProgressTextEl = doc.createElement("span");
+    this.codexProgressTextEl.className = "rg-hub-codex-progress-text";
+    this.codexProgressTextEl.textContent = "已收录 0 / 0 (0%)";
+
+    codexTitleRow.append(codexTitle, this.codexProgressTextEl);
+
+    const codexBarTrack = doc.createElement("div");
+    codexBarTrack.className = "rg-hub-codex-bar-track";
+    this.codexProgressFillEl = doc.createElement("div");
+    this.codexProgressFillEl.className = "rg-hub-codex-bar-fill";
+    codexBarTrack.appendChild(this.codexProgressFillEl);
+
+    const codexFilterBar = doc.createElement("div");
+    codexFilterBar.className = "rg-hub-codex-filters";
+    codexFilterBar.setAttribute("role", "tablist");
+    codexFilterBar.setAttribute("aria-label", "万象图鉴分类筛选");
+
+    const filterSpecs: ReadonlyArray<{ id: CodexFilterId; label: string; color: string }> = [
+      { id: "all", label: "全部", color: "#F5D042" },
+      ...CODEX_CATEGORIES_ORDER.map((cat) => ({
+        id: cat as CodexFilterId,
+        label: CODEX_CATEGORY_META[cat].label,
+        color: CODEX_CATEGORY_META[cat].accentColor,
+      })),
+    ];
+
+    for (const fSpec of filterSpecs) {
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "rg-hub-codex-filter-btn";
+      btn.dataset.codexFilter = fSpec.id;
+      const isSelected = fSpec.id === this.activeCodexFilter;
+      btn.dataset.selected = isSelected ? "true" : "false";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+      btn.style.setProperty("--rg-codex-accent", fSpec.color);
+
+      const labelEl = doc.createElement("span");
+      labelEl.className = "rg-hub-codex-filter-label";
+      labelEl.textContent = fSpec.label;
+
+      const countEl = doc.createElement("span");
+      countEl.className = "rg-hub-codex-filter-count";
+      countEl.textContent = "0/0";
+
+      btn.append(labelEl, countEl);
+
+      const onClick = (): void => {
+        this.switchCodexFilter(fSpec.id);
+      };
+      btn.addEventListener("click", onClick);
+      codexFilterBar.appendChild(btn);
+
+      this.codexFilters.push({
+        filterId: fSpec.id,
+        buttonEl: btn,
+        countEl,
+        onClick,
+        selected: isSelected,
+        countText: "0/0",
+      });
+    }
+
+    codexHeader.append(codexTitleRow, codexBarTrack, codexFilterBar);
+
+    const codexScroll = doc.createElement("div");
+    codexScroll.className = "rg-hub-scroll";
+
+    this.codexGridEl = doc.createElement("div");
+    this.codexGridEl.className = "rg-hub-codex-grid";
+
+    this.codexEmptyEl = doc.createElement("div");
+    this.codexEmptyEl.className = "rg-hub-empty-tip";
+    this.codexEmptyEl.dataset.visible = "true";
+    this.codexEmptyEl.textContent = "万象图鉴尚待启封，踏入秘境遭遇法器与妖傀即可收录";
+
+    codexScroll.append(this.codexGridEl, this.codexEmptyEl);
+    codexSection.append(codexHeader, codexScroll);
+    codexPanel.appendChild(codexSection);
+
+    // ==================== TAB 4: Achievements Hall (成就殿堂) ====================
+    const achSection = doc.createElement("section");
+    achSection.className = "rg-panel rg-hub-column rg-hub-full-col";
+    achSection.setAttribute("aria-label", "修仙成就殿堂");
+    attachCorners(achSection);
+
+    const achHeader = doc.createElement("div");
+    achHeader.className = "rg-hub-col-header";
+
+    const achTitle = doc.createElement("h2");
+    achTitle.className = "rg-hub-col-title";
+    achTitle.textContent = "成就殿堂";
+
+    const achHeaderRight = doc.createElement("div");
+    achHeaderRight.className = "rg-hub-ach-header-right";
+
+    this.achUnclaimedChipEl = doc.createElement("span");
+    this.achUnclaimedChipEl.className = "rg-hub-ach-unclaimed-chip";
+    this.achUnclaimedChipEl.dataset.visible = "false";
+    this.achUnclaimedChipEl.textContent = "可领 0 项";
+
+    this.achSummaryTextEl = doc.createElement("span");
+    this.achSummaryTextEl.className = "rg-hub-col-hint";
+    this.achSummaryTextEl.textContent = "已达成 0/0";
+
+    achHeaderRight.append(this.achUnclaimedChipEl, this.achSummaryTextEl);
+    achHeader.append(achTitle, achHeaderRight);
+
+    const achScroll = doc.createElement("div");
+    achScroll.className = "rg-hub-scroll";
+
+    this.achListEl = doc.createElement("div");
+    this.achListEl.className = "rg-hub-ach-list";
+
+    this.achEmptyEl = doc.createElement("div");
+    this.achEmptyEl.className = "rg-hub-empty-tip";
+    this.achEmptyEl.dataset.visible = "true";
+    this.achEmptyEl.textContent = "修仙成就碑正在凝刻之中…";
+
+    achScroll.append(this.achListEl, this.achEmptyEl);
+    achSection.append(achHeader, achScroll);
+    achievementsPanel.appendChild(achSection);
+
+    panelsHostEl.append(expeditionPanel, vaultPanel, codexPanel, achievementsPanel);
 
     // ==================== Bottom Sticky Departure Action Bar ====================
     const footerEl = doc.createElement("footer");
@@ -496,7 +949,7 @@ export class HubOverlayController {
 
     footerEl.append(selectedSummary, this.startRunBtnEl);
 
-    shellEl.append(headerEl, modeSectionEl, bodyEl, footerEl);
+    shellEl.append(headerEl, navBarEl, panelsHostEl, footerEl);
     this.overlayEl.appendChild(shellEl);
 
     this.unwatchOrnaments = preloader.watch(UI_SPRITE_SHEETS.ornaments.relativePath, (ok) => {
@@ -516,6 +969,15 @@ export class HubOverlayController {
         }
       }
     });
+
+    this.unwatchDummyProp = preloader.watch(
+      UI_SPRITE_SHEETS.encounterAndDummyProp.relativePath,
+      (ok) => {
+        if (ok) {
+          this.trainingDummyIconEl.classList.add("rg-spr-loaded");
+        }
+      },
+    );
   }
 
   public update(
@@ -557,8 +1019,11 @@ export class HubOverlayController {
 
     if (!hub) {
       this.updateRunModeSection(null, []);
-      this.updateCharacters([], "", "standard");
+      this.updateHubNpcs([]);
+      this.updateCharacters([], "", "standard", null);
       this.updateMetaUnlocks([]);
+      this.updateCodex([]);
+      this.updateAchievements([], 0);
       return;
     }
 
@@ -582,9 +1047,22 @@ export class HubOverlayController {
     }
 
     const activeMode: RunMode = hub.selectedRunMode ?? "standard";
+    const npcs = hub.hubNpcs ?? [];
+    const activeBlessing = npcs.find((n) => n.rescued && n.selected) ?? null;
+
     this.updateRunModeSection(hub, hub.characters);
-    this.updateCharacters(hub.characters, hub.selectedCharacterId, activeMode);
+    this.updateHubNpcs(npcs);
+    this.updateCharacters(hub.characters, hub.selectedCharacterId, activeMode, activeBlessing);
     this.updateMetaUnlocks(hub.metaUnlocks);
+    this.updateCodex(hub.codexEntries ?? []);
+
+    const achievements = hub.achievements ?? [];
+    const derivedUnclaimed =
+      typeof hub.unclaimedAchievementCount === "number" &&
+      Number.isFinite(hub.unclaimedAchievementCount)
+        ? Math.max(0, Math.floor(hub.unclaimedAchievementCount))
+        : achievements.filter((a) => a.unlocked && !a.claimed).length;
+    this.updateAchievements(achievements, derivedUnclaimed);
   }
 
   public dispose(): void {
@@ -595,8 +1073,20 @@ export class HubOverlayController {
 
     this.muteBtnEl.removeEventListener("click", this.onMuteClick);
     this.startRunBtnEl.removeEventListener("click", this.onStartRunClick);
+    this.trainingBtnEl.removeEventListener("click", this.onStartTrainingClick);
     this.unwatchOrnaments();
     this.unwatchWuXing();
+    this.unwatchDummyProp();
+
+    for (const tab of this.hubTabs) {
+      tab.buttonEl.removeEventListener("click", tab.onClick);
+    }
+    this.hubTabs.length = 0;
+
+    for (const filter of this.codexFilters) {
+      filter.buttonEl.removeEventListener("click", filter.onClick);
+    }
+    this.codexFilters.length = 0;
 
     for (const node of this.characterPool) {
       node.cardEl.removeEventListener("click", node.onClick);
@@ -607,6 +1097,15 @@ export class HubOverlayController {
     }
     this.characterPool.length = 0;
 
+    for (const node of this.npcPool) {
+      node.cardEl.removeEventListener("click", node.onClick);
+      if (node.unwatchPortrait) {
+        node.unwatchPortrait();
+        node.unwatchPortrait = null;
+      }
+    }
+    this.npcPool.length = 0;
+
     for (const node of this.unlockPool) {
       node.cardEl.removeEventListener("click", node.onClick);
       if (node.unwatchIcon) {
@@ -615,6 +1114,23 @@ export class HubOverlayController {
       }
     }
     this.unlockPool.length = 0;
+
+    for (const node of this.codexPool) {
+      if (node.unwatchIcon) {
+        node.unwatchIcon();
+        node.unwatchIcon = null;
+      }
+    }
+    this.codexPool.length = 0;
+
+    for (const node of this.achievementPool) {
+      node.claimBtnEl.removeEventListener("click", node.onClaimClick);
+      if (node.unwatchIcon) {
+        node.unwatchIcon();
+        node.unwatchIcon = null;
+      }
+    }
+    this.achievementPool.length = 0;
 
     for (const tab of this.modeTabs) {
       tab.buttonEl.removeEventListener("click", tab.onClick);
@@ -630,6 +1146,47 @@ export class HubOverlayController {
     this.dailyAnomalyPool.length = 0;
 
     this.wuxingIconEls.clear();
+  }
+
+  private switchHubTab(nextTab: HubTabId): void {
+    if (nextTab === this.activeHubTab) {
+      return;
+    }
+    this.activeHubTab = nextTab;
+    for (const tab of this.hubTabs) {
+      const active = tab.id === nextTab;
+      if (active !== tab.active) {
+        tab.active = active;
+        tab.buttonEl.dataset.active = active ? "true" : "false";
+        tab.buttonEl.setAttribute("aria-selected", active ? "true" : "false");
+        tab.panelEl.dataset.active = active ? "true" : "false";
+      }
+    }
+  }
+
+  private setHubTabSub(tabId: HubTabId, subText: string): void {
+    const tab = this.hubTabs.find((t) => t.id === tabId);
+    if (!tab || tab.subText === subText) {
+      return;
+    }
+    tab.subText = subText;
+    tab.subEl.textContent = subText;
+  }
+
+  private switchCodexFilter(nextFilter: CodexFilterId): void {
+    if (nextFilter === this.activeCodexFilter) {
+      return;
+    }
+    this.activeCodexFilter = nextFilter;
+    for (const node of this.codexFilters) {
+      const selected = node.filterId === nextFilter;
+      if (selected !== node.selected) {
+        node.selected = selected;
+        node.buttonEl.dataset.selected = selected ? "true" : "false";
+        node.buttonEl.setAttribute("aria-selected", selected ? "true" : "false");
+      }
+    }
+    this.renderCodexGrid(this.latestCodexEntries);
   }
 
   private updateRunModeSection(
@@ -876,10 +1433,204 @@ export class HubOverlayController {
     }
   }
 
+  private updateHubNpcs(npcs: ReadonlyArray<HubNpcBlessingSnapshot>): void {
+    const emptyVisible = npcs.length === 0 ? "true" : "false";
+    if (this.npcEmptyEl.dataset.visible !== emptyVisible) {
+      this.npcEmptyEl.dataset.visible = emptyVisible;
+    }
+
+    let rescuedCount = 0;
+    for (const n of npcs) {
+      if (n.rescued) rescuedCount += 1;
+    }
+    const npcProgress = `已入驻 ${rescuedCount}/${npcs.length} · 局前免费二选一`;
+    if (npcProgress !== this.lastNpcProgress) {
+      this.lastNpcProgress = npcProgress;
+      this.npcCountEl.textContent = npcProgress;
+    }
+
+    while (this.npcPool.length < npcs.length) {
+      const node = this.createNpcBlessingCardNode();
+      this.npcGridEl.appendChild(node.cardEl);
+      this.npcPool.push(node);
+    }
+
+    while (this.npcPool.length > npcs.length) {
+      const popped = this.npcPool.pop()!;
+      popped.cardEl.removeEventListener("click", popped.onClick);
+      if (popped.unwatchPortrait) {
+        popped.unwatchPortrait();
+        popped.unwatchPortrait = null;
+      }
+      popped.cardEl.remove();
+    }
+
+    for (let i = 0; i < npcs.length; i++) {
+      const npc = npcs[i]!;
+      const node = this.npcPool[i]!;
+
+      if (npc.npcId !== node.npcId || npc.blessingId !== node.blessingId) {
+        node.npcId = npc.npcId;
+        node.blessingId = npc.blessingId;
+        node.cardEl.dataset.npcId = npc.npcId;
+        node.cardEl.dataset.blessingId = npc.blessingId;
+      }
+
+      if (npc.npcName !== node.npcName) {
+        node.npcName = npc.npcName;
+        node.nameEl.textContent = npc.npcName;
+        node.portraitFallbackEl.textContent =
+          npc.npcName.length > 0 ? npc.npcName.slice(0, 1) : "仙";
+      }
+
+      if (npc.title !== node.title) {
+        node.title = npc.title;
+        node.titleEl.textContent = npc.title;
+      }
+
+      const spriteKey = `${npc.npcId}|${npc.spriteId}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchPortrait) {
+          node.unwatchPortrait();
+          node.unwatchPortrait = null;
+        }
+        node.portraitEl.classList.remove("rg-spr-loaded");
+        const slice = resolveNpcOrEncounterIcon(npc.npcId, npc.spriteId);
+        if (slice) {
+          applySpriteSlice(node.portraitEl, slice.sheet, slice.col, slice.row);
+          node.unwatchPortrait = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.disposed) {
+              node.portraitEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.portraitEl.style.backgroundImage = "";
+        }
+      }
+
+      const stateChanged = npc.rescued !== node.rescued || npc.selected !== node.selected;
+      const copyChanged =
+        npc.blessingName !== node.blessingName ||
+        npc.blessingDescription !== node.blessingDescription;
+
+      if (stateChanged || copyChanged) {
+        node.rescued = npc.rescued;
+        node.selected = npc.selected;
+        node.blessingName = npc.blessingName;
+        node.blessingDescription = npc.blessingDescription;
+
+        node.cardEl.dataset.rescued = npc.rescued ? "true" : "false";
+        node.cardEl.dataset.selected = npc.rescued && npc.selected ? "true" : "false";
+        node.cardEl.disabled = !npc.rescued;
+        node.cardEl.setAttribute("aria-pressed", npc.rescued && npc.selected ? "true" : "false");
+
+        if (!npc.rescued) {
+          node.statusEl.textContent = "待秘境解救";
+          node.blessingNameEl.textContent = `赐福未启 · ${npc.blessingName}`;
+          node.blessingDescEl.textContent =
+            "请于秘境奇遇神龛中解救入驻宗门大厅，即可解锁永久免费局前赐福。";
+          node.cardEl.title = `${npc.title}${npc.npcName}尚未解救`;
+        } else if (npc.selected) {
+          node.statusEl.textContent = "已加持 · 免费";
+          node.blessingNameEl.textContent = `免费赐福 · ${npc.blessingName}`;
+          node.blessingDescEl.textContent = npc.blessingDescription;
+          node.cardEl.title = `当前已选「${npc.blessingName}」（再次点击取消）`;
+        } else {
+          node.statusEl.textContent = "免费选用";
+          node.blessingNameEl.textContent = `免费赐福 · ${npc.blessingName}`;
+          node.blessingDescEl.textContent = npc.blessingDescription;
+          node.cardEl.title = `点击启用${npc.npcName}的免费赐福「${npc.blessingName}」`;
+        }
+      }
+    }
+  }
+
+  private createNpcBlessingCardNode(): NpcBlessingCardNode {
+    const cardEl = this.doc.createElement("button");
+    cardEl.type = "button";
+    cardEl.className = "rg-hub-npc-card";
+    cardEl.dataset.rescued = "false";
+    cardEl.dataset.selected = "false";
+
+    const topRow = this.doc.createElement("div");
+    topRow.className = "rg-hub-npc-top";
+
+    const portraitBox = this.doc.createElement("div");
+    portraitBox.className = "rg-hub-npc-portrait-box";
+
+    const portraitEl = this.doc.createElement("span");
+    portraitEl.className = "rg-spr rg-hub-npc-portrait";
+    const portraitFallbackEl = this.doc.createElement("span");
+    portraitFallbackEl.className = "rg-spr-fallback";
+    portraitEl.appendChild(portraitFallbackEl);
+    portraitBox.appendChild(portraitEl);
+
+    const headMeta = this.doc.createElement("div");
+    headMeta.className = "rg-hub-npc-head";
+
+    const nameRow = this.doc.createElement("div");
+    nameRow.className = "rg-hub-npc-name-row";
+
+    const nameEl = this.doc.createElement("span");
+    nameEl.className = "rg-hub-npc-name";
+
+    const titleEl = this.doc.createElement("span");
+    titleEl.className = "rg-hub-npc-title";
+
+    const statusEl = this.doc.createElement("span");
+    statusEl.className = "rg-hub-npc-status";
+
+    nameRow.append(nameEl, titleEl, statusEl);
+
+    const blessingNameEl = this.doc.createElement("div");
+    blessingNameEl.className = "rg-hub-npc-blessing-name";
+
+    headMeta.append(nameRow, blessingNameEl);
+    topRow.append(portraitBox, headMeta);
+
+    const blessingDescEl = this.doc.createElement("div");
+    blessingDescEl.className = "rg-hub-npc-blessing-desc";
+
+    cardEl.append(topRow, blessingDescEl);
+
+    const node: NpcBlessingCardNode = {
+      cardEl,
+      portraitEl,
+      portraitFallbackEl,
+      nameEl,
+      titleEl,
+      statusEl,
+      blessingNameEl,
+      blessingDescEl,
+      onClick: () => {
+        if (node.rescued !== true) {
+          return;
+        }
+        const targetId = node.blessingId || node.npcId;
+        this.callbacks.onSelectNpcBlessing?.(node.selected ? null : targetId);
+      },
+      unwatchPortrait: null,
+      npcId: "",
+      blessingId: "",
+      npcName: "",
+      title: "",
+      blessingName: "",
+      blessingDescription: "",
+      spriteKey: "",
+      rescued: null,
+      selected: null,
+    };
+
+    cardEl.addEventListener("click", node.onClick);
+    return node;
+  }
+
   private updateCharacters(
     characters: ReadonlyArray<HubCharacterOption>,
     selectedCharacterId: string,
     selectedRunMode: RunMode,
+    activeBlessing: HubNpcBlessingSnapshot | null,
   ): void {
     const emptyVisible = characters.length === 0 ? "true" : "false";
     if (this.rosterEmptyEl.dataset.visible !== emptyVisible) {
@@ -1010,9 +1761,10 @@ export class HubOverlayController {
 
     const canStart = selectedChar !== null && selectedChar.unlocked;
     const modeLabel = RUN_MODE_META[selectedRunMode].label;
+    const blessingPart = activeBlessing ? ` · 赐福：${activeBlessing.blessingName}` : "";
     const summaryName = selectedChar ? selectedChar.name : "未选择修士";
     const summaryMeta = selectedChar
-      ? `${modeLabel} · ${selectedChar.sectTitle} · ${selectedChar.starterWeaponName}`
+      ? `${modeLabel} · ${selectedChar.sectTitle} · ${selectedChar.starterWeaponName}${blessingPart}`
       : `${modeLabel} · 请先选择一名已解锁修士`;
 
     if (summaryName !== this.lastSelectedSummary) {
@@ -1153,6 +1905,7 @@ export class HubOverlayController {
       this.lastVaultProgress = progressText;
       this.vaultCountEl.textContent = progressText;
     }
+    this.setHubTabSub("vault", `${unlockedCount}/${unlocks.length}`);
 
     while (this.unlockPool.length < unlocks.length) {
       const node = this.createMetaUnlockCardNode();
@@ -1313,6 +2066,476 @@ export class HubOverlayController {
     };
 
     cardEl.addEventListener("click", node.onClick);
+    return node;
+  }
+
+  private updateCodex(entries: ReadonlyArray<CodexEntrySnapshot>): void {
+    this.latestCodexEntries = entries;
+
+    const total = entries.length;
+    let discovered = 0;
+    const perCatTotal: Record<CodexCategory, number> = {
+      weapon: 0,
+      enemy: 0,
+      boss: 0,
+      synergy: 0,
+      art: 0,
+      anomaly: 0,
+    };
+    const perCatDiscovered: Record<CodexCategory, number> = {
+      weapon: 0,
+      enemy: 0,
+      boss: 0,
+      synergy: 0,
+      art: 0,
+      anomaly: 0,
+    };
+
+    for (const entry of entries) {
+      perCatTotal[entry.category] += 1;
+      if (entry.discovered) {
+        discovered += 1;
+        perCatDiscovered[entry.category] += 1;
+      }
+    }
+
+    const pct = total > 0 ? Math.round((discovered / total) * 100) : 0;
+    const summaryText = `已收录 ${discovered} / ${total} (${pct}%)`;
+    if (summaryText !== this.lastCodexSummaryText) {
+      this.lastCodexSummaryText = summaryText;
+      this.codexProgressTextEl.textContent = summaryText;
+    }
+    if (pct !== this.lastCodexBarPct) {
+      this.lastCodexBarPct = pct;
+      this.codexProgressFillEl.style.width = `${pct}%`;
+    }
+    this.setHubTabSub("codex", `${discovered}/${total}`);
+
+    for (const fNode of this.codexFilters) {
+      const nextCount =
+        fNode.filterId === "all"
+          ? `${discovered}/${total}`
+          : `${perCatDiscovered[fNode.filterId]}/${perCatTotal[fNode.filterId]}`;
+      if (nextCount !== fNode.countText) {
+        fNode.countText = nextCount;
+        fNode.countEl.textContent = nextCount;
+      }
+    }
+
+    this.renderCodexGrid(entries);
+  }
+
+  private renderCodexGrid(entries: ReadonlyArray<CodexEntrySnapshot>): void {
+    const filtered =
+      this.activeCodexFilter === "all"
+        ? entries
+        : entries.filter((e) => e.category === this.activeCodexFilter);
+
+    const emptyVisible = filtered.length === 0 ? "true" : "false";
+    if (this.codexEmptyEl.dataset.visible !== emptyVisible) {
+      this.codexEmptyEl.dataset.visible = emptyVisible;
+    }
+
+    while (this.codexPool.length < filtered.length) {
+      const node = this.createCodexCardNode();
+      this.codexGridEl.appendChild(node.cardEl);
+      this.codexPool.push(node);
+    }
+
+    while (this.codexPool.length > filtered.length) {
+      const popped = this.codexPool.pop()!;
+      if (popped.unwatchIcon) {
+        popped.unwatchIcon();
+        popped.unwatchIcon = null;
+      }
+      popped.cardEl.remove();
+    }
+
+    for (let i = 0; i < filtered.length; i++) {
+      const entry = filtered[i]!;
+      const node = this.codexPool[i]!;
+
+      if (entry.id !== node.id) {
+        node.id = entry.id;
+        node.cardEl.dataset.codexId = entry.id;
+      }
+
+      if (entry.category !== node.category) {
+        node.category = entry.category;
+        const catMeta = CODEX_CATEGORY_META[entry.category];
+        node.cardEl.dataset.category = entry.category;
+        node.catEl.textContent = catMeta.label;
+        node.catEl.style.setProperty("--rg-codex-cat", catMeta.accentColor);
+      }
+
+      if (entry.element !== node.element) {
+        node.element = entry.element;
+        const theme = WUXING_THEMES[entry.element];
+        node.elTagEl.textContent = theme.shortLabel;
+        node.elTagEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+        node.elTagEl.style.setProperty("--rg-el-dark", theme.darkColor);
+      }
+
+      if (entry.discovered !== node.discovered) {
+        node.discovered = entry.discovered;
+        node.cardEl.dataset.discovered = entry.discovered ? "true" : "false";
+      }
+
+      const nameText = entry.discovered ? entry.name : "???";
+      if (nameText !== node.nameText) {
+        node.nameText = nameText;
+        node.nameEl.textContent = nameText;
+        node.iconFallbackEl.textContent = entry.discovered
+          ? entry.name.length > 0
+            ? entry.name.slice(0, 1)
+            : CODEX_CATEGORY_META[entry.category].glyph
+          : "?";
+      }
+
+      const summaryText = entry.discovered
+        ? entry.summary
+        : "尚未遭遇，待入秘境探寻收录。";
+      if (summaryText !== node.summaryText) {
+        node.summaryText = summaryText;
+        node.summaryEl.textContent = summaryText;
+      }
+
+      const countText =
+        entry.discovered && typeof entry.count === "number" && Number.isFinite(entry.count)
+          ? `${CODEX_CATEGORY_META[entry.category].countVerb} ${Math.max(0, Math.floor(entry.count))} 次`
+          : entry.discovered
+            ? "已收录"
+            : "未遭遇";
+      if (countText !== node.countText) {
+        node.countText = countText;
+        node.countEl.textContent = countText;
+      }
+
+      const spriteKey = `${entry.category}|${entry.id}|${entry.spriteId}|${entry.element}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchIcon) {
+          node.unwatchIcon();
+          node.unwatchIcon = null;
+        }
+        node.iconEl.classList.remove("rg-spr-loaded");
+        const slice = resolveCodexSprite(entry);
+        if (slice) {
+          const maxDim = Math.max(slice.sheet.frameWidthPx, slice.sheet.frameHeightPx);
+          const scale = maxDim <= 16 ? 2 : maxDim <= 24 ? 1.5 : 0.85;
+          node.iconEl.style.width = `${Math.round(slice.sheet.frameWidthPx * scale)}px`;
+          node.iconEl.style.height = `${Math.round(slice.sheet.frameHeightPx * scale)}px`;
+          applySpriteSlice(node.iconEl, slice.sheet, slice.col, slice.row);
+          node.unwatchIcon = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.disposed) {
+              node.iconEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.iconEl.style.backgroundImage = "";
+        }
+      }
+    }
+  }
+
+  private createCodexCardNode(): CodexCardNode {
+    const cardEl = this.doc.createElement("div");
+    cardEl.className = "rg-hub-codex-card";
+    cardEl.dataset.discovered = "false";
+
+    const iconBox = this.doc.createElement("div");
+    iconBox.className = "rg-hub-codex-icon-box";
+
+    const iconEl = this.doc.createElement("span");
+    iconEl.className = "rg-spr rg-hub-codex-icon";
+    const iconFallbackEl = this.doc.createElement("span");
+    iconFallbackEl.className = "rg-spr-fallback";
+    iconFallbackEl.textContent = "?";
+    iconEl.appendChild(iconFallbackEl);
+    iconBox.appendChild(iconEl);
+
+    const copy = this.doc.createElement("div");
+    copy.className = "rg-hub-codex-copy";
+
+    const headRow = this.doc.createElement("div");
+    headRow.className = "rg-hub-codex-head";
+
+    const catEl = this.doc.createElement("span");
+    catEl.className = "rg-hub-codex-cat";
+
+    const elTagEl = this.doc.createElement("span");
+    elTagEl.className = "rg-hub-codex-el";
+
+    const countEl = this.doc.createElement("span");
+    countEl.className = "rg-hub-codex-count";
+
+    headRow.append(catEl, elTagEl, countEl);
+
+    const nameEl = this.doc.createElement("div");
+    nameEl.className = "rg-hub-codex-name";
+
+    const summaryEl = this.doc.createElement("div");
+    summaryEl.className = "rg-hub-codex-summary";
+
+    copy.append(headRow, nameEl, summaryEl);
+    cardEl.append(iconBox, copy);
+
+    return {
+      cardEl,
+      iconEl,
+      iconFallbackEl,
+      catEl,
+      elTagEl,
+      nameEl,
+      summaryEl,
+      countEl,
+      unwatchIcon: null,
+      id: "",
+      category: null,
+      element: null,
+      discovered: null,
+      nameText: "",
+      summaryText: "",
+      countText: "",
+      spriteKey: "",
+    };
+  }
+
+  private updateAchievements(
+    achievements: ReadonlyArray<AchievementSnapshot>,
+    unclaimedCount: number,
+  ): void {
+    const emptyVisible = achievements.length === 0 ? "true" : "false";
+    if (this.achEmptyEl.dataset.visible !== emptyVisible) {
+      this.achEmptyEl.dataset.visible = emptyVisible;
+    }
+
+    let unlockedCount = 0;
+    let claimedCount = 0;
+    for (const ach of achievements) {
+      if (ach.unlocked) unlockedCount += 1;
+      if (ach.claimed) claimedCount += 1;
+    }
+
+    const safeUnclaimed = Math.max(0, Math.floor(unclaimedCount));
+    if (safeUnclaimed !== this.lastUnclaimedAchCount) {
+      this.lastUnclaimedAchCount = safeUnclaimed;
+      const showBadge = safeUnclaimed > 0;
+      this.achTabBadgeEl.dataset.visible = showBadge ? "true" : "false";
+      this.achTabBadgeEl.textContent = showBadge ? String(safeUnclaimed) : "0";
+      this.achUnclaimedChipEl.dataset.visible = showBadge ? "true" : "false";
+      this.achUnclaimedChipEl.textContent = showBadge ? `待领 ${safeUnclaimed} 项道源` : "";
+    }
+
+    const summaryText = `已达成 ${unlockedCount}/${achievements.length} · 已领取 ${claimedCount}`;
+    if (summaryText !== this.lastAchSummaryText) {
+      this.lastAchSummaryText = summaryText;
+      this.achSummaryTextEl.textContent = summaryText;
+    }
+    this.setHubTabSub("achievements", `${unlockedCount}/${achievements.length}`);
+
+    while (this.achievementPool.length < achievements.length) {
+      const node = this.createAchievementCardNode();
+      this.achListEl.appendChild(node.cardEl);
+      this.achievementPool.push(node);
+    }
+
+    while (this.achievementPool.length > achievements.length) {
+      const popped = this.achievementPool.pop()!;
+      popped.claimBtnEl.removeEventListener("click", popped.onClaimClick);
+      if (popped.unwatchIcon) {
+        popped.unwatchIcon();
+        popped.unwatchIcon = null;
+      }
+      popped.cardEl.remove();
+    }
+
+    for (let i = 0; i < achievements.length; i++) {
+      const ach = achievements[i]!;
+      const node = this.achievementPool[i]!;
+
+      if (ach.id !== node.id) {
+        node.id = ach.id;
+        node.cardEl.dataset.achievementId = ach.id;
+      }
+
+      if (ach.name !== node.name) {
+        node.name = ach.name;
+        node.nameEl.textContent = ach.name;
+        node.iconFallbackEl.textContent = ach.name.length > 0 ? ach.name.slice(0, 1) : "勋";
+      }
+
+      if (ach.description !== node.description) {
+        node.description = ach.description;
+        node.descEl.textContent = ach.description;
+      }
+
+      if (ach.category !== node.category) {
+        node.category = ach.category;
+        const catMeta = resolveAchievementCategoryMeta(ach.category);
+        node.catEl.textContent = catMeta.label;
+        node.catEl.style.setProperty("--rg-ach-cat", catMeta.accentColor);
+      }
+
+      const safeReward = Math.max(0, Math.floor(ach.rewardDaoEssence));
+      if (safeReward !== node.rewardDaoEssence) {
+        node.rewardDaoEssence = safeReward;
+        node.rewardEl.textContent = `+${safeReward} 道源`;
+      }
+
+      const safeTarget = Math.max(1, Math.floor(ach.target));
+      const safeProgress = Math.max(0, Math.floor(ach.progress));
+      const clampedProg = Math.min(safeProgress, safeTarget);
+      const barPct = Math.round(clamp01(clampedProg / safeTarget) * 100);
+      const progressKey = `${clampedProg}/${safeTarget}`;
+      if (progressKey !== node.progressKey) {
+        node.progressKey = progressKey;
+        node.progressTextEl.textContent = progressKey;
+      }
+      if (barPct !== node.barPct) {
+        node.barPct = barPct;
+        node.progressFillEl.style.width = `${barPct}%`;
+      }
+
+      const nextState: "locked" | "claimable" | "claimed" = ach.claimed
+        ? "claimed"
+        : ach.unlocked
+          ? "claimable"
+          : "locked";
+      if (nextState !== node.state) {
+        node.state = nextState;
+        node.cardEl.dataset.state = nextState;
+        const claimable = nextState === "claimable";
+        node.claimBtnEl.dataset.visible = claimable ? "true" : "false";
+        node.claimBtnEl.disabled = !claimable;
+        node.statusEl.dataset.visible = claimable ? "false" : "true";
+        node.statusEl.textContent = nextState === "claimed" ? "已领取" : "未达成";
+      }
+
+      const spriteKey = `${ach.id}|${ach.spriteId}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchIcon) {
+          node.unwatchIcon();
+          node.unwatchIcon = null;
+        }
+        node.iconEl.classList.remove("rg-spr-loaded");
+        const slice = resolveAchievementIcon(ach.id, ach.spriteId);
+        if (slice) {
+          applySpriteSlice(node.iconEl, slice.sheet, slice.col, slice.row);
+          node.unwatchIcon = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.disposed) {
+              node.iconEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.iconEl.style.backgroundImage = "";
+        }
+      }
+    }
+  }
+
+  private createAchievementCardNode(): AchievementCardNode {
+    const cardEl = this.doc.createElement("div");
+    cardEl.className = "rg-hub-ach-card";
+    cardEl.dataset.state = "locked";
+
+    const iconBox = this.doc.createElement("div");
+    iconBox.className = "rg-hub-ach-icon-box";
+
+    const iconEl = this.doc.createElement("span");
+    iconEl.className = "rg-spr rg-hub-ach-icon";
+    const iconFallbackEl = this.doc.createElement("span");
+    iconFallbackEl.className = "rg-spr-fallback";
+    iconFallbackEl.textContent = "勋";
+    iconEl.appendChild(iconFallbackEl);
+    iconBox.appendChild(iconEl);
+
+    const copy = this.doc.createElement("div");
+    copy.className = "rg-hub-ach-copy";
+
+    const titleRow = this.doc.createElement("div");
+    titleRow.className = "rg-hub-ach-title-row";
+
+    const catEl = this.doc.createElement("span");
+    catEl.className = "rg-hub-ach-cat";
+
+    const nameEl = this.doc.createElement("div");
+    nameEl.className = "rg-hub-ach-name";
+
+    const rewardEl = this.doc.createElement("span");
+    rewardEl.className = "rg-hub-ach-reward";
+
+    titleRow.append(catEl, nameEl, rewardEl);
+
+    const descEl = this.doc.createElement("div");
+    descEl.className = "rg-hub-ach-desc";
+
+    const progRow = this.doc.createElement("div");
+    progRow.className = "rg-hub-ach-prog-row";
+
+    const progTrack = this.doc.createElement("div");
+    progTrack.className = "rg-hub-ach-prog-track";
+
+    const progressFillEl = this.doc.createElement("div");
+    progressFillEl.className = "rg-hub-ach-prog-fill";
+    progTrack.appendChild(progressFillEl);
+
+    const progressTextEl = this.doc.createElement("span");
+    progressTextEl.className = "rg-hub-ach-prog-text";
+    progressTextEl.textContent = "0/1";
+
+    progRow.append(progTrack, progressTextEl);
+    copy.append(titleRow, descEl, progRow);
+
+    const actionCol = this.doc.createElement("div");
+    actionCol.className = "rg-hub-ach-action";
+
+    const statusEl = this.doc.createElement("span");
+    statusEl.className = "rg-hub-ach-status";
+    statusEl.dataset.visible = "true";
+    statusEl.textContent = "未达成";
+
+    const claimBtnEl = this.doc.createElement("button");
+    claimBtnEl.type = "button";
+    claimBtnEl.className = "rg-btn rg-btn-primary rg-hub-ach-claim-btn";
+    claimBtnEl.dataset.visible = "false";
+    claimBtnEl.textContent = "领取道源";
+
+    actionCol.append(statusEl, claimBtnEl);
+    cardEl.append(iconBox, copy, actionCol);
+
+    const node: AchievementCardNode = {
+      cardEl,
+      iconEl,
+      iconFallbackEl,
+      catEl,
+      nameEl,
+      descEl,
+      progressFillEl,
+      progressTextEl,
+      rewardEl,
+      statusEl,
+      claimBtnEl,
+      onClaimClick: () => {
+        if (node.state !== "claimable" || !node.id) {
+          return;
+        }
+        this.callbacks.onClaimAchievement?.(node.id);
+      },
+      unwatchIcon: null,
+      id: "",
+      name: "",
+      description: "",
+      category: "",
+      rewardDaoEssence: -1,
+      progressKey: "",
+      barPct: -1,
+      state: null,
+      spriteKey: "",
+    };
+
+    claimBtnEl.addEventListener("click", node.onClaimClick);
     return node;
   }
 }
