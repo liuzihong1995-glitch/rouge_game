@@ -37,6 +37,11 @@ import {
 import {
   V12_FALLBACK_ACHIEVEMENTS,
   V12_FALLBACK_ENCOUNTERS,
+  V12_S2_FALLBACK_ACHIEVEMENTS,
+  V12_S2_FALLBACK_BOSS,
+  V12_S2_FALLBACK_BOSS_ROOM,
+  V12_S2_FALLBACK_DAO_FRUIT,
+  V12_S2_FALLBACK_SECRET_FLOOR,
 } from "../src/engine/v12FallbackData.js";
 import {
   SANDBOX_CHARACTER,
@@ -204,6 +209,52 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
     const achRes = registry.validate("achievement", V12_FALLBACK_ACHIEVEMENTS);
     expect(achRes.valid, achRes.errors.join("\n")).toBe(true);
     expect(validateAchievementRules("achievements.json", V12_FALLBACK_ACHIEVEMENTS)).toHaveLength(0);
+  });
+
+  it("validates all v1.2 Sprint 2 v1.5.1 extensions (floorIndex 4 secret floor, chaos_rift propType, 3-phase Chaos Boss, Dao Fruit 4, and ultimate hidden achievements)", () => {
+    const fourFloors = {
+      ...V11_FALLBACK_FLOORS,
+      floors: [...V11_FALLBACK_FLOORS.floors, V12_S2_FALLBACK_SECRET_FLOOR],
+    };
+    const floor4Res = registry.validate("floor-theme", fourFloors);
+    expect(floor4Res.valid, floor4Res.errors.join("\n")).toBe(true);
+
+    // Rejects floorIndex > 4
+    const floor5Invalid = {
+      ...fourFloors,
+      floors: [...fourFloors.floors, { ...V12_S2_FALLBACK_SECRET_FLOOR, floorIndex: 5, id: "floor_5_invalid" }],
+    };
+    expect(registry.validate("floor-theme", floor5Invalid).valid).toBe(false);
+
+    // Room template with chaos_rift propType passes v1.5.1 schema & geometry validation
+    const bossRoomWithRift = {
+      ...V12_S2_FALLBACK_BOSS_ROOM,
+      props: [
+        ...V12_S2_FALLBACK_BOSS_ROOM.props,
+        { propType: "chaos_rift", tileX: 14, tileY: 2, widthTiles: 1, heightTiles: 1 },
+      ],
+    };
+    const roomRes = registry.validate("room-template", bossRoomWithRift);
+    expect(roomRes.valid, roomRes.errors.join("\n")).toBe(true);
+    expect(validateRoomGeometry(bossRoomWithRift.id, bossRoomWithRift)).toHaveLength(0);
+
+    // Fallback Chaos Sovereign Boss & Floor 4 Dao Fruit pass schemas
+    const bossRes = registry.validate("enemy", V12_S2_FALLBACK_BOSS);
+    expect(bossRes.valid, bossRes.errors.join("\n")).toBe(true);
+    expect(validateEnemyLootRanges(V12_S2_FALLBACK_BOSS.id, V12_S2_FALLBACK_BOSS)).toHaveLength(0);
+
+    const fruitRes = registry.validate("item", V12_S2_FALLBACK_DAO_FRUIT);
+    expect(fruitRes.valid, fruitRes.errors.join("\n")).toBe(true);
+
+    // Ultimate hidden achievements with frozen v1.5.1 metricKeys pass achievement schema
+    const achConfig = {
+      schemaVersion: "1.5.0",
+      id: "achievements",
+      achievements: [...V12_S2_FALLBACK_ACHIEVEMENTS],
+    };
+    const s2AchRes = registry.validate("achievement", achConfig);
+    expect(s2AchRes.valid, s2AchRes.errors.join("\n")).toBe(true);
+    expect(validateAchievementRules("achievements.json", achConfig)).toHaveLength(0);
   });
 
   it("gracefully passes when data directory does not exist", () => {

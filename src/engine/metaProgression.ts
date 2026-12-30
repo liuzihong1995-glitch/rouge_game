@@ -23,6 +23,7 @@ import {
   findNewlyUnlockedAchievements,
   normalizeCodexSave,
   recordCodexDiscoveryInPlace,
+  resolveEffectiveAchievementsConfig,
   type MetaCodexSaveV1,
 } from "../systems/codexAndAchievementSystem.js";
 import type {
@@ -60,6 +61,8 @@ export interface MetaSaveDataV1 {
   codex?: MetaCodexSaveV1;
   achievementProgress?: Record<string, number>;
   claimedAchievementIds?: string[];
+  // v1.2.0 Sprint 2 backward-compatible optional persistence extension (True Ending clear count)
+  trueEndingClearedCount?: number;
 }
 
 export interface AchievementClaimResult {
@@ -171,6 +174,7 @@ export class MetaProgressionManager {
       codex: cloneCodexSave(this.state.codex ?? createEmptyCodexSave()),
       achievementProgress: { ...(this.state.achievementProgress ?? {}) },
       claimedAchievementIds: [...(this.state.claimedAchievementIds ?? [])],
+      trueEndingClearedCount: this.state.trueEndingClearedCount ?? 0,
     };
   }
 
@@ -224,6 +228,17 @@ export class MetaProgressionManager {
 
   public get claimedAchievementIds(): ReadonlyArray<string> {
     return [...(this.state.claimedAchievementIds ?? [])];
+  }
+
+  public get trueEndingClearedCount(): number {
+    return this.state.trueEndingClearedCount ?? 0;
+  }
+
+  public recordTrueEndingClear(): number {
+    const next = Math.max(0, Math.floor(this.state.trueEndingClearedCount ?? 0)) + 1;
+    this.state.trueEndingClearedCount = next;
+    this.saveToStorage();
+    return next;
   }
 
   public isNpcRescued(npcId: string): boolean {
@@ -356,10 +371,11 @@ export class MetaProgressionManager {
     if (!this.state.achievementProgress) {
       this.state.achievementProgress = {};
     }
+    const effectiveConfig = resolveEffectiveAchievementsConfig(achievementsConfig);
     const prev = Math.max(0, Math.floor(this.state.achievementProgress[metricKey] ?? 0));
     const next = prev + inc;
     this.state.achievementProgress[metricKey] = next;
-    const newly = findNewlyUnlockedAchievements(achievementsConfig, metricKey, prev, next);
+    const newly = findNewlyUnlockedAchievements(effectiveConfig, metricKey, prev, next);
     this.saveToStorage();
     return newly;
   }
@@ -377,12 +393,13 @@ export class MetaProgressionManager {
     if (!this.state.achievementProgress) {
       this.state.achievementProgress = {};
     }
+    const effectiveConfig = resolveEffectiveAchievementsConfig(achievementsConfig);
     const prev = Math.max(0, Math.floor(this.state.achievementProgress[metricKey] ?? 0));
     if (normalized <= prev) {
       return [];
     }
     this.state.achievementProgress[metricKey] = normalized;
-    const newly = findNewlyUnlockedAchievements(achievementsConfig, metricKey, prev, normalized);
+    const newly = findNewlyUnlockedAchievements(effectiveConfig, metricKey, prev, normalized);
     if (persist) {
       this.saveToStorage();
     }
@@ -392,8 +409,9 @@ export class MetaProgressionManager {
   public getAchievementSnapshots(
     achievementsConfig: AchievementConfig = this.achievementsConfig,
   ): AchievementSnapshot[] {
+    const effectiveConfig = resolveEffectiveAchievementsConfig(achievementsConfig);
     return buildAchievementSnapshots(
-      achievementsConfig,
+      effectiveConfig,
       this.state.achievementProgress ?? {},
       this.state.claimedAchievementIds ?? [],
     );
@@ -403,7 +421,8 @@ export class MetaProgressionManager {
     achievementId: string,
     achievementsConfig: AchievementConfig = this.achievementsConfig,
   ): AchievementClaimResult {
-    const entry = achievementsConfig.achievements.find((a) => a.id === achievementId);
+    const effectiveConfig = resolveEffectiveAchievementsConfig(achievementsConfig);
+    const entry = effectiveConfig.achievements.find((a) => a.id === achievementId);
     if (!entry) {
       return {
         ok: false,
@@ -754,7 +773,7 @@ export class MetaProgressionManager {
       this.state.codex ?? createEmptyCodexSave(),
     );
     const achievements = buildAchievementSnapshots(
-      bundle.achievements,
+      resolveEffectiveAchievementsConfig(bundle.achievements),
       this.state.achievementProgress ?? {},
       this.state.claimedAchievementIds ?? [],
     );
@@ -777,6 +796,7 @@ export class MetaProgressionManager {
       codexEntries,
       achievements,
       unclaimedAchievementCount,
+      trueEndingClearedCount: this.state.trueEndingClearedCount ?? 0,
     };
   }
 
@@ -801,6 +821,7 @@ export class MetaProgressionManager {
       codex: createEmptyCodexSave(),
       achievementProgress: {},
       claimedAchievementIds: [],
+      trueEndingClearedCount: 0,
     };
   }
 
@@ -909,6 +930,12 @@ export class MetaProgressionManager {
           }
         }
       }
+      const trueEndingClearedCount =
+        typeof parsed.trueEndingClearedCount === "number" &&
+        Number.isFinite(parsed.trueEndingClearedCount) &&
+        parsed.trueEndingClearedCount >= 0
+          ? Math.floor(parsed.trueEndingClearedCount)
+          : 0;
 
       return {
         version: 1,
@@ -926,6 +953,7 @@ export class MetaProgressionManager {
         codex,
         achievementProgress,
         claimedAchievementIds: [...claimedSet],
+        trueEndingClearedCount,
       };
     } catch {
       return defaults;
@@ -968,6 +996,7 @@ export class MetaProgressionManager {
         codex: cloneCodexSave(this.state.codex ?? createEmptyCodexSave()),
         achievementProgress: { ...(this.state.achievementProgress ?? {}) },
         claimedAchievementIds: [...(this.state.claimedAchievementIds ?? [])],
+        trueEndingClearedCount: this.state.trueEndingClearedCount ?? 0,
       };
       this.storage.setItem(META_STORAGE_KEY, JSON.stringify(payload));
       return true;

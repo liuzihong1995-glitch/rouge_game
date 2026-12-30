@@ -100,6 +100,10 @@ function isFloodDragonBoss(enemy: EnemyEntity): boolean {
   return enemy.config.id === "boss_xuanming_flood_dragon";
 }
 
+export function isChaosSovereignBoss(enemy: EnemyEntity): boolean {
+  return enemy.config.id === "boss_taichu_chaos_sovereign";
+}
+
 export class EnemyEntity implements BlankAffectableEnemy {
   public readonly id: string;
   public readonly config: EnemyConfig;
@@ -154,8 +158,10 @@ export class EnemyEntity implements BlankAffectableEnemy {
   public lastPatternId: string | null = null;
   public readonly executedPatternIds: string[] = [];
   public phase2Triggered = false;
+  public phase3Triggered = false;
   public pendingPhaseTransition = false;
   public phase2PatternCounter = 0;
+  public shieldRotationTimerMs = 0;
   public readonly damageMultiplier: number;
   public readonly moveSpeedMultiplier: number;
   public readonly bulletSpeedMultiplier: number;
@@ -291,17 +297,32 @@ export class EnemyEntity implements BlankAffectableEnemy {
   }
 
   /**
-   * 0-based phase index for Boss HUD (0: >50% HP, 1: <=50% HP).
+   * 0-based phase index for Boss HUD:
+   * - Standard Bosses (2 phases): 0 (>50% HP), 1 (<=50% HP)
+   * - Ultimate Secret Boss `boss_taichu_chaos_sovereign` (3 phases):
+   *   0 (100% ~ >66% HP), 1 (<=66% ~ >33% HP), 2 (<=33% HP)
    */
   public get phaseIndex(): number {
     if (!this.config.isBoss) {
+      return 0;
+    }
+    if (isChaosSovereignBoss(this)) {
+      if (this.hpRatio <= 0.33 || this.phase3Triggered) {
+        return 2;
+      }
+      if (this.hpRatio <= 0.66 || this.phase2Triggered) {
+        return 1;
+      }
       return 0;
     }
     return this.hpRatio <= 0.5 ? 1 : 0;
   }
 
   public get totalPhases(): number {
-    return this.config.isBoss ? 2 : 1;
+    if (!this.config.isBoss) {
+      return 1;
+    }
+    return isChaosSovereignBoss(this) ? 3 : 2;
   }
 
   public getAnimationState(): { animation: string; frameIndex: number } {
@@ -363,20 +384,44 @@ export class EnemyEntity implements BlankAffectableEnemy {
     this.knockbackVx += knockbackX * (1 - resist);
     this.knockbackVy += knockbackY * (1 - resist);
 
-    if (this.config.isBoss && !this.phase2Triggered && this.hp > 0 && this.hpRatio <= 0.5) {
-      this.phase2Triggered = true;
-      this.pendingPhaseTransition = true;
-      if (isTribulationBoss(this)) {
-        // TaiXu WuXing Lord rotates WuXing elemental shield on entering Phase 2 & reinforces shield
-        this.rotateWuXingShield();
-        if (this.maxShieldHp > 0) {
-          this.shieldHp = Math.max(this.shieldHp, Math.round(this.maxShieldHp * 0.75));
+    if (this.config.isBoss && this.hp > 0) {
+      if (isChaosSovereignBoss(this)) {
+        if (!this.phase2Triggered && this.hpRatio <= 0.66) {
+          this.phase2Triggered = true;
+          this.pendingPhaseTransition = true;
+          if (this.maxShieldHp <= 0) {
+            this.maxShieldHp = Math.max(180, Math.round(this.maxHp * 0.12));
+          }
+          this.rotateWuXingShield();
+          this.shieldHp = this.maxShieldHp;
+          this.shieldRegenTimerMs = 0;
+          this.shieldRotationTimerMs = 0;
+        }
+        if (!this.phase3Triggered && this.hpRatio <= 0.33) {
+          this.phase3Triggered = true;
+          this.pendingPhaseTransition = true;
+          if (this.maxShieldHp > 0) {
+            this.rotateWuXingShield();
+            this.shieldHp = Math.max(this.shieldHp, Math.round(this.maxShieldHp * 0.75));
+            this.shieldRegenTimerMs = 0;
+          }
+          this.shieldRotationTimerMs = 0;
+        }
+      } else if (!this.phase2Triggered && this.hpRatio <= 0.5) {
+        this.phase2Triggered = true;
+        this.pendingPhaseTransition = true;
+        if (isTribulationBoss(this)) {
+          // TaiXu WuXing Lord rotates WuXing elemental shield on entering Phase 2 & reinforces shield
+          this.rotateWuXingShield();
+          if (this.maxShieldHp > 0) {
+            this.shieldHp = Math.max(this.shieldHp, Math.round(this.maxShieldHp * 0.75));
+            this.shieldRegenTimerMs = 0;
+          }
+        } else if (this.maxShieldHp > 0 && this.shieldHp <= 0) {
+          // Entering phase 2 restores half shield if broken for dramatic elemental phase break
+          this.shieldHp = Math.round(this.maxShieldHp * 0.5);
           this.shieldRegenTimerMs = 0;
         }
-      } else if (this.maxShieldHp > 0 && this.shieldHp <= 0) {
-        // Entering phase 2 restores half shield if broken for dramatic elemental phase break
-        this.shieldHp = Math.round(this.maxShieldHp * 0.5);
-        this.shieldRegenTimerMs = 0;
       }
     }
 
@@ -574,11 +619,24 @@ export class EnemySystem {
       if (enemy.maxShieldHp > 0 && enemy.shieldHp <= 0 && effectiveRegenDelayMs > 0) {
         enemy.shieldRegenTimerMs += dtMs;
         if (enemy.shieldRegenTimerMs >= effectiveRegenDelayMs) {
-          if (isTribulationBoss(enemy)) {
+          if (isTribulationBoss(enemy) || isChaosSovereignBoss(enemy)) {
             enemy.rotateWuXingShield();
           }
           enemy.shieldHp = enemy.maxShieldHp;
           enemy.shieldRegenTimerMs = 0;
+          enemy.shieldRotationTimerMs = 0;
+        }
+      } else if (
+        isChaosSovereignBoss(enemy) &&
+        enemy.phase2Triggered &&
+        enemy.maxShieldHp > 0 &&
+        enemy.shieldHp > 0
+      ) {
+        // Chaos Sovereign periodically cycles full WuXing shield (metal -> wood -> water -> fire -> earth) in P2/P3
+        enemy.shieldRotationTimerMs += dtMs;
+        if (enemy.shieldRotationTimerMs >= 12000) {
+          enemy.shieldRotationTimerMs = 0;
+          enemy.rotateWuXingShield();
         }
       }
 
@@ -861,11 +919,12 @@ export class EnemySystem {
     enemy.executedPatternIds.push(pattern.id);
     enemy.patternCooldowns.set(pattern.id, pattern.cooldownMs);
 
-    // TaiXu WuXing Lord periodically rotates its WuXing elemental shield during Phase 2
-    if (isTribulationBoss(enemy) && enemy.phase2Triggered) {
+    // TaiXu WuXing Lord & Chaos Sovereign periodically rotate WuXing elemental shield during P2/P3
+    if ((isTribulationBoss(enemy) || isChaosSovereignBoss(enemy)) && enemy.phase2Triggered) {
       enemy.phase2PatternCounter += 1;
       if (enemy.phase2PatternCounter % 2 === 0 && enemy.shieldHp > 0) {
         enemy.rotateWuXingShield();
+        enemy.shieldRotationTimerMs = 0;
       }
     }
 
@@ -884,6 +943,7 @@ export class EnemySystem {
       const scaledDmg = Math.max(1, Math.round(1 * enemy.damageMultiplier));
       const isThunderPattern =
         isTribulationBoss(enemy) ||
+        isChaosSovereignBoss(enemy) ||
         pattern.id.includes("thunder") ||
         pattern.id.includes("tribulation") ||
         pattern.id.includes("lightning");
@@ -900,7 +960,41 @@ export class EnemySystem {
           damage: scaledDmg,
           element: strikeElement,
         });
-        if (enemy.phase2Triggered) {
+        if (isChaosSovereignBoss(enemy)) {
+          // Chaos Sovereign also leaves a WuXing calamity zone in P2 and spawns a 3-point celestial thunder array in P2/P3
+          if (enemy.phase2Triggered) {
+            events.hazardZonesSpawned.push({
+              enemy,
+              x: target.x,
+              y: target.y,
+              radiusPx: 44,
+              durationMs: 3800,
+              damage: scaledDmg,
+              element: strikeElement,
+            });
+            const offsets = enemy.phase3Triggered
+              ? [
+                  { dx: -64, dy: 28 },
+                  { dx: 64, dy: -28 },
+                  { dx: 0, dy: -62 },
+                ]
+              : [
+                  { dx: -58, dy: 24 },
+                  { dx: 58, dy: -24 },
+                ];
+            for (const offset of offsets) {
+              events.thunderStrikesSpawned.push({
+                enemy,
+                x: target.x + offset.dx,
+                y: target.y + offset.dy,
+                radiusPx: 38,
+                delayMs: 960,
+                damage: scaledDmg,
+                element: strikeElement,
+              });
+            }
+          }
+        } else if (enemy.phase2Triggered) {
           // Phase 2 summons 2 additional flanking thunder tribulation strikes
           for (const offset of [
             { dx: -56, dy: 22 },
@@ -985,7 +1079,10 @@ export class EnemySystem {
     enemy.telegraphTotalMs = 0;
     if (pattern.recoveryWindowMs > 0) {
       enemy.aiState = "RECOVERY";
-      enemy.stateTimerMs = pattern.recoveryWindowMs;
+      // Chaos Sovereign strictly enforces a fair 900~1400ms attack output window between moves
+      enemy.stateTimerMs = isChaosSovereignBoss(enemy)
+        ? Math.max(900, Math.min(1400, pattern.recoveryWindowMs))
+        : pattern.recoveryWindowMs;
     } else {
       enemy.aiState = "MOVE";
       enemy.stateTimerMs = 0;
@@ -1025,6 +1122,25 @@ export class EnemySystem {
         speedOverride: scaledSpeed,
         damageOverride: scaledDamage,
       });
+    }
+
+    // Chaos Sovereign P3 "Annihilation Cataclysm" layers a slower counter-phased inner ring with fair dodge gaps
+    if (isChaosSovereignBoss(enemy) && enemy.phase3Triggered) {
+      const innerCount = Math.max(6, Math.floor(bulletCount * 0.6));
+      const innerPhase = Math.PI / innerCount;
+      const innerSpeed = (scaledSpeed ?? projCfg.speedPxPerSec) * 0.72;
+      for (let i = 0; i < innerCount; i++) {
+        const angle = enemy.lockedAimAngleRad + innerPhase + (i / innerCount) * Math.PI * 2;
+        projectilePool.acquire({
+          config: projCfg,
+          ownerId: enemy.id,
+          x: enemy.x + Math.cos(angle) * spawnDist,
+          y: enemy.y + Math.sin(angle) * spawnDist,
+          angleRad: angle,
+          speedOverride: innerSpeed,
+          damageOverride: scaledDamage,
+        });
+      }
     }
   }
 
@@ -1071,6 +1187,27 @@ export class EnemySystem {
           speedOverride: scaledSpeed,
           damageOverride: scaledDamage,
         });
+      }
+      // Chaos Sovereign P1+ emits counter-rotating dual spiral arms ("混沌初开双弹幕")
+      if (isChaosSovereignBoss(enemy)) {
+        const reverseCount = Math.max(2, Math.floor(bulletCount / 2));
+        const reverseSpeed = (scaledSpeed ?? projCfg.speedPxPerSec) * 0.85;
+        for (let i = 0; i < reverseCount; i++) {
+          const revAngle =
+            enemy.spiralBaseAngleRad -
+            twist +
+            Math.PI / reverseCount +
+            (i / reverseCount) * Math.PI * 2;
+          projectilePool.acquire({
+            config: projCfg,
+            ownerId: enemy.id,
+            x: enemy.x + Math.cos(revAngle) * spawnDist,
+            y: enemy.y + Math.sin(revAngle) * spawnDist,
+            angleRad: revAngle,
+            speedOverride: reverseSpeed,
+            damageOverride: scaledDamage,
+          });
+        }
       }
       return;
     }

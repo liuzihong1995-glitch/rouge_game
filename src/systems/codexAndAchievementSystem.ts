@@ -3,6 +3,10 @@ import type {
   AchievementConfig,
   AchievementEntryConfig,
 } from "../engine/types/schemas.js";
+import {
+  V12_S2_FALLBACK_ACHIEVEMENTS,
+  V12_S2_FALLBACK_BOSS,
+} from "../engine/v12FallbackData.js";
 import type {
   AchievementSnapshot,
   CodexCategory,
@@ -163,8 +167,12 @@ export function buildCodexEntriesSnapshot(
     });
   }
 
+  let sawChaosBoss = false;
   for (const enemy of bundle.enemies.values()) {
     if (!enemy.isBoss) continue;
+    if (enemy.id === V12_S2_FALLBACK_BOSS.id) {
+      sawChaosBoss = true;
+    }
     const count = codex.boss?.[enemy.id] ?? 0;
     entries.push({
       id: enemy.id,
@@ -174,6 +182,19 @@ export function buildCodexEntriesSnapshot(
       spriteId: enemy.spriteId,
       discovered: count > 0,
       summary: enemy.description ?? `镇殿妖尊 · 生命 ${enemy.stats.maxHp}`,
+      count,
+    });
+  }
+  if (!sawChaosBoss && (codex.boss?.[V12_S2_FALLBACK_BOSS.id] ?? 0) > 0) {
+    const count = codex.boss?.[V12_S2_FALLBACK_BOSS.id] ?? 0;
+    entries.push({
+      id: V12_S2_FALLBACK_BOSS.id,
+      category: "boss",
+      name: V12_S2_FALLBACK_BOSS.name,
+      element: V12_S2_FALLBACK_BOSS.element,
+      spriteId: V12_S2_FALLBACK_BOSS.spriteId,
+      discovered: true,
+      summary: V12_S2_FALLBACK_BOSS.description ?? `镇殿妖尊 · 生命 ${V12_S2_FALLBACK_BOSS.stats.maxHp}`,
       count,
     });
   }
@@ -221,6 +242,29 @@ export function buildCodexEntriesSnapshot(
   }
 
   return entries;
+}
+
+/**
+ * Ensures the 2 frozen Sprint 2 ultimate hidden achievements (`true_endings_cleared` / `chaos_boss_flawless`)
+ * are resolvable on demand even before real `data/achievements.json` includes them, without mutating
+ * the loaded `GameDataBundle.achievements` object. Once real data contains them, real entries are used untouched.
+ */
+export function resolveEffectiveAchievementsConfig(
+  config: AchievementConfig,
+): AchievementConfig {
+  const existingMetrics = new Set(config.achievements.map((a) => a.metricKey));
+  const existingIds = new Set(config.achievements.map((a) => a.id));
+  const missing = V12_S2_FALLBACK_ACHIEVEMENTS.filter(
+    (fallbackAch) =>
+      !existingIds.has(fallbackAch.id) && !existingMetrics.has(fallbackAch.metricKey),
+  );
+  if (missing.length === 0) {
+    return config;
+  }
+  return {
+    ...config,
+    achievements: [...config.achievements, ...missing],
+  };
 }
 
 export function buildAchievementSnapshots(

@@ -288,7 +288,32 @@ export class Canvas2DRenderer implements IRenderer {
         ctx.globalAlpha = (cmd.alpha ?? 1) * 0.28;
         ctx.fillRect(-3, -3, 6, 6);
         ctx.globalAlpha = cmd.alpha ?? 1;
+      } else if (
+        cmd.spriteId.includes("chaos_floor") &&
+        cmd.animation === "cracked" &&
+        this.activeFloorPalette.accent
+      ) {
+        // Low-contrast void purple-gold hairline fissure on Secret Floor 4 fallback tiles
+        ctx.strokeStyle = this.activeFloorPalette.accent;
+        ctx.globalAlpha = (cmd.alpha ?? 1) * 0.24;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-hw + 4, -hh + 5);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(hw - 5, hh - 4);
+        ctx.stroke();
+        ctx.globalAlpha = cmd.alpha ?? 1;
       }
+    }
+
+    // Crisp purple-gold vortex core when rendering Chaos Rift fallback
+    if (!cmd.flashWhite && cmd.spriteId === "spr_prop_chaos_rift") {
+      ctx.fillStyle = "#C084FC";
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3, Math.round(Math.min(widthPx, heightPx) * 0.24)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FEF08A";
+      ctx.fillRect(-2, -2, 4, 4);
     }
 
     if (cmd.facingAngleRad !== undefined && !cmd.flashWhite) {

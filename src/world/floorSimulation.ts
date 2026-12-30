@@ -9,6 +9,12 @@ import {
   V11_FALLBACK_BOSS_BY_ID,
   V11_FALLBACK_ITEM_BY_ID,
 } from "../engine/v11FallbackData.js";
+import {
+  V12_S2_FALLBACK_BOSS_BY_ID,
+  V12_S2_FALLBACK_BOSS_ROOM,
+  V12_S2_FALLBACK_ITEM_BY_ID,
+  V12_S2_FALLBACK_SECRET_FLOOR,
+} from "../engine/v12FallbackData.js";
 import type {
   AchievementEntryConfig,
   CharacterConfig,
@@ -21,6 +27,7 @@ import type {
   Rarity,
   ReactionModifierConfig,
   Rect,
+  RoomTemplateConfig,
   TowerAnomalyEntryConfig,
   Vec2,
   WeaponConfig,
@@ -39,7 +46,7 @@ import {
   type ActiveHazardZone,
   type TriggeredReactionOutput,
 } from "../systems/elementReactionSystem.js";
-import { EnemySystem, type EnemyEntity } from "../systems/enemySystem.js";
+import { EnemySystem, isChaosSovereignBoss, type EnemyEntity } from "../systems/enemySystem.js";
 import {
   EncounterSystem,
   type ActiveEncounterSession,
@@ -216,7 +223,8 @@ export type ResolvedInteractableTarget =
   | { readonly kind: "shrine"; readonly altar: DaoAltarRuntime; readonly hint: InteractableHintSnapshot }
   | { readonly kind: "forge"; readonly forge: SpiritForgeStationRuntime; readonly hint: InteractableHintSnapshot }
   | { readonly kind: "encounter"; readonly shrine: EncounterShrineRuntime; readonly hint: InteractableHintSnapshot }
-  | { readonly kind: "exit"; readonly exit: ExitFormationRuntime; readonly hint: InteractableHintSnapshot };
+  | { readonly kind: "exit"; readonly exit: ExitFormationRuntime; readonly hint: InteractableHintSnapshot }
+  | { readonly kind: "chaos_rift"; readonly rift: ChaosRiftRuntime; readonly hint: InteractableHintSnapshot };
 
 export interface ShopOfferRuntime {
   readonly id: string;
@@ -245,6 +253,12 @@ export interface PillarRuntime {
 }
 
 export interface ExitFormationRuntime {
+  readonly x: number;
+  readonly y: number;
+  active: boolean;
+}
+
+export interface ChaosRiftRuntime {
   readonly x: number;
   readonly y: number;
   active: boolean;
@@ -283,6 +297,7 @@ export interface RoomRuntimeState {
   readonly encounters: EncounterShrineRuntime[];
   readonly pillars: PillarRuntime[];
   exitFormation: ExitFormationRuntime | null;
+  chaosRift: ChaosRiftRuntime | null;
   readonly pickups: DroppedPickupRuntime[];
   readonly mimicAmbushSpawns: Array<{ x: number; y: number; spawned: boolean }>;
   visited: boolean;
@@ -369,8 +384,12 @@ export class FloorRunSimulation {
   public fireCrow: FireCrowRuntime | null = null;
 
   public floorNumber: number;
-  private readonly themeFloorCount: number;
+  private readonly standardFloorCount: number;
   public currentFloorTheme!: FloorThemeEntryConfig;
+  public isSecretFloor = false;
+  public secretFloorEntered = false;
+  public trueEnding = false;
+  public carriedNpcBlessingId: string | null = null;
   public runMode: RunMode;
   public dailyDateKey: string;
   public dailySeed: number;
@@ -446,12 +465,17 @@ export class FloorRunSimulation {
     this.dailySeed = computeDailySeed(this.dailyDateKey);
     this.runSeed =
       this.runMode === "daily" ? this.dailySeed : (options?.seed ?? 1001);
-    this.themeFloorCount = Math.max(1, bundle.floors.floors.length);
+    const nonSecretFloors = bundle.floors.floors.filter((f) => !f.isSecretFloor);
+    this.standardFloorCount = Math.max(
+      1,
+      nonSecretFloors.length > 0 ? nonSecretFloors.length : bundle.floors.floors.length,
+    );
     const requestedFloor = Math.max(1, Math.floor(options?.floorNumber ?? 1));
+    const maxNonEndlessFloor = Math.max(this.standardFloorCount, 4);
     this.initialFloorNumber =
       this.runMode === "endless"
         ? requestedFloor
-        : Math.min(this.themeFloorCount, requestedFloor);
+        : Math.min(maxNonEndlessFloor, requestedFloor);
     this.floorNumber = this.initialFloorNumber;
     this.debugForgeInStartRoom = Boolean(options?.debugForgeInStartRoom);
     this.debugEncounterInStartRoom = Boolean(options?.debugEncounterInStartRoom);
@@ -491,7 +515,42 @@ export class FloorRunSimulation {
   }
 
   public get totalFloors(): number {
-    return this.runMode === "endless" ? 0 : this.themeFloorCount;
+    if (this.runMode === "endless") {
+      return 0;
+    }
+    return this.isSecretFloor ? this.floorNumber : this.standardFloorCount;
+  }
+
+  public get chaosRiftAvailable(): boolean {
+    return Boolean(this.currentRoom?.chaosRift?.active);
+  }
+
+  /**
+   * Evaluates whether the current run satisfies any frozen Secret Floor 4 resonance condition
+   * (`docs/v1.2-s2-contract.md` §1.1):
+   * 1. Owns any flawless Dao Fruit (`item_dao_fruit_floor1/2/3`) or cleared Floor 3 Boss flawlessly
+   * 2. Activated >= 1 weapon/item synergy during this run
+   * 3. Carried a rescued Sect NPC pre-run blessing
+   */
+  public hasSecretFloorResonance(): boolean {
+    if (this.runMode !== "standard" && this.runMode !== "daily") {
+      return false;
+    }
+    const ownsDaoFruit = this.ownedPassiveItems.some(
+      (it) =>
+        it.id === "item_dao_fruit_floor1" ||
+        it.id === "item_dao_fruit_floor2" ||
+        it.id === "item_dao_fruit_floor3",
+    );
+    const flawlessFloor3 =
+      !this.isSecretFloor &&
+      this.floorNumber === this.standardFloorCount &&
+      this.bossDefeated &&
+      this.flawlessBoss;
+    const hasSynergy =
+      this.synergyEngine.toBadges().length >= 1 || this.activatedSynergyIdsThisRun.size >= 1;
+    const hasNpcBlessing = this.carriedNpcBlessingId !== null;
+    return ownsDaoFruit || flawlessFloor3 || hasSynergy || hasNpcBlessing;
   }
 
   public get seed(): number {
@@ -965,10 +1024,21 @@ export class FloorRunSimulation {
    * and refilling Blanks up to the new floor's `minBlanksPerFloor`.
    */
   public advanceToNextFloor(): boolean {
-    if (this.runMode !== "endless" && this.floorNumber >= this.themeFloorCount) {
+    if (this.runMode !== "endless" && (this.isSecretFloor || this.floorNumber >= this.standardFloorCount)) {
       return false;
     }
-    return this.transitionToFloor(this.floorNumber + 1);
+    return this.transitionToFloor(this.floorNumber + 1, false);
+  }
+
+  /**
+   * Transitions seamlessly through the purple-gold Chaos Rift (`chaos_rift`) into
+   * Secret Floor 4「太初混沌渊」(`floor_4_taichu_chaos`) while preserving the complete run build.
+   */
+  public enterSecretFloor4(): boolean {
+    if (this.runMode !== "standard" && this.runMode !== "daily") {
+      return false;
+    }
+    return this.transitionToFloor(4, true);
   }
 
   /**
@@ -976,14 +1046,32 @@ export class FloorRunSimulation {
    */
   public jumpToFloor(targetFloor: number): boolean {
     const requested = Math.max(1, Math.floor(targetFloor));
-    const clamped =
-      this.runMode === "endless" ? requested : Math.min(this.themeFloorCount, requested);
-    return this.transitionToFloor(clamped);
+    if (this.runMode === "endless") {
+      return this.transitionToFloor(requested, false);
+    }
+    if (requested >= 4) {
+      return this.transitionToFloor(4, true);
+    }
+    const clamped = Math.min(this.standardFloorCount, requested);
+    return this.transitionToFloor(clamped, false);
   }
 
-  private transitionToFloor(targetFloor: number): boolean {
+  private getRoomTemplatesForCurrentFloor(): ReadonlyMap<string, RoomTemplateConfig> {
+    if (!this.isSecretFloor || this.bundle.rooms.has(V12_S2_FALLBACK_BOSS_ROOM.id)) {
+      return this.bundle.rooms;
+    }
+    const augmented = new Map<string, RoomTemplateConfig>(this.bundle.rooms);
+    augmented.set(V12_S2_FALLBACK_BOSS_ROOM.id, V12_S2_FALLBACK_BOSS_ROOM);
+    return augmented;
+  }
+
+  private transitionToFloor(targetFloor: number, secretFloor = false): boolean {
     this.floorNumber = targetFloor;
-    this.currentFloorTheme = this.resolveFloorTheme(this.floorNumber);
+    this.isSecretFloor = secretFloor && this.runMode !== "endless";
+    if (this.isSecretFloor) {
+      this.secretFloorEntered = true;
+    }
+    this.currentFloorTheme = this.resolveFloorTheme(this.floorNumber, this.isSecretFloor);
     this.refreshFloorAnomalies();
     if (this.runMode === "endless") {
       this.metaManager.recordEndlessFloorReached(this.floorNumber);
@@ -1027,7 +1115,7 @@ export class FloorRunSimulation {
 
     // Build deterministic layout for the new floor
     const derivedSeed = ((this.layout.seed ^ Math.imul(this.floorNumber, 0x9e3779b1)) >>> 0) || this.floorNumber;
-    this.layout = generateFloorLayout(derivedSeed, this.bundle.rooms, {
+    this.layout = generateFloorLayout(derivedSeed, this.getRoomTemplatesForCurrentFloor(), {
       floorNumber: this.floorNumber,
       combatRoomCount: this.currentFloorTheme.combatRoomCount,
       roomTemplateTags: this.currentFloorTheme.roomTemplateTags,
@@ -1044,9 +1132,12 @@ export class FloorRunSimulation {
       this.activeAnomalies.length > 0
         ? ` · 异象【${this.activeAnomalies.map((a) => a.name).join(" / ")}】`
         : "";
+    const floorPrefix = this.isSecretFloor
+      ? `隐藏第${toChineseFloorNumeral(this.floorNumber)}重`
+      : `第${toChineseFloorNumeral(this.floorNumber)}重`;
     this.setBanner(
-      `第${toChineseFloorNumeral(this.floorNumber)}重 · ${this.currentFloorTheme.name}${anomalySuffix}`,
-      3200,
+      `${floorPrefix} · ${this.currentFloorTheme.name}${anomalySuffix}`,
+      3400,
     );
     return true;
   }
@@ -1111,26 +1202,50 @@ export class FloorRunSimulation {
     this.dodgeRoll.setRecoveryReductionRatio(Math.min(0.6, cultDodgeRed));
   }
 
-  private resolveFloorTheme(floorIndex: number): FloorThemeEntryConfig {
+  private getStandardFloors(): FloorThemeEntryConfig[] {
     const sorted = [...this.bundle.floors.floors].sort((a, b) => a.floorIndex - b.floorIndex);
+    const nonSecret = sorted.filter((f) => !f.isSecretFloor);
+    return nonSecret.length > 0 ? nonSecret : sorted;
+  }
+
+  private resolveSecretFloorTheme(): FloorThemeEntryConfig {
+    const found = this.bundle.floors.floors.find(
+      (f) => f.isSecretFloor === true || f.floorIndex === 4 || f.id === "floor_4_taichu_chaos",
+    );
+    return found ?? V12_S2_FALLBACK_SECRET_FLOOR;
+  }
+
+  private resolveFloorTheme(floorIndex: number, secret = false): FloorThemeEntryConfig {
+    if (secret && this.runMode !== "endless") {
+      return this.resolveSecretFloorTheme();
+    }
+    const standardFloors = this.getStandardFloors();
     const themeIdx =
       this.runMode === "endless"
-        ? resolveEndlessFloorScaling(floorIndex, sorted.length, this.bundle.towerAnomalies).themeFloorIndex
-        : Math.max(1, Math.min(sorted.length, floorIndex));
-    const exact = sorted.find((f) => f.floorIndex === themeIdx);
+        ? resolveEndlessFloorScaling(floorIndex, standardFloors.length, this.bundle.towerAnomalies).themeFloorIndex
+        : Math.max(1, Math.min(standardFloors.length, floorIndex));
+    const exact = standardFloors.find((f) => f.floorIndex === themeIdx);
     if (exact) {
       return exact;
     }
-    const clampedIdx = Math.max(0, Math.min(sorted.length - 1, themeIdx - 1));
-    return sorted[clampedIdx]!;
+    const clampedIdx = Math.max(0, Math.min(standardFloors.length - 1, themeIdx - 1));
+    return standardFloors[clampedIdx]!;
   }
 
   private resolveEnemyConfig(enemyId: string): EnemyConfig | undefined {
-    return this.bundle.enemies.get(enemyId) ?? V11_FALLBACK_BOSS_BY_ID.get(enemyId);
+    return (
+      this.bundle.enemies.get(enemyId) ??
+      V11_FALLBACK_BOSS_BY_ID.get(enemyId) ??
+      V12_S2_FALLBACK_BOSS_BY_ID.get(enemyId)
+    );
   }
 
   private resolveItemConfig(itemId: string): ItemConfig | undefined {
-    return this.bundle.items.get(itemId) ?? V11_FALLBACK_ITEM_BY_ID.get(itemId);
+    return (
+      this.bundle.items.get(itemId) ??
+      V11_FALLBACK_ITEM_BY_ID.get(itemId) ??
+      V12_S2_FALLBACK_ITEM_BY_ID.get(itemId)
+    );
   }
 
   public addCurseLevel(delta: number): number {
@@ -1927,9 +2042,14 @@ export class FloorRunSimulation {
     if (exit && exit.active) {
       const dist = Math.hypot(px - exit.x, py - exit.y);
       if (dist <= 34) {
-        let exitLabel = "飞升传送阵 · 破界通关";
-        if (this.runMode === "endless" || this.floorNumber < this.themeFloorCount) {
-          const nextTheme = this.resolveFloorTheme(this.floorNumber + 1);
+        let exitLabel = this.isSecretFloor
+          ? "太初飞升阵 · 破界成圣"
+          : "飞升传送阵 · 破界通关";
+        if (
+          this.runMode === "endless" ||
+          (!this.isSecretFloor && this.floorNumber < this.standardFloorCount)
+        ) {
+          const nextTheme = this.resolveFloorTheme(this.floorNumber + 1, false);
           exitLabel = `传送阵 · 踏入第${toChineseFloorNumeral(this.floorNumber + 1)}重·${nextTheme.name}`;
         }
         consider(dist, 5, {
@@ -1938,6 +2058,22 @@ export class FloorRunSimulation {
           hint: {
             kind: "exit",
             label: exitLabel,
+          },
+        });
+      }
+    }
+
+    // 5b. Active Secret Floor 4 Purple-Gold Chaos Rift (range 34px)
+    const rift = this.currentRoom.chaosRift;
+    if (rift && rift.active) {
+      const dist = Math.hypot(px - rift.x, py - rift.y);
+      if (dist <= 34) {
+        consider(dist, 5, {
+          kind: "chaos_rift",
+          rift,
+          hint: {
+            kind: "chaos_rift",
+            label: "踏入太初混沌裂隙",
           },
         });
       }
@@ -2637,18 +2773,42 @@ export class FloorRunSimulation {
         : WUXING_PALETTE.wood.outline;
       this.gameFeel.spawnShockwave(refresh.target.x, refresh.target.y, 28, shieldColor, 200);
     }
-    // Handle Boss phase transition VFX & banner (e.g., TaiXu WuXing Lord Phase 2 WuXing shield rotation)
+    // Handle Boss phase transition VFX & banner (including 3-phase Chaos Sovereign P2/P3)
     for (const pt of enemyEvents.phaseTransitions) {
       this.emitAudioEvent({ type: "boss_enter" });
       const color = pt.newShieldElement
         ? WUXING_PALETTE[pt.newShieldElement].outline
         : WUXING_PALETTE.metal.outline;
-      this.gameFeel.spawnShockwave(pt.enemy.x, pt.enemy.y, 96, color, 300);
-      this.gameFeel.triggerDirectionalShake(0, 1, 5.5, 160);
-      const shieldSuffix = pt.newShieldElement
-        ? ` · ${WUXING_PALETTE[pt.newShieldElement].label}行护盾显现！`
-        : "！";
-      this.setBanner(`${pt.enemy.config.name}转入第二阶段${shieldSuffix}`, 2600);
+      if (isChaosSovereignBoss(pt.enemy)) {
+        // Brief phase-shift shockwave & local bullet clear for fair visual transition
+        this.blankSystem.trigger({
+          originX: pt.enemy.x,
+          originY: pt.enemy.y,
+          projectilePool: this.projectilePool,
+          enemies: [],
+          consumeBlank: false,
+          canOpenSecret: false,
+          effectRadiusPx: 220,
+        });
+        this.gameFeel.spawnShockwave(pt.enemy.x, pt.enemy.y, 120, "#C084FC", 340);
+        this.gameFeel.spawnShockwave(pt.enemy.x, pt.enemy.y, 88, color, 280);
+        this.gameFeel.triggerDirectionalShake(0, 1, 6.5, 200);
+        const shieldSuffix = pt.newShieldElement
+          ? ` · ${WUXING_PALETTE[pt.newShieldElement].label}行护盾显现！`
+          : "！";
+        const phaseTitle =
+          pt.phaseIndex >= 2
+            ? `${pt.enemy.config.name} · 寂灭天劫（第三阶段）${shieldSuffix}`
+            : `${pt.enemy.config.name} · 五行逆乱（第二阶段）${shieldSuffix}`;
+        this.setBanner(phaseTitle, 3000);
+      } else {
+        this.gameFeel.spawnShockwave(pt.enemy.x, pt.enemy.y, 96, color, 300);
+        this.gameFeel.triggerDirectionalShake(0, 1, 5.5, 160);
+        const shieldSuffix = pt.newShieldElement
+          ? ` · ${WUXING_PALETTE[pt.newShieldElement].label}行护盾显现！`
+          : "！";
+        this.setBanner(`${pt.enemy.config.name}转入第二阶段${shieldSuffix}`, 2600);
+      }
     }
     // Handle Formation Controller / Boss ground hazard & snare zones (damages/slows grounded player)
     for (const hz of enemyEvents.hazardZonesSpawned) {
@@ -2906,6 +3066,8 @@ export class FloorRunSimulation {
         enemiesDefeated: this.enemiesDefeated,
         elapsedSec: Math.round(this.elapsedSec * 10) / 10,
         flawlessBoss: this.flawlessBoss,
+        trueEnding: this.trueEnding,
+        secretFloorEntered: this.secretFloorEntered,
       },
       hub:
         this.gamePhase === "hub"
@@ -2954,6 +3116,8 @@ export class FloorRunSimulation {
           ? this.trainingDpsTracker.toSnapshot(this.buildTrainingWeaponOptions())
           : null,
       gamepadConnected: this.gamepadConnected,
+      isSecretFloor: this.isSecretFloor,
+      chaosRiftAvailable: this.chaosRiftAvailable,
     };
   }
 
@@ -3039,6 +3203,7 @@ export class FloorRunSimulation {
     this.renderFrostClones(renderer);
     this.renderPendingThunderStrikes(renderer);
     this.renderExitFormation(renderer);
+    this.renderChaosRift(renderer);
 
     // 3. Static & interactive props (pillars, tables, furnaces, chests, shop, dao altar)
     this.renderRoomProps(renderer);
@@ -3085,11 +3250,19 @@ export class FloorRunSimulation {
   private initializeRun(seed: number | string, initOpts?: { enterHub?: boolean }): void {
     const effectiveSeed = this.runMode === "daily" ? this.dailySeed : seed;
     this.rng = createSeededRng(effectiveSeed);
+    const maxNonEndlessFloor = Math.max(this.standardFloorCount, 4);
     this.floorNumber =
       this.runMode === "endless"
         ? Math.max(1, this.initialFloorNumber)
-        : Math.max(1, Math.min(this.themeFloorCount, this.initialFloorNumber));
-    this.currentFloorTheme = this.resolveFloorTheme(this.floorNumber);
+        : Math.max(1, Math.min(maxNonEndlessFloor, this.initialFloorNumber));
+    this.isSecretFloor =
+      this.runMode !== "endless" &&
+      this.runMode !== "training" &&
+      this.floorNumber >= 4;
+    this.secretFloorEntered = this.isSecretFloor;
+    this.trueEnding = false;
+    this.carriedNpcBlessingId = null;
+    this.currentFloorTheme = this.resolveFloorTheme(this.floorNumber, this.isSecretFloor);
     this.tickCounter = 0;
     this.nextEntityUid = 1;
     this.nextZoneId = 1;
@@ -3331,6 +3504,7 @@ export class FloorRunSimulation {
 
     // Apply selected rescued Sect NPC pre-run free blessing (docs/v1.2-s1-contract.md §1.2)
     const npcBlessing = this.metaManager.getSelectedNpcBlessing(this.bundle.encounters.hubNpcs);
+    this.carriedNpcBlessingId = npcBlessing ? npcBlessing.blessingId : null;
     const npcEff = npcBlessing?.blessingEffects;
     if (npcEff) {
       if ((npcEff.starterWeaponDamageBonus ?? 0) > 0) {
@@ -3414,7 +3588,7 @@ export class FloorRunSimulation {
       : null;
 
     // Generate procedural floor layout & instantiate all rooms
-    this.layout = generateFloorLayout(this.rng.seed, this.bundle.rooms, {
+    this.layout = generateFloorLayout(this.rng.seed, this.getRoomTemplatesForCurrentFloor(), {
       floorNumber: this.floorNumber,
       combatRoomCount: this.floorNumber > 1 ? this.currentFloorTheme.combatRoomCount : undefined,
       roomTemplateTags: this.currentFloorTheme.roomTemplateTags,
@@ -3440,8 +3614,11 @@ export class FloorRunSimulation {
           this.activeAnomalies.length > 0
             ? ` · 异象【${this.activeAnomalies.map((a) => a.name).join(" / ")}】`
             : "";
+        const floorPrefix = this.isSecretFloor
+          ? `隐藏第${toChineseFloorNumeral(this.floorNumber)}重`
+          : `第${toChineseFloorNumeral(this.floorNumber)}重`;
         this.setBanner(
-          `第${toChineseFloorNumeral(this.floorNumber)}重 · ${this.currentFloorTheme.name}${anomalySuffix}`,
+          `${floorPrefix} · ${this.currentFloorTheme.name}${anomalySuffix}`,
           3200,
         );
       }
@@ -3486,6 +3663,7 @@ export class FloorRunSimulation {
     const pillars: PillarRuntime[] = [];
     const mimicAmbushSpawns: Array<{ x: number; y: number; spawned: boolean }> = [];
     let exitFormation: ExitFormationRuntime | null = null;
+    let chaosRift: ChaosRiftRuntime | null = null;
 
     const shopCatalog = this.buildShopCatalog();
     let shopOfferIdx = 0;
@@ -3582,7 +3760,63 @@ export class FloorRunSimulation {
           y: wy,
           active: false,
         };
+      } else if (prop.propType === "chaos_rift") {
+        chaosRift = {
+          x: wx,
+          y: wy,
+          active: false,
+        };
       }
+    }
+
+    // Reserve a clear, non-overlapping anchor for the Floor 3 Boss Chaos Rift (`chaos_rift`)
+    if (
+      !chaosRift &&
+      node.roomType === "boss" &&
+      !this.isSecretFloor &&
+      this.floorNumber === this.standardFloorCount &&
+      (this.runMode === "standard" || this.runMode === "daily")
+    ) {
+      const exitRefX = exitFormation ? exitFormation.x : world.widthPx / 2;
+      const exitRefY = exitFormation ? exitFormation.y : s * 2.5;
+      const exitTx = Math.floor(exitRefX / s);
+      const exitTy = Math.floor(exitRefY / s);
+      const centerTx = Math.floor(node.template.widthTiles / 2);
+      const centerTy = Math.floor(node.template.heightTiles / 2);
+      const riftCandidates: Array<[number, number]> = [
+        [exitTx + 3, exitTy + 1],
+        [exitTx - 3, exitTy + 1],
+        [exitTx + 3, exitTy],
+        [exitTx - 3, exitTy],
+        [centerTx + 3, centerTy - 2],
+        [centerTx - 3, centerTy - 2],
+      ];
+      let riftPos: Vec2 | null = null;
+      for (const [tx, ty] of riftCandidates) {
+        if (tx <= 1 || ty <= 1 || tx >= node.template.widthTiles - 2 || ty >= node.template.heightTiles - 2) {
+          continue;
+        }
+        const cx = tx * s + s / 2;
+        const cy = ty * s + s / 2;
+        if (!world.isCompletelySafeFloor(cx, cy, 10, 10)) continue;
+        if (Math.hypot(cx - exitRefX, cy - exitRefY) < 48) continue;
+        if (pillars.some((pl) => cx >= pl.x - 6 && cx <= pl.x + pl.widthPx + 6 && cy >= pl.y - 6 && cy <= pl.y + pl.heightPx + 6)) {
+          continue;
+        }
+        riftPos = { x: cx, y: cy };
+        break;
+      }
+      if (!riftPos) {
+        riftPos = {
+          x: Math.min(world.widthPx - s * 2.5, exitRefX + s * 3),
+          y: Math.min(world.heightPx - s * 2.5, exitRefY + s),
+        };
+      }
+      chaosRift = {
+        x: riftPos.x,
+        y: riftPos.y,
+        active: false,
+      };
     }
 
     // Ensure every special room (or start room when ?forge=1 debug mode is enabled) hosts a Nine-Heavens Spirit Forge
@@ -3710,6 +3944,7 @@ export class FloorRunSimulation {
       encounters,
       pillars,
       exitFormation,
+      chaosRift,
       pickups: [],
       mimicAmbushSpawns,
       visited: false,
@@ -3884,7 +4119,7 @@ export class FloorRunSimulation {
         const triggerDoubleBoss = shouldSpawnDoubleBoss({
           runMode: this.runMode,
           floorNumber: this.floorNumber,
-          totalThemeFloors: this.themeFloorCount,
+          totalThemeFloors: this.standardFloorCount,
           config: this.bundle.towerAnomalies,
           anomalyModifiers: this.anomalyModifiers,
           rng: () => this.rng.next(),
@@ -3957,7 +4192,7 @@ export class FloorRunSimulation {
       this.runMode === "endless"
         ? resolveEndlessFloorScaling(
             this.floorNumber,
-            this.themeFloorCount,
+            this.standardFloorCount,
             this.bundle.towerAnomalies,
           )
         : null;
@@ -4055,6 +4290,12 @@ export class FloorRunSimulation {
       }
       if (this.flawlessBoss) {
         this.incrementAchievementAndNotify("flawless_boss_kills", 1);
+        if (
+          this.isSecretFloor ||
+          this.currentFloorTheme.bossEnemyId === "boss_taichu_chaos_sovereign"
+        ) {
+          this.incrementAchievementAndNotify("chaos_boss_flawless", 1);
+        }
       }
       if (room.exitFormation) {
         room.exitFormation.active = true;
@@ -4065,17 +4306,19 @@ export class FloorRunSimulation {
       if (bossCfg) {
         this.spawnBossClearRewards(room, bossCfg, cx, cy);
       }
+      const riftOpened = this.tryActivateChaosRift(room, false);
       const earnedEssence = this.settleCurrentRunRewards();
       const essenceSuffix = earnedEssence > 0 ? `（永久道源 +${earnedEssence}）` : "";
       const bossName = bossCfg?.name ?? "镇殿妖尊";
       const fruitCfg = this.resolveItemConfig(this.currentFloorTheme.flawlessRewardItemId);
       const fruitName = fruitCfg?.name ?? "本命道果";
       if (this.gamePhase !== "breakthrough") {
+        const riftSuffix = riftOpened ? " ｜ 秘境共鸣！太初混沌裂隙已现" : "";
         this.setBanner(
           this.flawlessBoss
-            ? `无伤伏诛${bossName}！${fruitName}已现${essenceSuffix}`
-            : `${bossName}已伏诛！秘境传送阵已激活${essenceSuffix}`,
-          4000,
+            ? `无伤伏诛${bossName}！${fruitName}已现${essenceSuffix}${riftSuffix}`
+            : `${bossName}已伏诛！秘境传送阵已激活${essenceSuffix}${riftSuffix}`,
+          riftOpened ? 4800 : 4000,
         );
       }
     } else {
@@ -4283,7 +4526,37 @@ export class FloorRunSimulation {
       return target;
     }
 
+    if (target.kind === "chaos_rift") {
+      this.enterSecretFloor4();
+      return target;
+    }
+
     return target;
+  }
+
+  private tryActivateChaosRift(room: RoomRuntimeState, showBanner = true): boolean {
+    if (
+      room.node.roomType !== "boss" ||
+      !room.cleared ||
+      this.isSecretFloor ||
+      this.floorNumber !== this.standardFloorCount ||
+      (this.runMode !== "standard" && this.runMode !== "daily") ||
+      !room.chaosRift ||
+      room.chaosRift.active
+    ) {
+      return false;
+    }
+    if (!this.hasSecretFloorResonance()) {
+      return false;
+    }
+    room.chaosRift.active = true;
+    this.emitAudioEvent({ type: "chaos_rift_open" });
+    this.gameFeel.spawnShockwave(room.chaosRift.x, room.chaosRift.y, 72, "#C084FC", 320);
+    this.gameFeel.spawnShockwave(room.chaosRift.x, room.chaosRift.y, 44, "#F5D042", 260);
+    if (showBanner && this.gamePhase === "playing") {
+      this.setBanner("秘境共鸣！太初混沌裂隙已现（可踏入隐藏第四重秘境）", 4200);
+    }
+    return true;
   }
 
   private spawnChestReward(room: RoomRuntimeState, chest: SpiritChestRuntime): void {
@@ -4391,10 +4664,32 @@ export class FloorRunSimulation {
   }
 
   private activateExitFormation(): void {
-    if (this.runMode === "endless" || this.floorNumber < this.themeFloorCount) {
+    if (
+      this.runMode === "endless" ||
+      (!this.isSecretFloor && this.floorNumber < this.standardFloorCount)
+    ) {
       this.advanceToNextFloor();
       return;
     }
+    if (this.isSecretFloor) {
+      this.trueEnding = true;
+      this.secretFloorEntered = true;
+      this.gamePhase = "victory";
+      this.settleCurrentRunRewards();
+      this.metaManager.recordFloorReached(this.floorNumber);
+      this.metaManager.recordTrueEndingClear();
+      this.recordModeRunEnd(true);
+      if (this.runMode === "standard") {
+        this.incrementAchievementAndNotify("runs_cleared_standard", 1);
+      } else if (this.runMode === "daily") {
+        this.incrementAchievementAndNotify("daily_runs_cleared", 1);
+      }
+      this.incrementAchievementAndNotify("true_endings_cleared", 1);
+      this.emitAudioEvent({ type: "true_ending_victory" });
+      this.setBanner("破界成圣 · 真结局飞升！踏破太初混沌渊！", 5000);
+      return;
+    }
+    this.trueEnding = false;
     this.gamePhase = "victory";
     this.settleCurrentRunRewards();
     this.metaManager.recordFloorReached(this.floorNumber);
@@ -4408,8 +4703,8 @@ export class FloorRunSimulation {
     this.setBanner(
       this.runMode === "daily"
         ? `每日天劫试炼通关！(${this.dailyDateKey})`
-        : this.themeFloorCount > 1
-          ? `飞升破界！通关全部${toChineseFloorNumeral(this.themeFloorCount)}重秘境！`
+        : this.standardFloorCount > 1
+          ? `飞升破界！通关全部${toChineseFloorNumeral(this.standardFloorCount)}重秘境！`
           : "破界通关第一重秘境！",
       4000,
     );
@@ -4497,9 +4792,12 @@ export class FloorRunSimulation {
       return true;
     }
 
-    // Passive or Relic (including `item_dao_fruit_floor1`)
+    // Passive or Relic (including `item_dao_fruit_floor1..4`)
     this.applyPassiveOrRelicItem(item, true);
     this.recalculateSynergies(true);
+    if (this.currentRoom) {
+      this.tryActivateChaosRift(this.currentRoom, true);
+    }
     return true;
   }
 
@@ -6557,6 +6855,9 @@ export class FloorRunSimulation {
       this.emitAudioEvent({ type: "chest_open" });
       this.setBanner(`法宝羁绊激活 · ${names}`, 2800);
     }
+    if (this.rooms && this.currentRoomId && this.rooms.has(this.currentRoomId)) {
+      this.tryActivateChaosRift(this.currentRoom, showBanner);
+    }
   }
 
   private recomputeCurseLevel(): void {
@@ -6582,7 +6883,11 @@ export class FloorRunSimulation {
       alpha: exit.active ? 1 : 0.35,
       fallbackOverride: {
         shape: "circle",
-        fillColor: exit.active ? "#38BDF8" : "#334155",
+        fillColor: exit.active
+          ? this.isSecretFloor
+            ? "#9333EA"
+            : "#38BDF8"
+          : "#334155",
         outlineColor: exit.active ? "#F5D042" : "#64748B",
         widthPx: 24,
         heightPx: 24,
@@ -6597,6 +6902,68 @@ export class FloorRunSimulation {
         strokeColor: "#F5D042",
         lineWidth: 2,
         alpha: 0.85,
+      });
+      if (this.isSecretFloor) {
+        renderer.drawRing({
+          x: exit.x,
+          y: exit.y,
+          radius: pulse + 4.5,
+          strokeColor: "#C084FC",
+          lineWidth: 1.5,
+          alpha: 0.8,
+        });
+      }
+    }
+  }
+
+  private renderChaosRift(renderer: IRenderer): void {
+    const rift = this.currentRoom.chaosRift;
+    if (!rift || !rift.active) return;
+
+    const frame = Math.floor(this.tickCounter / 8) % 4;
+    const near = Math.hypot(this.player.x - rift.x, this.player.y - rift.y) <= 34;
+    const outerPulse = 15 + Math.sin(this.tickCounter * 0.16) * 3.2;
+    const innerPulse = 10 + Math.cos(this.tickCounter * 0.22) * 2.2;
+
+    renderer.drawRing({
+      x: rift.x,
+      y: rift.y,
+      radius: outerPulse,
+      strokeColor: "#C084FC",
+      lineWidth: 2,
+      alpha: 0.88,
+    });
+    renderer.drawRing({
+      x: rift.x,
+      y: rift.y,
+      radius: innerPulse,
+      strokeColor: "#F5D042",
+      lineWidth: 1.5,
+      alpha: 0.82,
+    });
+    renderer.drawSprite({
+      spriteId: "spr_prop_chaos_rift",
+      animation: "idle",
+      frameIndex: frame,
+      x: rift.x,
+      y: rift.y,
+      outlineOverride: near ? "#F5D042" : "#C084FC",
+      fallbackOverride: {
+        shape: "diamond",
+        fillColor: "#6B21A8",
+        outlineColor: near ? "#F5D042" : "#C084FC",
+        widthPx: 26,
+        heightPx: 26,
+      },
+    });
+    if (near) {
+      renderer.drawRing({
+        x: rift.x,
+        y: rift.y,
+        radius: 20 + Math.sin(this.tickCounter * 0.25) * 2,
+        strokeColor: "#F5D042",
+        lineWidth: 2,
+        alpha: 0.95,
       });
     }
   }
@@ -6993,6 +7360,32 @@ export class FloorRunSimulation {
         });
       }
 
+      // Chaos Sovereign 3-phase cosmic aura rings (P1 void violet -> P2 WuXing chaos -> P3 cataclysm gold-magenta)
+      const isChaosBoss = isChaosSovereignBoss(enemy);
+      if (enemy.alive && isChaosBoss) {
+        const phaseIdx = enemy.phaseIndex;
+        const baseR = Math.max(enemy.halfW, enemy.halfH) + 8;
+        const auraPulse = Math.sin(this.tickCounter * (0.14 + phaseIdx * 0.06)) * 2.8;
+        renderer.drawRing({
+          x: enemy.x,
+          y: enemy.y,
+          radius: baseR + auraPulse,
+          strokeColor: phaseIdx >= 2 ? "#F5D042" : "#C084FC",
+          lineWidth: phaseIdx >= 2 ? 2.5 : 1.8,
+          alpha: phaseIdx >= 2 ? 0.92 : 0.72,
+        });
+        if (phaseIdx >= 1) {
+          renderer.drawRing({
+            x: enemy.x,
+            y: enemy.y,
+            radius: baseR + 5 - auraPulse * 0.7,
+            strokeColor: phaseIdx >= 2 ? "#E879F9" : "#F5D042",
+            lineWidth: 1.5,
+            alpha: 0.78,
+          });
+        }
+      }
+
       // Active WuXing elemental shield ring
       if (enemy.alive && enemy.shieldHp > 0 && enemy.shieldElement) {
         const shieldColor = WUXING_PALETTE[enemy.shieldElement].mark;
@@ -7001,8 +7394,8 @@ export class FloorRunSimulation {
           y: enemy.y,
           radius: Math.max(enemy.halfW, enemy.halfH) + 5,
           strokeColor: shieldColor,
-          lineWidth: 2,
-          alpha: 0.85,
+          lineWidth: isChaosBoss ? 2.5 : 2,
+          alpha: 0.88,
         });
       }
 
@@ -7019,6 +7412,15 @@ export class FloorRunSimulation {
         alpha: enemy.alive ? 1 : Math.max(0.2, enemy.deathAnimRemainingMs / 240),
         flashWhite: enemy.hitFlashMs > 0,
         facingAngleRad: enemy.facingAngleRad,
+        fallbackOverride: isChaosBoss
+          ? {
+              shape: "diamond",
+              fillColor: enemy.phaseIndex >= 2 ? "#581C87" : "#3B0764",
+              outlineColor: enemy.phaseIndex >= 2 ? "#F5D042" : "#C084FC",
+              widthPx: 48,
+              heightPx: 48,
+            }
+          : undefined,
       });
 
       if (!enemy.alive) continue;

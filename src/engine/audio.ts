@@ -26,7 +26,9 @@ export type AudioSfxId =
   | "sfx_floor_teleport"
   | "sfx_generation_link"
   | "sfx_forge_hammer"
-  | "sfx_achievement_unlock";
+  | "sfx_achievement_unlock"
+  | "sfx_chaos_rift_open"
+  | "sfx_true_ending_victory";
 
 export type BgmTrackId = "none" | "hub" | "dungeon" | "boss";
 
@@ -63,7 +65,9 @@ export type SimulationAudioEvent =
   | {
       readonly type: "achievement_unlock";
       readonly achievementId: string;
-    };
+    }
+  | { readonly type: "chaos_rift_open" }
+  | { readonly type: "true_ending_victory" };
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -433,6 +437,12 @@ export class XianxiaAudioEngine {
       case "achievement_unlock":
         this.playSfx("sfx_achievement_unlock");
         break;
+      case "chaos_rift_open":
+        this.playSfx("sfx_chaos_rift_open");
+        break;
+      case "true_ending_victory":
+        this.playSfx("sfx_true_ending_victory");
+        break;
     }
   }
 
@@ -653,6 +663,40 @@ export class XianxiaAudioEngine {
             0.21,
           );
           this.synthTone(ctx, this.sfxGain, "sine", 1567.98, 2093.0, t + 0.18, 0.3, 0.14);
+          break;
+
+        case "sfx_chaos_rift_open":
+          // Ethereal void tear swell + purple-gold resonant Xianxia harmonic shimmer
+          this.synthTone(ctx, this.sfxGain, "sawtooth", 110.0, 220.0, t, 0.42, 0.18);
+          this.synthTone(ctx, this.sfxGain, "sine", 196.0, 587.33, t + 0.04, 0.45, 0.18);
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [392.0, 523.25, 659.25, 880.0, 1174.66],
+            t + 0.08,
+            0.055,
+            0.24,
+            "triangle",
+            0.19,
+          );
+          this.synthNoise(ctx, this.sfxGain, t, 0.36, 0.14, 1400, "bandpass");
+          break;
+
+        case "sfx_true_ending_victory":
+          // Grand radiant Xianxia pentatonic celestial ascension chord fanfare
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98],
+            t,
+            0.068,
+            0.34,
+            "triangle",
+            0.22,
+          );
+          this.synthTone(ctx, this.sfxGain, "sine", 523.25, 1046.5, t + 0.16, 0.56, 0.18);
+          this.synthTone(ctx, this.sfxGain, "sine", 783.99, 1567.98, t + 0.24, 0.52, 0.15);
+          this.synthTone(ctx, this.sfxGain, "triangle", 1046.5, 2093.0, t + 0.34, 0.48, 0.14);
           break;
       }
       return true;

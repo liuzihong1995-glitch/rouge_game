@@ -376,8 +376,10 @@ export function pickSecondaryCoBossId(
   floors: readonly FloorThemeEntryConfig[],
   rng: RngFn,
 ): string {
+  const standardFloors = floors.filter((f) => !f.isSecretFloor);
+  const candidateFloors = standardFloors.length > 0 ? standardFloors : floors;
   const others: string[] = [];
-  for (const f of floors) {
+  for (const f of candidateFloors) {
     if (f.bossEnemyId !== primaryBossId && !others.includes(f.bossEnemyId)) {
       others.push(f.bossEnemyId);
     }

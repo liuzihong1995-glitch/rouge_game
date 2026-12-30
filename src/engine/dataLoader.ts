@@ -289,14 +289,16 @@ export function validateRuntimeEntity(category: DataCategory, raw: unknown): str
     if (raw.schemaVersion !== "1.3.0") {
       return `floor-theme schemaVersion must be "1.3.0", got ${String(raw.schemaVersion)}`;
     }
-    if (!Array.isArray(raw.floors) || raw.floors.length === 0) {
-      return "floor-theme requires non-empty floors array";
+    if (!Array.isArray(raw.floors) || raw.floors.length === 0 || raw.floors.length > 4) {
+      return "floor-theme requires floors array with 1..4 entries";
     }
     for (let i = 0; i < raw.floors.length; i++) {
       const f = raw.floors[i];
       if (
         !isRecord(f) ||
         typeof f.floorIndex !== "number" ||
+        f.floorIndex < 1 ||
+        f.floorIndex > 4 ||
         typeof f.id !== "string" ||
         typeof f.name !== "string" ||
         typeof f.bossEnemyId !== "string" ||
@@ -305,7 +307,13 @@ export function validateRuntimeEntity(category: DataCategory, raw: unknown): str
         !isRecord(f.tileSpriteIds) ||
         !Array.isArray(f.enemyPool)
       ) {
-        return `floors[${i}] missing required floorIndex/id/name/bossEnemyId/flawlessRewardItemId/tilePalette/tileSpriteIds/enemyPool`;
+        return `floors[${i}] missing required floorIndex(1..4)/id/name/bossEnemyId/flawlessRewardItemId/tilePalette/tileSpriteIds/enemyPool`;
+      }
+      if (f.isSecretFloor !== undefined && typeof f.isSecretFloor !== "boolean") {
+        return `floors[${i}].isSecretFloor must be boolean when provided`;
+      }
+      if (f.unlockHint !== undefined && (typeof f.unlockHint !== "string" || f.unlockHint.length === 0)) {
+        return `floors[${i}].unlockHint must be non-empty string when provided`;
       }
     }
     return null;

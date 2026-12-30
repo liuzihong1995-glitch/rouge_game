@@ -460,7 +460,8 @@ export type RoomPropType =
   | "encounter_shrine"
   | "pillar"
   | "rolling_boulder"
-  | "exit_formation";
+  | "exit_formation"
+  | "chaos_rift";
 
 export interface RoomPropPlacement {
   propType: RoomPropType;
@@ -598,6 +599,8 @@ export interface FloorEnemyPoolEntry {
 export interface FloorThemeEntryConfig {
   floorIndex: number;
   id: string;
+  isSecretFloor?: boolean;
+  unlockHint?: string;
   name: string;
   subtitle: string;
   themeElements: WuXingElement[];
