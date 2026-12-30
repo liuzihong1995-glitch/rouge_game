@@ -217,6 +217,30 @@
       "spriteId": "spr_ui_npcs_and_achievements",
       "hidden": true,
       "sortOrder": 18
+    },
+    {
+      "id": "ach_true_ending_clear",
+      "name": "破界成圣",
+      "description": "踏入隐藏第 4 层「太初混沌渊」并击败「太初混沌古尊」，达成真结局飞升 1 次。",
+      "category": "challenge",
+      "rewardDaoEssence": 100,
+      "metricKey": "true_endings_cleared",
+      "targetValue": 1,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "hidden": true,
+      "sortOrder": 19
+    },
+    {
+      "id": "ach_chaos_boss_flawless",
+      "name": "混沌无伤",
+      "description": "全程零受伤击败终极隐藏 Boss「太初混沌古尊」，夺得「太初混沌道果」。",
+      "category": "challenge",
+      "rewardDaoEssence": 120,
+      "metricKey": "chaos_boss_flawless",
+      "targetValue": 1,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "hidden": true,
+      "sortOrder": 20
     }
   ]
 }

@@ -1,6 +1,6 @@
-# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.5.0 1.2.0 Sprint 1 扩充版）
+# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.5.1 1.2.0 Sprint 2 扩充版）
 
-> 本文档为 `rouge_game` 1.2.0 Sprint 1（**v1.5 奇遇神龛、宗门 NPC 头像、五行星辰练功木桩与修仙成就勋章像素资产基线**，向上兼容 v1.4 Sprint 2、v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.2-roadmap.md`、`docs/v1.2-s1-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
+> 本文档为 `rouge_game` 1.2.0 Sprint 2（**v1.5.1 隐藏第 4 层「太初混沌渊」虚空紫金瓦片、太初混沌裂隙、终极隐藏 Boss「太初混沌古尊」、混沌敌弹、太初混沌道果与真结局成就紫金勋章像素资产基线**，向上兼容 v1.5 Sprint 1、v1.4 Sprint 2、v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.2-roadmap.md`、`docs/v1.2-s1-contract.md`、`docs/v1.2-s2-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
 
 ---
 
@@ -293,7 +293,33 @@ assets/
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `spr_ui_npcs_and_achievements` | `sprites/ui/ui_npcs_and_achievements.png` | `416×16` | `16×16` | `ui` | **宗门 NPC 像素头像（0~1）**：`0: npc_alchemist_su`（炼丹师·苏青衣）、`1: npc_blacksmith_xuan`（铸剑师·玄铁子）<br>**6 组冻结奇遇事件徽标（2~7）**：`2: enc_ancient_soul_altar`（古修残魂献祭）、`3: enc_spirit_fortune_wheel`（玄机灵签转盘）、`4: enc_rescue_alchemist`（解救受困炼丹师）、`5: enc_rescue_blacksmith`（解救受困铸剑师）、`6: enc_ancient_spring`（太古灵泉）、`7: enc_abyss_pact`（魔渊暗契）<br>**18 项修仙成就勋章（8~25）**：`8: ach_slay_demons_100`（初露锋芒）、`9: ach_boss_slayer`（镇殿伏魔）、`10: ach_flawless_boss`（无伤证道）、`11: ach_three_realms_ascension`（三界飞升）、`12: ach_endless_tower_6`（镇魔登天）、`13: ach_daily_tribulation_clear`（应劫破天）、`14: ach_wuxing_reaction_master`（五行相激）、`15: ach_generation_link_adept`（相生不息）、`16: ach_shield_breaker`（破障碎罡）、`17: ach_spirit_forge_artisan`（九霄淬器）、`18: ach_encounter_seeker`（问缘秘境）、`19: ach_sect_reunion`（宗门重聚）、`20: ach_deity_transformation`（化神大能）、`21: ach_synergy_resonance`（灵宝共鸣）、`22: ach_codex_weapons`（百兵录成）、`23: ach_codex_bestiary`（群妖伏录）、`24: ach_codex_grandmaster`（万象通玄）、`25: ach_training_dps_peak`（演武破百） |
 
-### 5.8 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.8 1.2.0 Sprint 2 新增像素资产总表（V12-ART-02 · 新增 6 张 + 向后兼容扩展 1 张，全库共 105 张）
+
+> 全部新增与扩展图集均为 **32-bit RGBA PNG（Color Type 6）**，透明背景、硬边像素无抗锯齿、1px 深墨 `#0F121A` 外描边；隐藏第 4 层「太初混沌渊」地板/墙体严格控制在低饱和暗紫虚空与玄金暗裂纹（L ≤ 30%），保障高密度三阶段弹幕 100% 高可读性；终极混沌敌弹强制保留 `#FF2D20` / `#FF3B30` 暖色危险外框；`ui_npcs_and_achievements.png` 前 26 列（`416×16`）保持逐像素零改动，末尾增量追加第 26~27 列（共 28 列 = `448×16`）。
+
+#### 1. 隐藏第 4 层「太初混沌渊」虚空紫金瓦片集（`assets/sprites/tiles/` · 2 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | 帧序列映射（`row: 0`, `startCol` 0 起） | 低饱和紫金虚空色板与生态定位 |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `spr_tile_taichu_floor` | `sprites/tiles/tile_taichu_floor.png` | `96×24` | `24×24` | `0: plain`, `1: cracked`, `2: rune`, `3: moss` | 第 4 层「太初混沌渊」低饱和暗紫虚空地板（主色 `#120E1D`、副色 `#0C0915`、石缝 `#090610`、暗金裂纹 `#4A3924`/`#6E5631`、虚空玄紫 `#382356`/`#52347A`） |
+| `spr_tile_taichu_wall` | `sprites/tiles/tile_taichu_wall.png` | `96×24` | `24×24` | `0: wall_top`, `1: wall_front`, `2: wall_trim`, `3: secret_crack` | 第 4 层「太初混沌渊」暗紫玄金殿墙（主色 `#281E3B`、顶沿 `#3C2D59`/`#4D3A70`、暗边 `#090610`、暗金饰条 `#6B532B`/`#9A7420`、隐藏裂隙 `#C084FC`/`#7DD3FC`） |
+
+#### 2. 太初混沌裂隙、终极隐藏 Boss、混沌敌弹与太初混沌道果（`props/`、`enemies/`、`projectiles/`、`items/` · 4 张）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 行列与动画帧映射 / 视觉编码要点 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_prop_chaos_rift` | `sprites/props/prop_chaos_rift.png` | `96×24` | `24×24` | `actor` | `4×1`：`idle`（`row: 0, startCol: 0, frameCount: 4, fps: 8, loop: true`）— 旋转紫金太初混沌裂隙漩涡（`#2E1065`/`#7E22CE`/`#C084FC` 裂隙涡臂 + `#F5D042`/`#FFFDF0` 太初金核与环绕符星） |
+| `spr_boss_taichu_chaos_sovereign` | `sprites/enemies/boss_taichu_chaos_sovereign.png` | `192×192` | `48×48` | `actor` | `4×4`：行 0 `idle`(4) / 行 1 `move`(4) / 行 2 `telegraph`(2)+`attack`(2) / 行 3 `hurt`(2)+`death`(2) — 终极隐藏 Boss「太初混沌古尊」：紫金天冠、悬空玄紫金边帝尊道袍、背后旋转混沌神环与五色五行灵珠、蓄力赤金双掌光球与解体星芒 |
+| `spr_proj_enemy_boss_chaos` | `sprites/projectiles/proj_enemy_boss_chaos.png` | `32×16` | `16×16` | `enemy_projectile` | `2×1`：`fly`（`fps: 12, loop: true`）— **强制 `#FF2D20`/`#FF3B30` 危险赤红最外框** + `#FF6B2B` 预警环 + `#7E22CE`/`#C084FC` 混沌紫环 + `#F5D042`/`#FFFDF0` 紫金发光核心 |
+| `spr_item_dao_fruit_floor4` | `sprites/items/item_dao_fruit_floor4.png` | `32×16` | `16×16` | `actor` | `2×1`：`idle`（`fps: 6, loop: true`）— 第 4 层零伤终极遗物「太初混沌道果」：玄紫莲果（`#581C87`/`#7E22CE`/`#C084FC`）配仙金脉纹与莲萼（`#B8860B`/`#F5D042`/`#FFFDF0`）及环绕星屑 |
+
+#### 3. 向后兼容扩展成就勋章图集（`assets/sprites/ui/` · 扩展 1 张至 `448×16`）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 增量扩展帧序列映射（保留原 `0..25` 列逐像素不变，追加 `26..27` 列，共 28 帧） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_ui_npcs_and_achievements` | `sprites/ui/ui_npcs_and_achievements.png` | `448×16` | `16×16` | `ui` | **原 0~25 列逐像素保留不变**<br>**2 项终极隐藏成就紫金勋章（26~27）**：`26: ach_true_ending_clear`（破界成圣 — 紫金天冠破界圣印）、`27: ach_chaos_boss_flawless`（混沌无伤 — 紫金无瑕道果盾徽） |
+
+### 5.9 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

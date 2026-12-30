@@ -24,6 +24,7 @@ import {
   ARTIFACT_FORM_META,
   clamp01,
   CULTIVATION_REALM_META,
+  formatBossPhaseLabel,
   formatFloorHeaderLabel,
   resolveReactionVisual,
   WUXING_THEMES,
@@ -254,8 +255,11 @@ export class GameHudController implements GameUiHandle {
   private readonly weaponPool: WeaponSlotNode[] = [];
 
   // 4. Top-Right Minimap, Anomalies, Utility Buttons & Pause Button
+  private readonly floorPillEl: HTMLDivElement;
   private readonly floorLabelEl: HTMLSpanElement;
   private readonly floorRoomsEl: HTMLSpanElement;
+  private readonly chaosRiftBadgeEl: HTMLDivElement;
+  private readonly chaosRiftIconEl: HTMLSpanElement;
   private readonly anomaliesStripEl: HTMLDivElement;
   private readonly anomalyPool: AnomalyBadgeNode[] = [];
   private readonly gamepadBadgeEl: HTMLDivElement;
@@ -276,6 +280,8 @@ export class GameHudController implements GameUiHandle {
   private lastTopTotalFloors: number | undefined = undefined;
   private lastTopFloorName: string | undefined = undefined;
   private lastTopRunMode: RunMode | undefined = undefined;
+  private lastTopIsSecretFloor: boolean | null = null;
+  private lastChaosRiftAvailable: boolean | null = null;
   private lastTopRoomsCleared = -1;
   private lastTopTotalRooms = -1;
   private lastAnomaliesEmpty: boolean | null = null;
@@ -291,6 +297,7 @@ export class GameHudController implements GameUiHandle {
   private readonly bossPhaseTextEl: HTMLSpanElement;
   private readonly bossPhasePipsEl: HTMLDivElement;
   private readonly bossHpFillEl: HTMLDivElement;
+  private readonly bossPhaseTicksEl: HTMLDivElement;
   private readonly bossHpTextEl: HTMLDivElement;
   private readonly bossShieldRowEl: HTMLDivElement;
   private readonly bossShieldElIconEl: HTMLSpanElement;
@@ -324,6 +331,7 @@ export class GameHudController implements GameUiHandle {
   private readonly bannerEl: HTMLDivElement;
 
   private lastBossVisible: boolean | null = null;
+  private lastBossId = "";
   private lastBossName = "";
   private lastBossElement: WuXingElement | null = null;
   private lastBossHp = -1;
@@ -334,6 +342,7 @@ export class GameHudController implements GameUiHandle {
   private lastBossShieldElement: WuXingElement | null = null;
   private lastBossPhaseIndex = -1;
   private lastBossTotalPhases = -1;
+  private lastBossTickCount = -1;
   private lastGenVisible: boolean | null = null;
   private lastGenId = "";
   private lastGenName = "";
@@ -377,6 +386,7 @@ export class GameHudController implements GameUiHandle {
     this.rootWrapper.className = "rg-hud-root";
     this.rootWrapper.dataset.phase = "playing";
     this.rootWrapper.dataset.touchLayout = "false";
+    this.rootWrapper.dataset.secretFloor = "false";
 
     const attachCorners = (panel: HTMLElement): void => {
       const positions = ["tl", "tr", "bl", "br"] as const;
@@ -611,8 +621,9 @@ export class GameHudController implements GameUiHandle {
     const topRightBar = this.doc.createElement("div");
     topRightBar.className = "rg-top-right-bar";
 
-    const floorPill = this.doc.createElement("div");
-    floorPill.className = "rg-panel rg-floor-pill";
+    this.floorPillEl = this.doc.createElement("div");
+    this.floorPillEl.className = "rg-panel rg-floor-pill";
+    this.floorPillEl.dataset.secretFloor = "false";
 
     this.floorLabelEl = this.doc.createElement("span");
     this.floorLabelEl.textContent = "第一重秘境";
@@ -621,7 +632,7 @@ export class GameHudController implements GameUiHandle {
     this.floorRoomsEl.className = "rg-floor-rooms";
     this.floorRoomsEl.textContent = "0/0";
 
-    floorPill.append(this.floorLabelEl, this.floorRoomsEl);
+    this.floorPillEl.append(this.floorLabelEl, this.floorRoomsEl);
 
     // Gamepad connected badge (v1.2.0 Sprint 1)
     this.gamepadBadgeEl = this.doc.createElement("div");
@@ -719,11 +730,33 @@ export class GameHudController implements GameUiHandle {
 
     topRightBar.append(
       this.gamepadBadgeEl,
-      floorPill,
+      this.floorPillEl,
       this.autoAimBtnEl,
       this.muteBtnEl,
       this.pauseBtnEl,
     );
+
+    // Chaos Rift Available lightweight purple-gold hint badge (V12-UI-02)
+    this.chaosRiftBadgeEl = this.doc.createElement("div");
+    this.chaosRiftBadgeEl.className = "rg-chaos-rift-badge";
+    this.chaosRiftBadgeEl.dataset.visible = "false";
+    this.chaosRiftBadgeEl.setAttribute("role", "status");
+    this.chaosRiftBadgeEl.setAttribute("aria-live", "polite");
+    this.chaosRiftBadgeEl.setAttribute("aria-label", "太初混沌裂隙已现");
+
+    this.chaosRiftIconEl = this.doc.createElement("span");
+    this.chaosRiftIconEl.className = "rg-spr rg-chaos-rift-icon";
+    applySpriteSlice(this.chaosRiftIconEl, UI_SPRITE_SHEETS.chaosRiftProp, 0, 0);
+    const riftFallback = this.doc.createElement("span");
+    riftFallback.className = "rg-spr-fallback";
+    riftFallback.textContent = "裂";
+    this.chaosRiftIconEl.appendChild(riftFallback);
+
+    const riftText = this.doc.createElement("span");
+    riftText.className = "rg-chaos-rift-text";
+    riftText.textContent = "太初混沌裂隙已现";
+
+    this.chaosRiftBadgeEl.append(this.chaosRiftIconEl, riftText);
 
     const minimapPanel = this.doc.createElement("section");
     minimapPanel.className = "rg-panel rg-minimap-panel";
@@ -756,7 +789,7 @@ export class GameHudController implements GameUiHandle {
     this.anomaliesStripEl.dataset.empty = "true";
     this.anomaliesStripEl.setAttribute("aria-label", "当前天地异象");
 
-    topRight.append(topRightBar, this.anomaliesStripEl, minimapPanel);
+    topRight.append(topRightBar, this.chaosRiftBadgeEl, this.anomaliesStripEl, minimapPanel);
 
     this.minimap = new MinimapController(
       this.doc,
@@ -820,10 +853,13 @@ export class GameHudController implements GameUiHandle {
     this.bossHpFillEl = this.doc.createElement("div");
     this.bossHpFillEl.className = "rg-boss-hp-fill";
 
+    this.bossPhaseTicksEl = this.doc.createElement("div");
+    this.bossPhaseTicksEl.className = "rg-boss-phase-ticks";
+
     this.bossHpTextEl = this.doc.createElement("div");
     this.bossHpTextEl.className = "rg-boss-hp-text";
 
-    bossBarWrap.append(this.bossHpFillEl, this.bossHpTextEl);
+    bossBarWrap.append(this.bossHpFillEl, this.bossPhaseTicksEl, this.bossHpTextEl);
 
     this.bossShieldRowEl = this.doc.createElement("div");
     this.bossShieldRowEl.className = "rg-boss-shield-row";
@@ -1257,6 +1293,12 @@ export class GameHudController implements GameUiHandle {
       if (ok) {
         for (const el of this.ornamentIconEls) el.classList.add("rg-spr-loaded");
         for (const el of this.cornerEls) el.classList.add("rg-spr-loaded");
+      }
+    });
+
+    this.preloader.watch(UI_SPRITE_SHEETS.chaosRiftProp.relativePath, (ok) => {
+      if (ok) {
+        this.chaosRiftIconEl.classList.add("rg-spr-loaded");
       }
     });
   }
@@ -2263,12 +2305,29 @@ export class GameHudController implements GameUiHandle {
     const totalFloors = snapshot.totalFloors;
     const floorName = snapshot.floorName;
     const runMode = snapshot.runMode;
+    const isSecretFloor = Boolean(snapshot.isSecretFloor);
+    const chaosRiftAvailable = Boolean(snapshot.chaosRiftAvailable);
     const runModeChanged = runMode !== this.lastTopRunMode;
+    const secretChanged = isSecretFloor !== this.lastTopIsSecretFloor;
+
+    if (secretChanged) {
+      this.lastTopIsSecretFloor = isSecretFloor;
+      const secretFlag = isSecretFloor ? "true" : "false";
+      this.rootWrapper.dataset.secretFloor = secretFlag;
+      this.floorPillEl.dataset.secretFloor = secretFlag;
+    }
+
+    if (chaosRiftAvailable !== this.lastChaosRiftAvailable) {
+      this.lastChaosRiftAvailable = chaosRiftAvailable;
+      this.chaosRiftBadgeEl.dataset.visible = chaosRiftAvailable ? "true" : "false";
+    }
+
     if (
       floor !== this.lastTopFloor ||
       totalFloors !== this.lastTopTotalFloors ||
       floorName !== this.lastTopFloorName ||
-      runModeChanged
+      runModeChanged ||
+      secretChanged
     ) {
       this.lastTopFloor = floor;
       this.lastTopTotalFloors = totalFloors;
@@ -2280,6 +2339,7 @@ export class GameHudController implements GameUiHandle {
         totalFloors,
         floorName,
         runMode,
+        isSecretFloor,
       );
     }
     if (
@@ -2459,6 +2519,14 @@ export class GameHudController implements GameUiHandle {
       return;
     }
 
+    const bossIdChanged = boss.id !== this.lastBossId;
+    if (bossIdChanged) {
+      this.lastBossId = boss.id;
+      this.bossPanelEl.dataset.bossId = boss.id;
+      this.bossPanelEl.dataset.chaosBoss =
+        boss.id === "boss_taichu_chaos_sovereign" ? "true" : "false";
+    }
+
     if (boss.name !== this.lastBossName) {
       this.lastBossName = boss.name;
       this.bossNameEl.textContent = boss.name;
@@ -2485,19 +2553,37 @@ export class GameHudController implements GameUiHandle {
 
     const totalPhases = Math.max(1, Math.floor(boss.totalPhases));
     const phaseIndex = Math.max(0, Math.min(totalPhases - 1, Math.floor(boss.phaseIndex)));
+    if (totalPhases !== this.lastBossTickCount) {
+      this.lastBossTickCount = totalPhases;
+      this.bossPanelEl.dataset.totalPhases = String(totalPhases);
+      this.bossPhaseTicksEl.replaceChildren();
+      for (let i = 1; i < totalPhases; i++) {
+        const tick = this.doc.createElement("span");
+        tick.className = "rg-boss-phase-tick";
+        tick.style.left = `${((i / totalPhases) * 100).toFixed(2)}%`;
+        this.bossPhaseTicksEl.appendChild(tick);
+      }
+    }
     if (
+      bossIdChanged ||
       phaseIndex !== this.lastBossPhaseIndex ||
       totalPhases !== this.lastBossTotalPhases
     ) {
       this.lastBossPhaseIndex = phaseIndex;
       this.lastBossTotalPhases = totalPhases;
-      this.bossPhaseTextEl.textContent = `第 ${phaseIndex + 1}/${totalPhases} 阶段`;
+      this.bossPanelEl.dataset.phaseIndex = String(phaseIndex);
+      this.bossPhaseTextEl.textContent = formatBossPhaseLabel(
+        phaseIndex,
+        totalPhases,
+        boss.id,
+      );
 
       this.bossPhasePipsEl.replaceChildren();
       for (let i = 0; i < totalPhases; i++) {
         const pip = this.doc.createElement("span");
         pip.className = "rg-boss-pip";
         pip.dataset.active = i <= phaseIndex ? "true" : "false";
+        pip.dataset.current = i === phaseIndex ? "true" : "false";
         this.bossPhasePipsEl.appendChild(pip);
       }
     }
@@ -2514,6 +2600,7 @@ export class GameHudController implements GameUiHandle {
       if (shieldElChanged) {
         this.lastBossShieldElement = shieldEl;
         const theme = WUXING_THEMES[shieldEl];
+        this.bossShieldRowEl.dataset.element = shieldEl;
         this.bossShieldRowEl.style.setProperty("--rg-shield-outline", theme.outlineColor);
         this.bossShieldRowEl.style.setProperty("--rg-shield-dark", theme.darkColor);
         this.applyWuXingIcon(

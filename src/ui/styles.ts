@@ -6584,6 +6584,324 @@ const HUD_CSS = /* css */ `
     font-size: 14px;
   }
 }
+
+/* ==================== 25. V12-UI-02: Secret Floor 4, Chaos Rift, 3-Phase Boss & True Ending ==================== */
+@keyframes rg-chaos-rift-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1px rgba(245, 208, 66, 0.55),
+      0 0 0 2px #0f121a,
+      0 0 14px rgba(192, 132, 252, 0.72),
+      0 0 24px rgba(245, 208, 66, 0.32);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 253, 240, 0.8),
+      0 0 0 2px #0f121a,
+      0 0 22px rgba(245, 208, 66, 0.82),
+      0 0 32px rgba(168, 85, 247, 0.65);
+  }
+}
+
+/* Secret Floor 4 Top-Right Floor Pill Purple-Gold Void Aura */
+.rg-floor-pill[data-secret-floor="true"] {
+  background: linear-gradient(180deg, rgba(46, 16, 101, 0.96) 0%, rgba(18, 14, 29, 0.98) 100%);
+  border-color: #c084fc;
+  color: #fef08a;
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.45),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 0 14px rgba(192, 132, 252, 0.55);
+}
+
+.rg-floor-pill[data-secret-floor="true"] .rg-floor-rooms {
+  color: #e9d5ff;
+}
+
+/* Lightweight Chaos Rift Available Badge (Non-intrusive, pointer-events: none) */
+.rg-chaos-rift-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: linear-gradient(90deg, rgba(46, 16, 101, 0.95) 0%, rgba(88, 28, 135, 0.92) 55%, rgba(113, 63, 18, 0.92) 100%);
+  border: 2px solid #f5d042;
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 1px 1px 0 #0f121a;
+  pointer-events: none;
+  animation: rg-chaos-rift-pulse 1.8s ease-in-out infinite;
+}
+
+.rg-chaos-rift-badge[data-visible="false"] {
+  display: none;
+}
+
+.rg-chaos-rift-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.rg-chaos-rift-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 10px;
+  color: #f5d042;
+}
+
+.rg-chaos-rift-text {
+  white-space: nowrap;
+}
+
+/* Touch Controls Chaos Rift Interact Button Shimmering Purple-Gold State */
+.rg-skill-interact[data-kind="chaos_rift"] {
+  border-color: #f5d042;
+  background: linear-gradient(180deg, rgba(126, 34, 206, 0.96) 0%, rgba(46, 16, 101, 0.98) 100%);
+  color: #fef08a;
+  animation: rg-chaos-rift-pulse 1.5s ease-in-out infinite;
+}
+
+.rg-skill-interact[data-kind="chaos_rift"] .rg-interact-label {
+  color: #fef08a;
+  text-shadow: 0 1px 2px #0f121a, 0 0 6px rgba(192, 132, 252, 0.85);
+}
+
+/* 3-Phase Boss Bar Phase Divider Ticks & Taichu Chaos Sovereign Styling */
+.rg-boss-phase-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rg-boss-phase-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(15, 18, 26, 0.9);
+  box-shadow: 1px 0 0 rgba(255, 253, 240, 0.45);
+}
+
+.rg-boss-panel[data-chaos-boss="true"] {
+  border-color: #c084fc;
+  background: linear-gradient(180deg, rgba(38, 18, 72, 0.96) 0%, rgba(15, 11, 26, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.45),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 6px 22px rgba(126, 34, 206, 0.52);
+}
+
+.rg-boss-panel[data-chaos-boss="true"] .rg-boss-name {
+  color: #fef08a;
+  text-shadow: 0 2px 0 #0f121a, 0 0 10px rgba(192, 132, 252, 0.72);
+}
+
+.rg-boss-panel[data-chaos-boss="true"] .rg-boss-bar-wrap {
+  border-color: #a855f7;
+  background: #0c0716;
+}
+
+.rg-boss-panel[data-chaos-boss="true"] .rg-boss-hp-fill {
+  background: linear-gradient(90deg, #7e22ce 0%, #c084fc 48%, #f5d042 100%);
+}
+
+.rg-boss-pip[data-current="true"] {
+  border-color: #fffdf0;
+  transform: scale(1.15);
+}
+
+.rg-boss-panel[data-chaos-boss="true"] .rg-boss-pip[data-active="true"] {
+  background: #f5d042;
+  box-shadow: 0 0 6px rgba(192, 132, 252, 0.95);
+}
+
+/* True Ending Purple-Gold Sovereign Victory Modal */
+.rg-modal-card[data-true-ending="true"] {
+  border-color: #f5d042;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.28) 0%, rgba(24, 15, 44, 0.97) 48%, rgba(11, 8, 20, 0.99) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(192, 132, 252, 0.65),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 0 38px rgba(192, 132, 252, 0.58),
+    0 0 64px rgba(245, 208, 66, 0.32);
+}
+
+.rg-modal-card[data-true-ending="true"] .rg-modal-subtitle {
+  color: #e9d5ff;
+  text-shadow: 0 0 8px rgba(192, 132, 252, 0.65);
+}
+
+.rg-modal-card[data-true-ending="true"] .rg-modal-title {
+  color: #fef08a;
+  text-shadow: 0 3px 0 #0f121a, 0 0 16px rgba(192, 132, 252, 0.85);
+}
+
+.rg-ascension-seal-icon {
+  display: none;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background-color: rgba(46, 16, 101, 0.92);
+  border: 2px solid #f5d042;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 12px rgba(192, 132, 252, 0.72);
+}
+
+.rg-ascension-banner[data-true-ending="true"] {
+  background: linear-gradient(90deg, rgba(88, 28, 135, 0.88) 0%, rgba(126, 34, 206, 0.62) 52%, rgba(161, 98, 7, 0.72) 100%);
+  border-color: #f5d042;
+  box-shadow:
+    inset 0 0 0 1px rgba(233, 213, 255, 0.4),
+    0 0 20px rgba(192, 132, 252, 0.45);
+}
+
+.rg-ascension-banner[data-true-ending="true"] .rg-ascension-crest {
+  display: none;
+}
+
+.rg-ascension-banner[data-true-ending="true"] .rg-ascension-seal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rg-ascension-banner[data-true-ending="true"] .rg-ascension-title {
+  color: #fef08a;
+}
+
+.rg-ascension-banner[data-true-ending="true"] .rg-ascension-desc {
+  color: #f3e8ff;
+}
+
+.rg-flawless-badge[data-true-ending="true"][data-achieved="true"] {
+  border-color: #c084fc;
+  background: linear-gradient(90deg, rgba(88, 28, 135, 0.72) 0%, rgba(113, 63, 18, 0.52) 100%);
+  box-shadow: inset 0 0 0 1px rgba(245, 208, 66, 0.45), 0 0 14px rgba(192, 132, 252, 0.4);
+}
+
+/* Hub Header True Ending Sovereign Seal (破界圣尊 ×N) */
+.rg-hub-brand-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rg-hub-sovereign-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 6px;
+  background: linear-gradient(90deg, rgba(88, 28, 135, 0.94) 0%, rgba(113, 63, 18, 0.92) 100%);
+  border: 2px solid #f5d042;
+  box-shadow:
+    inset 0 0 0 1px rgba(233, 213, 255, 0.35),
+    0 0 12px rgba(192, 132, 252, 0.55);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-hub-sovereign-seal[data-visible="false"] {
+  display: none;
+}
+
+.rg-hub-sovereign-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.rg-hub-sovereign-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 10px;
+  color: #fef08a;
+}
+
+.rg-hub-sovereign-text {
+  white-space: nowrap;
+}
+
+/* Codex Secret Boss & Hidden Ultimate Achievements Styling */
+.rg-hub-codex-card[data-secret-boss="true"][data-discovered="true"] {
+  border-color: #c084fc;
+  background: linear-gradient(180deg, rgba(46, 16, 101, 0.88) 0%, rgba(15, 11, 26, 0.96) 100%);
+  box-shadow: inset 0 0 0 1px rgba(245, 208, 66, 0.38), 0 0 12px rgba(192, 132, 252, 0.32);
+}
+
+.rg-hub-codex-card[data-secret-boss="true"][data-discovered="true"] .rg-hub-codex-name {
+  color: #fef08a;
+}
+
+.rg-hub-ach-card[data-hidden="true"] {
+  opacity: 0.72;
+  border-style: dashed;
+  border-color: #581c87;
+  background: linear-gradient(180deg, rgba(24, 16, 38, 0.92) 0%, rgba(10, 9, 18, 0.96) 100%);
+}
+
+.rg-hub-ach-card[data-hidden="true"] .rg-hub-ach-icon {
+  filter: brightness(0) saturate(0) opacity(0.5);
+}
+
+.rg-hub-ach-card[data-hidden="true"] .rg-hub-ach-name {
+  color: #c084fc;
+  letter-spacing: 0.14em;
+}
+
+.rg-hub-ach-card[data-ultimate="true"][data-hidden="false"] {
+  border-color: #c084fc;
+  background: linear-gradient(180deg, rgba(59, 20, 108, 0.92) 0%, rgba(20, 14, 34, 0.97) 100%);
+  box-shadow: inset 0 0 0 1px rgba(245, 208, 66, 0.45), 0 0 14px rgba(192, 132, 252, 0.35);
+}
+
+.rg-hub-ach-card[data-ultimate="true"][data-hidden="false"] .rg-hub-ach-icon-box {
+  border-color: #f5d042;
+}
+
+/* Mobile Landscape Compact Overrides for V12-UI-02 */
+.rg-hud-root.rg-touch-layout .rg-chaos-rift-badge {
+  padding: 2px 7px;
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-chaos-rift-icon {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-height: 460px) {
+  .rg-modal-card[data-true-ending="true"] {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .rg-modal-card[data-true-ending="true"] .rg-modal-title {
+    font-size: 17px;
+    letter-spacing: 0.1em;
+  }
+
+  .rg-ascension-seal-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .rg-hub-sovereign-seal {
+    padding: 1px 6px 1px 4px;
+    font-size: 10px;
+  }
+
+  .rg-chaos-rift-badge {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+}
 `;
 
 const styleRefCounts = new WeakMap<Document, { element: HTMLStyleElement; count: number }>();

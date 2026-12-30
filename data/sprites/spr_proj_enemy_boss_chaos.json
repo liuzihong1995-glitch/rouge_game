@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_enemy_boss_chaos",
+  "imagePath": "sprites/projectiles/proj_enemy_boss_chaos.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "enemy_projectile",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#FAF5FF",
+    "outlineColor": "#FF2D20",
+    "widthPx": 12,
+    "heightPx": 12
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

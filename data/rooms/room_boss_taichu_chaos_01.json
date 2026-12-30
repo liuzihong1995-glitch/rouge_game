@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_boss_taichu_chaos_01",
+  "name": "太初混沌终极古殿",
+  "roomType": "boss",
+  "tileSizePx": 24,
+  "widthTiles": 23,
+  "heightTiles": 17,
+  "doors": [
+    { "direction": "north", "tileX": 10, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 10, "tileY": 16, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 22, "tileY": 7, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 7, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "##########..###########",
+    "#PP.................PP#",
+    "#P...................P#",
+    "#.....................#",
+    "#.....................#",
+    "#.....................#",
+    "#.....................#",
+    ".......................",
+    ".......................",
+    "#.....................#",
+    "#.....................#",
+    "#.....................#",
+    "#.....................#",
+    "#.....................#",
+    "#P...................P#",
+    "#PP.................PP#",
+    "##########..###########"
+  ],
+  "props": [
+    { "propType": "pillar", "tileX": 6, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 16, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 6, "tileY": 12, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 16, "tileY": 12, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "talisman_screen", "tileX": 8, "tileY": 12, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 12, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 14, "tileY": 12, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 12, "flipClearRadiusPx": 48 },
+    { "propType": "exit_formation", "tileX": 11, "tileY": 2, "widthTiles": 1, "heightTiles": 1 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "boss_taichu_chaos_sovereign", "tileX": 11, "tileY": 7, "delayMs": 450 }
+      ]
+    }
+  ],
+  "difficultyTier": 5,
+  "tags": ["floor4", "boss_arena", "taichu_chaos_sovereign"]
+}

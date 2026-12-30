@@ -259,12 +259,18 @@ export function formatFloorHeaderLabel(
   totalFloors?: number,
   floorName?: string,
   runMode?: RunMode,
+  isSecretFloor?: boolean,
 ): string {
   const safeFloor = Math.max(1, Math.floor(Number.isFinite(floor) ? floor : 1));
   const cleanName = typeof floorName === "string" ? floorName.trim() : "";
 
   if (runMode === "training") {
     return cleanName.length > 0 ? `演武 · ${cleanName}` : "宗门演武场";
+  }
+
+  if (isSecretFloor) {
+    const resolvedName = cleanName.length > 0 ? cleanName : "太初混沌渊";
+    return `隐藏秘境 · ${resolvedName}`;
   }
 
   if (runMode === "endless") {
@@ -291,6 +297,36 @@ export function formatFloorHeaderLabel(
   }
 
   return runMode === "daily" ? `天劫 · ${core}` : core;
+}
+
+const THREE_PHASE_NAMES: readonly [string, string, string] = [
+  "第一境",
+  "第二境",
+  "终焉境",
+];
+
+const CHAOS_BOSS_PHASE_SUBTITLES: readonly [string, string, string] = [
+  "混沌初开",
+  "五行逆乱",
+  "寂灭天劫",
+];
+
+export function formatBossPhaseLabel(
+  phaseIndex: number,
+  totalPhases: number,
+  bossId?: string,
+): string {
+  const safeTotal = Math.max(1, Math.floor(totalPhases));
+  const safeIdx = Math.max(0, Math.min(safeTotal - 1, Math.floor(phaseIndex)));
+  if (safeTotal === 3) {
+    const realmLabel = THREE_PHASE_NAMES[safeIdx] ?? `第 ${safeIdx + 1} 境`;
+    if (bossId === "boss_taichu_chaos_sovereign") {
+      const sub = CHAOS_BOSS_PHASE_SUBTITLES[safeIdx] ?? "";
+      return sub.length > 0 ? `${realmLabel} · ${sub}` : realmLabel;
+    }
+    return `${realmLabel} (${safeIdx + 1}/3)`;
+  }
+  return `第 ${safeIdx + 1}/${safeTotal} 阶段`;
 }
 
 export interface CultivationRarityMeta {
