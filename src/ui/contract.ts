@@ -1,5 +1,5 @@
 /**
- * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.5 · 1.2.0 Sprint 1 Encounter/Codex/Training Baseline)
+ * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.5.1 · 1.2.0 Sprint 2 Secret Floor 4 & True Ending Baseline)
  *
  * Ownership & Freeze Policy:
  * - This file is owned and frozen by Lead (小猪).
@@ -7,10 +7,11 @@
  *   without explicit Lead approval and synchronized version review.
  * - Pure TypeScript type definitions only; zero runtime code or side effects.
  * - Backward-compatible with v1.1 (P1/P2), v1.2 (P3 / 1.0.0), v1.3 (1.1.0 Sprint 1),
- *   and v1.4 (1.1.0 Sprint 2): all 1.2.0 Sprint 1 Encounter Choice Room, Sect NPC Blessings,
- *   Myriad Codex & Achievements, Training Dummy DPS Range, and Gamepad additions are additive
- *   types or optional fields/callbacks.
- * - See `docs/ui-contract.md`, `docs/v1.2-roadmap.md`, and `docs/v1.2-s1-contract.md` for full semantics.
+ *   v1.4 (1.1.0 Sprint 2), and v1.5 (1.2.0 Sprint 1): all 1.2.0 Sprint 2 Secret Floor 4
+ *   (太初混沌渊), Chaos Rift portal, and True Ending Sovereign Boss additions are additive
+ *   enum members or optional fields.
+ * - See `docs/ui-contract.md`, `docs/v1.2-roadmap.md`, `docs/v1.2-s1-contract.md`,
+ *   and `docs/v1.2-s2-contract.md` for full semantics.
  */
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth" | "none";
@@ -99,6 +100,9 @@ export interface RunStatsSnapshot {
   readonly enemiesDefeated: number;
   readonly elapsedSec: number;
   readonly flawlessBoss: boolean;
+  // v1.2.0 Sprint 2 backward-compatible optional extensions (Secret Floor 4 & True Ending)
+  readonly trueEnding?: boolean;
+  readonly secretFloorEntered?: boolean;
 }
 
 export type MetaUnlockCategory = "weapon" | "item" | "character" | "blessing";
@@ -147,6 +151,8 @@ export interface HubStateSnapshot {
   readonly codexEntries?: ReadonlyArray<CodexEntrySnapshot>;
   readonly achievements?: ReadonlyArray<AchievementSnapshot>;
   readonly unclaimedAchievementCount?: number;
+  // v1.2.0 Sprint 2 backward-compatible optional extension (True Ending Clear Counter)
+  readonly trueEndingClearedCount?: number;
 }
 
 export interface SynergyBadgeSnapshot {
@@ -177,6 +183,7 @@ export type InteractableKind =
   | "forge"
   | "encounter"
   | "exit"
+  | "chaos_rift"
   | "pickup";
 
 export interface InteractableHintSnapshot {
@@ -427,6 +434,9 @@ export interface HudStateSnapshot {
   readonly encounter?: EncounterStateSnapshot | null;
   readonly trainingDps?: TrainingDpsSnapshot | null;
   readonly gamepadConnected?: boolean;
+  // v1.2.0 Sprint 2 backward-compatible optional extensions (Secret Floor 4 & Chaos Rift)
+  readonly isSecretFloor?: boolean;
+  readonly chaosRiftAvailable?: boolean;
 }
 
 export interface UiCallbacks {

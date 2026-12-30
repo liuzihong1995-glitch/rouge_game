@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rouge-game.local/schemas/v1.5/achievement.schema.json",
   "title": "AchievementConfig",
-  "description": "修仙成就殿堂全局数据契约（v1.5.0，向后兼容 v1.1.0~v1.4.0），约束 data/achievements.json；达成后可在宗门大厅领取永久道源 daoEssence。",
+  "description": "修仙成就殿堂全局数据契约（v1.5.0，v1.5.1 向后兼容扩展 true_endings_cleared / chaos_boss_flawless 指标枚举），约束 data/achievements.json；达成后可在宗门大厅领取永久道源 daoEssence。",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "achievements"],
@@ -82,7 +82,29 @@
           "metricKey": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$",
-            "description": "绑定至 rouge_game_meta_v1.achievementProgress 的统计指标键名（标准冻结键表见 docs/v1.2-s1-contract.md）。"
+            "enum": [
+              "enemies_defeated_total",
+              "bosses_defeated_total",
+              "flawless_boss_kills",
+              "runs_cleared_standard",
+              "endless_best_floor",
+              "daily_runs_cleared",
+              "reactions_triggered_total",
+              "generation_links_triggered_total",
+              "shield_breaks_total",
+              "forge_enhancements_total",
+              "encounters_resolved_total",
+              "npcs_rescued_count",
+              "max_realm_reached_level",
+              "synergies_activated_total",
+              "codex_weapons_discovered",
+              "codex_enemies_discovered",
+              "codex_total_discovered",
+              "training_peak_dps",
+              "true_endings_cleared",
+              "chaos_boss_flawless"
+            ],
+            "description": "绑定至 rouge_game_meta_v1.achievementProgress 的统计指标键名（标准冻结键表见 docs/v1.2-s1-contract.md 与 docs/v1.2-s2-contract.md）。"
           },
           "targetValue": {
             "type": "integer",

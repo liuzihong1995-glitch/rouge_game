@@ -109,7 +109,8 @@
               "encounter_shrine",
               "pillar",
               "rolling_boulder",
-              "exit_formation"
+              "exit_formation",
+              "chaos_rift"
             ],
             "description": "修仙秘境场景道具与机关类型枚举。"
           },

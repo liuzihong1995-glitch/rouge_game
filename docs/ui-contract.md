@@ -1,8 +1,8 @@
-# UI 与引擎接口契约（`docs/ui-contract.md` · v1.5 1.2.0 Sprint 1 冻结版）
+# UI 与引擎接口契约（`docs/ui-contract.md` · v1.5.1 1.2.0 Sprint 2 冻结版）
 
-> 本文档定义并冻结 `rouge_game` 1.2.0 Sprint 1（v1.5 五行修仙基线，在 v1.4 五行相生连携/九霄炼器炉/无尽与每日试炼基础上，向后兼容扩展**奇遇抉择房**、**宗门 NPC 救赎赐福**、**万象图鉴与成就殿堂**、**练功木桩靶场**及**手柄状态提示**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 炼器工坊 / 奇遇浮层 / 演武靶场 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
+> 本文档定义并冻结 `rouge_game` 1.2.0 Sprint 2（v1.5.1 五行修仙基线，在 v1.5 奇遇抉择房/宗门 NPC 救赎赐福/万象图鉴与成就殿堂/练功靶场/手柄输入基础上，向后兼容扩展**隐藏第 4 层「太初混沌渊」**、**太初混沌裂隙（`chaos_rift`）**与**真结局飞升结算/印记**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 炼器工坊 / 奇遇浮层 / 演武靶场 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
 >
-> **向后兼容承诺**：v1.5 对 v1.1（P1/P2）、v1.2（P3 / 1.0.0）、v1.3（1.1.0 Sprint 1）与 v1.4（1.1.0 Sprint 2）保持 100% 向后兼容。所有新增类型均为增量导出，新增字段（`HubStateSnapshot` / `HudStateSnapshot` 可选属性）与新增回调（`UiCallbacks` 可选方法）均带安全默认值或可选签名，既有代码与 123 项单测无需修改即可通过严格类型检查。
+> **向后兼容承诺**：v1.5.1 对 v1.1（P1/P2）、v1.2（P3 / 1.0.0）、v1.3（1.1.0 Sprint 1）、v1.4（1.1.0 Sprint 2）与 v1.5（1.2.0 Sprint 1）保持 100% 向后兼容。所有 Sprint 2 新增契约均为增量枚举项（`InteractableKind` 的 `'chaos_rift'`）或可选只读字段（`RunStatsSnapshot`、`HubStateSnapshot`、`HudStateSnapshot`），既有代码与 136 项单测无需修改即可通过严格类型检查。
 
 ---
 
@@ -54,8 +54,8 @@
   - 宗门洞府局外道源解锁分类，与 `meta-unlock.schema.json` 对齐。
 - **`TouchActionKind`**（v1.2 移动端新增）：`'dodge' | 'blank' | 'interact' | 'active_item' | 'reload' | 'cycle_weapon'`
   - 移动端右侧拇指弧形技能键及快捷操作枚举（身法翻滚 / 破阵符清弹 / 互动 / 催动主动法宝 / 调息换弹 / 轮换法器）。
-- **`InteractableKind`**（v1.2 移动端新增，v1.4 扩展 `'forge'`，v1.5 扩展 `'encounter'`）：`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'encounter' | 'exit' | 'pickup'`
-  - 角色靠近可交互对象时的实体类型，供移动端互动键动态高亮与图标切换；v1.5 新增 `'encounter'` 对应特殊房奇遇神龛（`encounter_shrine`）。
+- **`InteractableKind`**（v1.2 移动端新增，v1.4 扩展 `'forge'`，v1.5 扩展 `'encounter'`，v1.5.1 扩展 `'chaos_rift'`）：`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'encounter' | 'exit' | 'chaos_rift' | 'pickup'`
+  - 角色靠近可交互对象时的实体类型，供移动端互动键动态高亮与图标切换；v1.5 新增 `'encounter'` 对应特殊房奇遇神龛（`encounter_shrine`）；v1.5.1 新增 `'chaos_rift'` 对应第 3 层 Boss 房满足秘境共鸣条件时开启的紫金「太初混沌裂隙」。
 
 ### 2.2 `HudStateSnapshot` 顶层字段
 
@@ -117,6 +117,13 @@
 | `trainingDps?` | `TrainingDpsSnapshot \| null` | `null` | 当且仅当 `runMode === 'training'` 时推送的宗门演武场木桩实时秒伤、木桩五行属性与可试用法器列表快照；非练功模式为 `null`。 |
 | `gamepadConnected?` | `boolean` | `false` | 当前浏览器是否检测到已连接的标准 Web Gamepad 手柄；为 `true` 时 HUD 与暂停键位参考可展示手柄在线徽记/键位说明。 |
 
+#### v1.5.1 向后兼容可选扩展字段（1.2.0 Sprint 2 隐藏第 4 层 / 太初混沌裂隙 / 真结局）
+
+| 字段 | 类型 | 缺省安全语义 | 语义与约定 |
+| :--- | :--- | :---: | :--- |
+| `isSecretFloor?` | `boolean` | `false` | 当前是否处于隐藏第 4 层「太初混沌渊」（`floor_4_taichu_chaos`）；为 `true` 时 HUD 顶栏以虚空紫金铭牌展示隐藏秘境层标识。 |
+| `chaosRiftAvailable?` | `boolean` | `false` | 第 3 层击败「太虚五行道尊」后，当前 Boss 房是否已开启紫金「太初混沌裂隙」（`chaos_rift`）；为 `true` 时 HUD 可提示玩家可选择常规飞升或踏入混沌裂隙。 |
+
 ### 2.3 新增子快照类型说明
 
 1. **`HubCharacterOption`**：
@@ -129,12 +136,13 @@
    - 既有必填字段：`characters`、`selectedCharacterId`、`daoEssence`、`metaUnlocks`、`totalRuns`、`bestFloor`。
    - v1.4 可选扩展字段：`selectedRunMode?: RunMode`（缺省 `'standard'`）、`dailyDateKey?: string`（本地 `YYYY-MM-DD`）、`dailySeed?: number`、`dailyAnomalies?: ReadonlyArray<TowerAnomalySnapshot>`（当日异象预览）、`endlessBestFloor?: number`（无尽最高层）、`dailyRecords?: ReadonlyArray<DailyRecordSnapshot>`（本地每日挑战历史记录）。
    - v1.5 可选扩展字段：`hubNpcs?: ReadonlyArray<HubNpcBlessingSnapshot>`（已解救/待解救宗门 NPC 与局前免费赐福清单）、`codexEntries?: ReadonlyArray<CodexEntrySnapshot>`（万象图鉴全量收录快照）、`achievements?: ReadonlyArray<AchievementSnapshot>`（修仙成就殿堂列表）、`unclaimedAchievementCount?: number`（已达成但尚未领取道源的成就红点计数）。
+   - v1.5.1 可选扩展字段：`trueEndingClearedCount?: number`（缺省 `0`，历史达成「太初混沌渊」真结局飞升通关总次数，用于宗门大厅展示紫金真结局飞升印记与荣誉计数）。
 4. **`SynergyBadgeSnapshot`**：
    - 字段：`id`、`name`、`description`、`elements: ReadonlyArray<WuXingElement>`。
 5. **`TouchVector`**：
    - 字段：`x: number`、`y: number`，必须归一化到 `[-1, 1]`（向量模长 `<= 1`）；松手归零时推送 `{ x: 0, y: 0 }`。
 6. **`InteractableHintSnapshot`**：
-   - 字段：`kind`（`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'encounter' | 'exit' | 'pickup'`）、`label`（如 `"掀翻石案"`、`"开启法器匣"`、`"购入离火扇"`、`"参悟奇遇神龛"`、`"踏入传送阵"`）、可选 `costCoins?: number`（坊市商品价格，非消费类省略）。
+   - 字段：`kind`（`'table' | 'chest' | 'shop_item' | 'shrine' | 'forge' | 'encounter' | 'exit' | 'chaos_rift' | 'pickup'`）、`label`（如 `"掀翻石案"`、`"开启法器匣"`、`"购入离火扇"`、`"参悟奇遇神龛"`、`"踏入传送阵"`、`"踏入太初混沌裂隙"`）、可选 `costCoins?: number`（坊市商品价格，非消费类省略）。
 7. **`CultivationArtChoiceSnapshot`**（v1.3 新增）：
    - 字段：`id`、`name`、`description`、`rarity`（`'white' | 'green' | 'blue' | 'purple' | 'gold'`）、`element`（`WuXingElement`）、`spriteId`、`currentStacks`（当前已叠加层数，未拥有为 `0`）、`maxStacks`（上限层数）、`tagLabel`（流派标签，如 `"弹幕强化"`）。
 8. **`AcquiredCultivationArtSnapshot`**（v1.3 新增）：
@@ -174,7 +182,7 @@
 3. **`ReactionBadgeSnapshot`**：`remainingMs` 与 `durationMs` 均为毫秒（`>= 0`）。
 4. **`BossHudSnapshot`**：`shieldMaxHp <= 0` 或 `shieldHp <= 0` 时隐藏护盾条；`phaseIndex` 为 0-based（`0 <= phaseIndex < totalPhases`）。
 5. **`MinimapRoomSnapshot`**：`roomType === 'secret'` 且 `visited === false` 时隐藏。
-6. **`RunStatsSnapshot`**：`floor` 为 1-based；`flawlessBoss` 用于展示「零伤本命道果」勋章。
+6. **`RunStatsSnapshot`**（v1.5.1 增量扩展真结局与隐藏层标记）：`floor` 为 1-based；`flawlessBoss` 用于展示「零伤本命道果」勋章；可选字段 `secretFloorEntered?: boolean`（缺省 `false`，本局是否踏入过隐藏第 4 层「太初混沌渊」）、`trueEnding?: boolean`（缺省 `false`，本局是否击败「太初混沌古尊」并踏入太初飞升阵达成真结局胜利）。
 
 ### 2.5 `UiCallbacks` 回调语义
 
