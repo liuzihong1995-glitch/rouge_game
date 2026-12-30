@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_god_wuxing_taiji_blade",
+  "name": "太极镇岳浑天盘",
+  "description": "仙品金土融合绝世阵盘，由太极反剑阵盘与厚土玄灵钟熔炼飞升而成。齐射三道折返追踪金土剑轮，高频自触发「镇岳」击退凝罡，调息换弹可震散妖弹且灵力无限。",
+  "element": "metal",
+  "secondaryElement": "earth",
+  "artifactForm": "formation_disc",
+  "spriteId": "spr_wpn_god_wuxing_taiji_blade",
+  "rarity": "gold",
+  "archetype": "gimmick",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 7,
+    "y": 12
+  },
+  "muzzleOffset": {
+    "x": 15,
+    "y": 0
+  },
+  "projectileId": "proj_player_god_wuxing_taiji",
+  "infiniteAmmo": true,
+  "magazineSize": 8,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 1020,
+  "fireIntervalMs": 290,
+  "projectilesPerShot": 3,
+  "spreadDeg": 22,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 3.4,
+    "knockbackPxPerSec": 36,
+    "spreadIncreaseDeg": 0.6
+  },
+  "screenShake": {
+    "intensityPx": 2.4,
+    "durationMs": 72
+  },
+  "hitstopMs": 18,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#F5D042"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_metal",
+    "durationMs": 44,
+    "color": "#FFFDF0"
+  },
+  "reloadEffect": "clear_bullets",
+  "synergyTags": [
+    "god_weapon",
+    "metal_arts",
+    "earth_arts",
+    "formation_arts",
+    "bullet_craft"
+  ]
+}

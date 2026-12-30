@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_god_fenlin_flame_fan",
+  "name": "焚天青莲宝扇",
+  "description": "仙品火木融合绝世灵扇，由离火扇与青木缠藤杖熔炼飞升而成。鎏金扇骨缀以青莲焚焰，一挥齐吐七道穿透青莲火瓣，单兵高频自触发「焚林」大范围烈焰灼烧。",
+  "element": "fire",
+  "secondaryElement": "wood",
+  "artifactForm": "fan",
+  "spriteId": "spr_wpn_god_fenlin_flame_fan",
+  "rarity": "gold",
+  "archetype": "spread",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 5,
+    "y": 9
+  },
+  "muzzleOffset": {
+    "x": 18,
+    "y": 0
+  },
+  "projectileId": "proj_player_god_fenlin_flame",
+  "infiniteAmmo": false,
+  "magazineSize": 4,
+  "maxReserveAmmo": 120,
+  "ammoPerShot": 1,
+  "reloadMs": 1100,
+  "fireIntervalMs": 410,
+  "projectilesPerShot": 7,
+  "spreadDeg": 36,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 4.6,
+    "knockbackPxPerSec": 72,
+    "spreadIncreaseDeg": 1.4
+  },
+  "screenShake": {
+    "intensityPx": 3.4,
+    "durationMs": 95
+  },
+  "hitstopMs": 20,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#FB7128"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_fire",
+    "durationMs": 50,
+    "color": "#FFF0E5"
+  },
+  "reloadEffect": "none",
+  "synergyTags": [
+    "god_weapon",
+    "flame_fan",
+    "fire_arts",
+    "wood_arts",
+    "spread_burst"
+  ]
+}

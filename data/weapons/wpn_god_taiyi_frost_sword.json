@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_god_taiyi_frost_sword",
+  "name": "太乙冰魄神剑",
+  "description": "仙品金水融合绝世神剑，由青锋灵剑与癸水玄霜杖熔炼飞升而成。剑身流溢灿金剑罡与玄霜寒脉，双道穿透冰魄剑芒高频自触发「寒锋」破甲减速，且灵力生生不息。",
+  "element": "metal",
+  "secondaryElement": "water",
+  "artifactForm": "flying_sword",
+  "spriteId": "spr_wpn_god_taiyi_frost_sword",
+  "rarity": "gold",
+  "archetype": "rapid",
+  "fireMode": "auto",
+  "gripAnchor": {
+    "x": 6,
+    "y": 7
+  },
+  "muzzleOffset": {
+    "x": 23,
+    "y": 0
+  },
+  "projectileId": "proj_player_god_taiyi_frost",
+  "infiniteAmmo": true,
+  "magazineSize": 14,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 820,
+  "fireIntervalMs": 145,
+  "projectilesPerShot": 2,
+  "spreadDeg": 6,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 2.6,
+    "knockbackPxPerSec": 18,
+    "spreadIncreaseDeg": 0.4
+  },
+  "screenShake": {
+    "intensityPx": 1.6,
+    "durationMs": 55
+  },
+  "hitstopMs": 16,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#F5D042"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_metal",
+    "durationMs": 42,
+    "color": "#E8F8FF"
+  },
+  "reloadEffect": "crit_followup",
+  "synergyTags": [
+    "god_weapon",
+    "flying_sword",
+    "metal_arts",
+    "water_arts",
+    "frost_resonance"
+  ]
+}

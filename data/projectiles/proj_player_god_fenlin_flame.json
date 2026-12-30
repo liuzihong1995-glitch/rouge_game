@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_god_fenlin_flame",
+  "faction": "player",
+  "element": "fire",
+  "applyElementStatus": {
+    "element": "fire",
+    "durationMs": 4500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_god_fenlin_flame",
+  "speedPxPerSec": 400,
+  "radiusPx": 5.5,
+  "damage": 14,
+  "lifetimeMs": 1050,
+  "pierceCount": 1,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 90,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1.5,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFF0E5",
+  "outlineColor": "#FB7128",
+  "statusEffect": {
+    "type": "burn",
+    "durationMs": 2200,
+    "dps": 8,
+    "slowMultiplier": 1
+  }
+}

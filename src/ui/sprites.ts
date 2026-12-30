@@ -10,6 +10,7 @@ import type {
   CodexEntrySnapshot,
   ForgeOptionKind,
   MetaUnlockCategory,
+  PetStage,
   WuXingElement,
 } from "./contract.js";
 
@@ -101,7 +102,7 @@ export const UI_SPRITE_SHEETS = {
   },
   npcsAndAchievements: {
     relativePath: "assets/sprites/ui/ui_npcs_and_achievements.png",
-    cols: 28,
+    cols: 30,
     rows: 1,
     frameWidthPx: 16,
     frameHeightPx: 16,
@@ -137,6 +138,8 @@ export const NPC_ENCOUNTER_ACHIEVEMENT_COL_BY_ID: Readonly<Record<string, number
   ach_training_dps_peak: 25,
   ach_true_ending_clear: 26,
   ach_chaos_boss_flawless: 27,
+  ach_pet_saint_stage: 28,
+  ach_god_weapon_fused: 29,
 };
 
 export const FORGE_AND_ANOMALY_ICON_COL_BY_ID: Readonly<Record<string, number>> = {
@@ -232,6 +235,42 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 24,
     frameHeightPx: 24,
   },
+  // 1.3.0 Five-Element Spirit Pets (96x72 = 4x3, rows 0..2 = Stage 1/2/3 evolution)
+  spr_pet_metal_sword_spirit: {
+    relativePath: "assets/sprites/pets/pet_metal_sword_spirit.png",
+    cols: 4,
+    rows: 3,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_pet_wood_vine_sprite: {
+    relativePath: "assets/sprites/pets/pet_wood_vine_sprite.png",
+    cols: 4,
+    rows: 3,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_pet_water_frost_turtle: {
+    relativePath: "assets/sprites/pets/pet_water_frost_turtle.png",
+    cols: 4,
+    rows: 3,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_pet_fire_spirit_crow: {
+    relativePath: "assets/sprites/pets/pet_fire_spirit_crow.png",
+    cols: 4,
+    rows: 3,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  spr_pet_earth_stone_golem: {
+    relativePath: "assets/sprites/pets/pet_earth_stone_golem.png",
+    cols: 4,
+    rows: 3,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
   // Weapons (MVP + P3-B standard 4x2 sheets)
   spr_wpn_qingfeng_sword: {
     relativePath: "assets/sprites/weapons/wpn_qingfeng_sword.png",
@@ -295,6 +334,42 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     rows: 2,
     frameWidthPx: 22,
     frameHeightPx: 22,
+  },
+  // 1.3.0 Gold Dual-Element God Weapons (4x2 sheets)
+  spr_wpn_god_taiyi_frost_sword: {
+    relativePath: "assets/sprites/weapons/wpn_god_taiyi_frost_sword.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 32,
+    frameHeightPx: 14,
+  },
+  spr_wpn_god_fenlin_flame_fan: {
+    relativePath: "assets/sprites/weapons/wpn_god_fenlin_flame_fan.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 26,
+    frameHeightPx: 18,
+  },
+  spr_wpn_god_molten_dragon_cannon: {
+    relativePath: "assets/sprites/weapons/wpn_god_molten_dragon_cannon.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 32,
+    frameHeightPx: 16,
+  },
+  spr_wpn_god_lingze_jade_needle: {
+    relativePath: "assets/sprites/weapons/wpn_god_lingze_jade_needle.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 28,
+    frameHeightPx: 18,
+  },
+  spr_wpn_god_wuxing_taiji_blade: {
+    relativePath: "assets/sprites/weapons/wpn_god_wuxing_taiji_blade.png",
+    cols: 4,
+    rows: 2,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
   },
   // Items (MVP + P3-B 16x16 icons)
   spr_item_sword_ward: {
@@ -502,7 +577,7 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
   },
   spr_ui_npcs_and_achievements: {
     relativePath: "assets/sprites/ui/ui_npcs_and_achievements.png",
-    cols: 28,
+    cols: 30,
     rows: 1,
     frameWidthPx: 16,
     frameHeightPx: 16,
@@ -816,7 +891,7 @@ export function resolveAchievementIcon(
     if (directCol !== undefined) {
       return { sheet, col: directCol, row: 0 };
     }
-    const offset = hashArtIdToCol(achievementId, 20);
+    const offset = hashArtIdToCol(achievementId, 22);
     return { sheet, col: 8 + offset, row: 0 };
   }
 
@@ -827,7 +902,41 @@ export function resolveAchievementIcon(
   if (directCol !== undefined) {
     return { sheet, col: directCol, row: 0 };
   }
-  return { sheet, col: 8 + hashArtIdToCol(achievementId, 20), row: 0 };
+  return { sheet, col: 8 + hashArtIdToCol(achievementId, 22), row: 0 };
+}
+
+/**
+ * Resolves a Five-Element Spirit Pet sprite slice for the requested evolution stage
+ * (`1 = 幼灵 -> row 0`, `2 = 灵兽 -> row 1`, `3 = 圣兽 -> row 2`).
+ */
+export function resolvePetSprite(
+  spriteId: string,
+  stage: PetStage = 1,
+): SpriteSliceRef | null {
+  const targetRow = Math.max(0, Math.min(2, stage - 1));
+  const exact = KNOWN_SPRITE_MANIFESTS[spriteId];
+  if (exact) {
+    return {
+      sheet: exact,
+      col: 0,
+      row: Math.min(targetRow, Math.max(0, exact.rows - 1)),
+    };
+  }
+  if (!spriteId || !/^[a-zA-Z0-9_-]+$/.test(spriteId)) {
+    return null;
+  }
+  const stem = spriteId.replace(/^spr_/, "");
+  return {
+    sheet: {
+      relativePath: `assets/sprites/pets/${stem}.png`,
+      cols: 4,
+      rows: 3,
+      frameWidthPx: 24,
+      frameHeightPx: 24,
+    },
+    col: 0,
+    row: targetRow,
+  };
 }
 
 /**
@@ -843,23 +952,9 @@ export function resolveCodexSprite(entry: CodexEntrySnapshot): SpriteSliceRef | 
   }
   if (entry.category === "pet") {
     const key = entry.spriteId || `spr_${entry.id}`;
-    const exact = KNOWN_SPRITE_MANIFESTS[key];
-    if (exact) {
-      return { sheet: exact, col: 0, row: 0 };
-    }
-    if (/^[a-zA-Z0-9_-]+$/.test(key)) {
-      const stem = key.replace(/^spr_/, "");
-      return {
-        sheet: {
-          relativePath: `assets/sprites/pets/${stem}.png`,
-          cols: 4,
-          rows: 2,
-          frameWidthPx: 24,
-          frameHeightPx: 24,
-        },
-        col: 0,
-        row: 0,
-      };
+    const petSlice = resolvePetSprite(key, 1);
+    if (petSlice) {
+      return petSlice;
     }
     const elCol = ELEMENT_TO_ORB_COL[entry.element];
     if (elCol !== null) {

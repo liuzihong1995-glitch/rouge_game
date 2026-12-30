@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_god_lingze_jade_needle",
+  "imagePath": "sprites/weapons/wpn_god_lingze_jade_needle.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 28,
+  "frameHeightPx": 18,
+  "anchor": { "x": 6, "y": 9 },
+  "element": "water",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#38BDF8",
+    "outlineColor": "#F5D042",
+    "widthPx": 22,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 16, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

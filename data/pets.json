@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "1.6.0",
+  "id": "pets",
+  "stageExpThresholds": [120, 320],
+  "synergyBonus": {
+    "cooldownMultiplier": 0.85,
+    "damageMultiplier": 1.2,
+    "effectMultiplier": 1.2
+  },
+  "pets": [
+    {
+      "id": "pet_metal_sword_spirit",
+      "name": "庚金剑灵",
+      "description": "太白剑冢孕育的先天庚金剑灵，随主御剑协战，高速斩出破甲金系剑气并强化暴击贯穿；登圣后可唤出三道穿透破甲剑雨。",
+      "element": "metal",
+      "defaultUnlocked": true,
+      "costDaoEssence": 0,
+      "spriteId": "spr_pet_metal_sword_spirit",
+      "abilityType": "sword_assist_crit",
+      "abilitySummary": "高速剑气协同补刀并附带暴击破甲；圣兽解锁三道穿透破甲剑雨。",
+      "synergySummary": "与金、土或水灵根/主法器构成同源或相生羁绊时，特技冷却 -15%、威力与效果 +20%。",
+      "followSpeedPxPerSec": 215,
+      "orbitRadiusPx": 26,
+      "stages": [
+        {
+          "stage": 1,
+          "name": "庚金幼灵",
+          "cooldownMs": 2400,
+          "damageMultiplier": 1.0,
+          "effectMultiplier": 1.0,
+          "auraRadiusPx": 140,
+          "baseDamage": 12,
+          "projectileCount": 1,
+          "scaleMultiplier": 0.9,
+          "ultimateSummary": "凝出单道高速金芒剑气协战补刀，附带轻度暴击破甲加成。"
+        },
+        {
+          "stage": 2,
+          "name": "庚金剑兽",
+          "cooldownMs": 1850,
+          "damageMultiplier": 1.45,
+          "effectMultiplier": 1.3,
+          "auraRadiusPx": 175,
+          "baseDamage": 18,
+          "projectileCount": 2,
+          "scaleMultiplier": 1.05,
+          "ultimateSummary": "双剑齐发协同斩击，暴击率与破盾威能大幅提升。"
+        },
+        {
+          "stage": 3,
+          "name": "庚金剑圣",
+          "cooldownMs": 1350,
+          "damageMultiplier": 2.0,
+          "effectMultiplier": 1.65,
+          "auraRadiusPx": 220,
+          "baseDamage": 26,
+          "projectileCount": 3,
+          "scaleMultiplier": 1.2,
+          "ultimateSummary": "圣兽终极形态：唤出三道穿透破甲剑雨齐射，高额破盾并补挂金印记。"
+        }
+      ]
+    },
+    {
+      "id": "pet_wood_vine_sprite",
+      "name": "青木藤精",
+      "description": "玄渊灵脉化形的翠青木灵，擅以生机灵藤缠绕减速附近妖傀，并在清扫秘境房间后为修士寻觅灵草回春。",
+      "element": "wood",
+      "defaultUnlocked": false,
+      "costDaoEssence": 60,
+      "spriteId": "spr_pet_wood_vine_sprite",
+      "abilityType": "vine_slow_heal",
+      "abilitySummary": "周期缠绕减速周围妖傀，清房概率回血寻药；圣兽扩大灵藤领域并稳定回春。",
+      "synergySummary": "与木、水或火灵根/主法器构成同源或相生羁绊时，特技冷却 -15%、威力与效果 +20%。",
+      "followSpeedPxPerSec": 185,
+      "orbitRadiusPx": 30,
+      "stages": [
+        {
+          "stage": 1,
+          "name": "青木芽灵",
+          "cooldownMs": 4200,
+          "damageMultiplier": 0.7,
+          "effectMultiplier": 1.0,
+          "auraRadiusPx": 88,
+          "baseDamage": 8,
+          "slowMultiplier": 0.72,
+          "healChance": 0.25,
+          "scaleMultiplier": 0.9,
+          "ultimateSummary": "释放青木藤环缠绕减速附近敌人，清房有 25% 概率回复半格气血。"
+        },
+        {
+          "stage": 2,
+          "name": "翠藤灵兽",
+          "cooldownMs": 3400,
+          "damageMultiplier": 1.1,
+          "effectMultiplier": 1.35,
+          "auraRadiusPx": 112,
+          "baseDamage": 13,
+          "slowMultiplier": 0.6,
+          "healChance": 0.45,
+          "scaleMultiplier": 1.05,
+          "ultimateSummary": "灵藤范围扩展并附挂木印记，清房回春概率提升至 45%。"
+        },
+        {
+          "stage": 3,
+          "name": "青莲圣灵",
+          "cooldownMs": 2600,
+          "damageMultiplier": 1.55,
+          "effectMultiplier": 1.75,
+          "auraRadiusPx": 144,
+          "baseDamage": 20,
+          "slowMultiplier": 0.48,
+          "healChance": 0.75,
+          "scaleMultiplier": 1.2,
+          "ultimateSummary": "圣兽终极形态：展开广域青莲灵藤光环强力减速，清房高概率稳定回春寻药。"
+        }
+      ]
+    },
+    {
+      "id": "pet_water_frost_turtle",
+      "name": "玄水灵龟",
+      "description": "背负八卦玄冰龟甲的太古水灵，绕主巡游以玄冰灵甲格挡敌方普通弹幕，并释放寒渊减速波压制近身强敌。",
+      "element": "water",
+      "defaultUnlocked": false,
+      "costDaoEssence": 75,
+      "spriteId": "spr_pet_water_frost_turtle",
+      "abilityType": "orbit_shield_slow",
+      "abilitySummary": "绕身巡游格挡敌方普通弹幕并释放寒冰减速脉冲；圣兽大幅缩短格挡冷却并附带寒渊冻波。",
+      "synergySummary": "与水、金或木灵根/主法器构成同源或相生羁绊时，特技冷却 -15%、威力与效果 +20%。",
+      "followSpeedPxPerSec": 175,
+      "orbitRadiusPx": 32,
+      "stages": [
+        {
+          "stage": 1,
+          "name": "玄水幼龟",
+          "cooldownMs": 4500,
+          "damageMultiplier": 0.65,
+          "effectMultiplier": 1.0,
+          "auraRadiusPx": 82,
+          "baseDamage": 8,
+          "slowMultiplier": 0.75,
+          "blockCooldownMs": 3600,
+          "scaleMultiplier": 0.9,
+          "ultimateSummary": "绕身巡游格挡敌方普通弹幕（3.6 秒内置冷却），周期释放寒冰减速脉冲。"
+        },
+        {
+          "stage": 2,
+          "name": "寒渊灵龟",
+          "cooldownMs": 3500,
+          "damageMultiplier": 1.05,
+          "effectMultiplier": 1.35,
+          "auraRadiusPx": 108,
+          "baseDamage": 14,
+          "slowMultiplier": 0.62,
+          "blockCooldownMs": 2400,
+          "scaleMultiplier": 1.05,
+          "ultimateSummary": "玄冰甲格挡冷却缩短至 2.4 秒，寒渊脉冲附挂水印记并显著减速妖傀。"
+        },
+        {
+          "stage": 3,
+          "name": "玄冥圣龟",
+          "cooldownMs": 2600,
+          "damageMultiplier": 1.5,
+          "effectMultiplier": 1.8,
+          "auraRadiusPx": 138,
+          "baseDamage": 22,
+          "slowMultiplier": 0.45,
+          "blockCooldownMs": 1400,
+          "scaleMultiplier": 1.2,
+          "ultimateSummary": "圣兽终极形态：1.4 秒高频玄冰格挡护主，并周期绽放广域寒渊冻结减速波。"
+        }
+      ]
+    },
+    {
+      "id": "pet_fire_spirit_crow",
+      "name": "离火灵鸦",
+      "description": "浴火重生的三足赤焰灵鸦，目光如炬可提前识破伪装宝箱怪，高速吐出追踪火羽补刀并在清房后搜寻额外补给。",
+      "element": "fire",
+      "defaultUnlocked": false,
+      "costDaoEssence": 80,
+      "spriteId": "spr_pet_fire_spirit_crow",
+      "abilityType": "homing_ember_scout",
+      "abilitySummary": "高速火羽追踪补刀、提前预警伪装宝箱怪并清房概率挖宝；圣兽解锁三连追踪焚羽。",
+      "synergySummary": "与火、木或土灵根/主法器构成同源或相生羁绊时，特技冷却 -15%、威力与效果 +20%。",
+      "followSpeedPxPerSec": 225,
+      "orbitRadiusPx": 28,
+      "stages": [
+        {
+          "stage": 1,
+          "name": "离火雏鸦",
+          "cooldownMs": 2800,
+          "damageMultiplier": 0.95,
+          "effectMultiplier": 1.0,
+          "auraRadiusPx": 150,
+          "baseDamage": 11,
+          "projectileCount": 1,
+          "supplyDropChance": 0.22,
+          "detectMimicRadiusPx": 150,
+          "scaleMultiplier": 0.9,
+          "ultimateSummary": "发射单道追踪赤焰火羽补刀，提前预警 150px 内伪装宝箱怪并概率挖出补给。"
+        },
+        {
+          "stage": 2,
+          "name": "赤焰灵鸦",
+          "cooldownMs": 2200,
+          "damageMultiplier": 1.4,
+          "effectMultiplier": 1.35,
+          "auraRadiusPx": 190,
+          "baseDamage": 16,
+          "projectileCount": 2,
+          "supplyDropChance": 0.42,
+          "detectMimicRadiusPx": 210,
+          "scaleMultiplier": 1.05,
+          "ultimateSummary": "双连追踪火羽附挂火印记，宝箱怪侦测半径扩大且清房寻宝率大幅提升。"
+        },
+        {
+          "stage": 3,
+          "name": "金乌圣鸦",
+          "cooldownMs": 1650,
+          "damageMultiplier": 1.95,
+          "effectMultiplier": 1.75,
+          "auraRadiusPx": 240,
+          "baseDamage": 24,
+          "projectileCount": 3,
+          "supplyDropChance": 0.7,
+          "detectMimicRadiusPx": 280,
+          "scaleMultiplier": 1.2,
+          "ultimateSummary": "圣兽终极形态：三足金乌齐射三连追踪焚羽，全房洞悉伪装宝箱怪并高概率寻得额外灵宝。"
+        }
+      ]
+    },
+    {
+      "id": "pet_earth_stone_golem",
+      "name": "厚土石傀",
+      "description": "秘境玄岩凝练的护主灵傀，天生聚灵磁场自动吸附散落灵石与心血补给，遇敌近身时重踏震地强力击退护主。",
+      "element": "earth",
+      "defaultUnlocked": false,
+      "costDaoEssence": 70,
+      "spriteId": "spr_pet_earth_stone_golem",
+      "abilityType": "magnet_quake_knockback",
+      "abilitySummary": "自动磁吸散落灵石与补给并震地击退贴身敌人；圣兽解锁大范围灵脉磁吸与震岳护主。",
+      "synergySummary": "与土、火或金灵根/主法器构成同源或相生羁绊时，特技冷却 -15%、威力与效果 +20%。",
+      "followSpeedPxPerSec": 170,
+      "orbitRadiusPx": 26,
+      "stages": [
+        {
+          "stage": 1,
+          "name": "厚土幼傀",
+          "cooldownMs": 3800,
+          "damageMultiplier": 0.85,
+          "effectMultiplier": 1.0,
+          "auraRadiusPx": 76,
+          "baseDamage": 10,
+          "knockbackPxPerSec": 180,
+          "magnetRadiusPx": 110,
+          "scaleMultiplier": 0.9,
+          "ultimateSummary": "110px 范围自动磁吸散落灵石与拾取物，周期震地击退贴身妖傀。"
+        },
+        {
+          "stage": 2,
+          "name": "玄岩灵傀",
+          "cooldownMs": 3000,
+          "damageMultiplier": 1.3,
+          "effectMultiplier": 1.4,
+          "auraRadiusPx": 102,
+          "baseDamage": 16,
+          "knockbackPxPerSec": 250,
+          "magnetRadiusPx": 165,
+          "scaleMultiplier": 1.05,
+          "ultimateSummary": "灵脉磁吸扩展至 165px，重踏震地附挂土印记并显著提升击退护主力道。"
+        },
+        {
+          "stage": 3,
+          "name": "镇岳圣傀",
+          "cooldownMs": 2200,
+          "damageMultiplier": 1.85,
+          "effectMultiplier": 1.85,
+          "auraRadiusPx": 136,
+          "baseDamage": 25,
+          "knockbackPxPerSec": 340,
+          "magnetRadiusPx": 240,
+          "scaleMultiplier": 1.2,
+          "ultimateSummary": "圣兽终极形态：开启 240px 大范围灵脉磁吸，重岳震地轰飞贴身强敌并重创护盾。"
+        }
+      ]
+    }
+  ]
+}

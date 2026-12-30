@@ -6,6 +6,7 @@ import type {
   GamePhase,
   HubCharacterOption,
   HubNpcBlessingSnapshot,
+  HubPetOption,
   HubStateSnapshot,
   MetaUnlockCategory,
   MetaUnlockOption,
@@ -35,6 +36,7 @@ import {
   resolveCodexSprite,
   resolveMetaUnlockSprite,
   resolveNpcOrEncounterIcon,
+  resolvePetSprite,
   resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
   type HudSpritePreloader,
@@ -102,6 +104,32 @@ interface NpcBlessingCardNode {
   spriteKey: string;
   rescued: boolean | null;
   selected: boolean | null;
+}
+
+type PetCardVisualState = "selected" | "unlocked" | "affordable" | "locked";
+
+interface PetCardNode {
+  readonly cardEl: HTMLButtonElement;
+  readonly portraitEl: HTMLSpanElement;
+  readonly portraitFallbackEl: HTMLSpanElement;
+  readonly elBadgeEl: HTMLSpanElement;
+  readonly elIconEl: HTMLSpanElement;
+  readonly elFallbackEl: HTMLSpanElement;
+  readonly elLabelEl: HTMLSpanElement;
+  readonly nameEl: HTMLDivElement;
+  readonly stateBadgeEl: HTMLSpanElement;
+  readonly abilityEl: HTMLDivElement;
+  readonly stagesEl: HTMLDivElement;
+  readonly onClick: () => void;
+  unwatchPortrait: (() => void) | null;
+  id: string;
+  name: string;
+  element: WuXingElement | null;
+  spriteId: string;
+  costDaoEssence: number;
+  abilitySummary: string;
+  stagesText: string;
+  state: PetCardVisualState | null;
 }
 
 interface MetaUnlockCardNode {
@@ -223,7 +251,7 @@ const HUB_TAB_SPECS: ReadonlyArray<{
   readonly defaultSub: string;
   readonly hasBadge?: boolean;
 }> = [
-  { id: "expedition", label: "出征点将", defaultSub: "修士 · 赐福" },
+  { id: "expedition", label: "出征点将", defaultSub: "修士 · 灵宠 · 赐福" },
   { id: "vault", label: "宗门宝库", defaultSub: "0/0" },
   { id: "codex", label: "万象图鉴", defaultSub: "0/0" },
   { id: "achievements", label: "成就殿堂", defaultSub: "0/0", hasBadge: true },
@@ -282,6 +310,11 @@ export class HubOverlayController {
   private readonly npcGridEl: HTMLDivElement;
   private readonly npcEmptyEl: HTMLDivElement;
   private readonly npcCountEl: HTMLSpanElement;
+  private readonly petSectionEl: HTMLElement;
+  private readonly petGridEl: HTMLDivElement;
+  private readonly petEmptyEl: HTMLDivElement;
+  private readonly petCountEl: HTMLSpanElement;
+  private readonly petClearBtnEl: HTMLButtonElement;
 
   // Tab 2: Sect Vault
   private readonly vaultListEl: HTMLDivElement;
@@ -311,6 +344,7 @@ export class HubOverlayController {
   // Pools
   private readonly characterPool: CharacterCardNode[] = [];
   private readonly npcPool: NpcBlessingCardNode[] = [];
+  private readonly petPool: PetCardNode[] = [];
   private readonly unlockPool: MetaUnlockCardNode[] = [];
   private readonly codexPool: CodexCardNode[] = [];
   private readonly achievementPool: AchievementCardNode[] = [];
@@ -320,6 +354,7 @@ export class HubOverlayController {
   private readonly onMuteClick: () => void;
   private readonly onStartRunClick: () => void;
   private readonly onStartTrainingClick: () => void;
+  private readonly onClearPetClick: () => void;
   private readonly unwatchOrnaments: () => void;
   private readonly unwatchWuXing: () => void;
   private readonly unwatchDummyProp: () => void;
@@ -338,6 +373,9 @@ export class HubOverlayController {
   private lastStartEnabled: boolean | null = null;
   private lastVaultProgress = "";
   private lastNpcProgress = "";
+  private lastPetSectionVisible: boolean | null = null;
+  private lastPetProgress = "";
+  private lastPetHasSelected: boolean | null = null;
   private lastRunMode: RunMode | null = null;
   private lastEndlessBestFloor = -1;
   private lastDailyDateKey = "";
@@ -777,7 +815,57 @@ export class HubOverlayController {
     npcSection.append(npcHeader, this.npcGridEl, this.npcEmptyEl);
 
     expGridEl.append(rosterSection, npcSection);
-    expScroll.append(modeSectionEl, expGridEl);
+
+    // V13-UI-01: Five-Element Spirit Pet Contract Zone (五行灵宠契约区)
+    this.petSectionEl = doc.createElement("section");
+    this.petSectionEl.className = "rg-panel rg-hub-column rg-hub-pet-section";
+    this.petSectionEl.dataset.visible = "false";
+    this.petSectionEl.setAttribute("aria-label", "五行灵宠契约区");
+    attachCorners(this.petSectionEl);
+
+    const petHeader = doc.createElement("div");
+    petHeader.className = "rg-hub-col-header rg-hub-pet-header";
+
+    const petTitleGroup = doc.createElement("div");
+    petTitleGroup.className = "rg-hub-pet-title-group";
+
+    const petTitle = doc.createElement("h2");
+    petTitle.className = "rg-hub-col-title";
+    petTitle.textContent = "五行灵宠契约";
+
+    this.petCountEl = doc.createElement("span");
+    this.petCountEl.className = "rg-hub-col-hint";
+    this.petCountEl.textContent = "全角色通用 · 局内共享修为三阶进化";
+
+    petTitleGroup.append(petTitle, this.petCountEl);
+
+    this.petClearBtnEl = doc.createElement("button");
+    this.petClearBtnEl.type = "button";
+    this.petClearBtnEl.className = "rg-hub-pet-clear-btn";
+    this.petClearBtnEl.dataset.visible = "false";
+    this.petClearBtnEl.textContent = "暂不随行";
+    this.petClearBtnEl.title = "取消当前随行灵宠（空手独行）";
+
+    this.onClearPetClick = () => {
+      this.callbacks.onSelectPet?.(null);
+    };
+    this.petClearBtnEl.addEventListener("click", this.onClearPetClick);
+
+    petHeader.append(petTitleGroup, this.petClearBtnEl);
+
+    this.petGridEl = doc.createElement("div");
+    this.petGridEl.className = "rg-hub-pet-grid";
+    this.petGridEl.setAttribute("role", "list");
+    this.petGridEl.setAttribute("aria-label", "五行灵宠列表");
+
+    this.petEmptyEl = doc.createElement("div");
+    this.petEmptyEl.className = "rg-hub-empty-tip";
+    this.petEmptyEl.dataset.visible = "true";
+    this.petEmptyEl.textContent = "五行灵宠名录汇聚中…";
+
+    this.petSectionEl.append(petHeader, this.petGridEl, this.petEmptyEl);
+
+    expScroll.append(modeSectionEl, expGridEl, this.petSectionEl);
     expeditionPanel.appendChild(expScroll);
 
     // ==================== TAB 2: Sect Vault (宗门宝库) ====================
@@ -1074,7 +1162,8 @@ export class HubOverlayController {
       this.updateTrueEndingSeal(0);
       this.updateRunModeSection(null, []);
       this.updateHubNpcs([]);
-      this.updateCharacters([], "", "standard", null);
+      this.updateHubPets([], null);
+      this.updateCharacters([], "", "standard", null, null);
       this.updateMetaUnlocks([]);
       this.updateCodex([]);
       this.updateAchievements([], 0);
@@ -1110,10 +1199,26 @@ export class HubOverlayController {
     const activeMode: RunMode = hub.selectedRunMode ?? "standard";
     const npcs = hub.hubNpcs ?? [];
     const activeBlessing = npcs.find((n) => n.rescued && n.selected) ?? null;
+    const pets = hub.pets ?? [];
+    const resolvedSelectedPetId =
+      hub.selectedPetId !== undefined
+        ? hub.selectedPetId
+        : (pets.find((p) => p.unlocked && p.selected)?.id ?? null);
+    const activePetOption =
+      resolvedSelectedPetId !== null
+        ? (pets.find((p) => p.id === resolvedSelectedPetId && p.unlocked) ?? null)
+        : null;
 
     this.updateRunModeSection(hub, hub.characters);
     this.updateHubNpcs(npcs);
-    this.updateCharacters(hub.characters, hub.selectedCharacterId, activeMode, activeBlessing);
+    this.updateHubPets(pets, resolvedSelectedPetId);
+    this.updateCharacters(
+      hub.characters,
+      hub.selectedCharacterId,
+      activeMode,
+      activeBlessing,
+      activePetOption ? activePetOption.name : null,
+    );
     this.updateMetaUnlocks(hub.metaUnlocks);
     this.updateCodex(hub.codexEntries ?? []);
 
@@ -1135,6 +1240,7 @@ export class HubOverlayController {
     this.muteBtnEl.removeEventListener("click", this.onMuteClick);
     this.startRunBtnEl.removeEventListener("click", this.onStartRunClick);
     this.trainingBtnEl.removeEventListener("click", this.onStartTrainingClick);
+    this.petClearBtnEl.removeEventListener("click", this.onClearPetClick);
     this.unwatchOrnaments();
     this.unwatchWuXing();
     this.unwatchDummyProp();
@@ -1167,6 +1273,15 @@ export class HubOverlayController {
       }
     }
     this.npcPool.length = 0;
+
+    for (const node of this.petPool) {
+      node.cardEl.removeEventListener("click", node.onClick);
+      if (node.unwatchPortrait) {
+        node.unwatchPortrait();
+        node.unwatchPortrait = null;
+      }
+    }
+    this.petPool.length = 0;
 
     for (const node of this.unlockPool) {
       node.cardEl.removeEventListener("click", node.onClick);
@@ -1705,11 +1820,300 @@ export class HubOverlayController {
     return node;
   }
 
+  private updateHubPets(
+    pets: ReadonlyArray<HubPetOption>,
+    selectedPetId: string | null,
+  ): void {
+    const visible = pets.length > 0;
+    if (visible !== this.lastPetSectionVisible) {
+      this.lastPetSectionVisible = visible;
+      this.petSectionEl.dataset.visible = visible ? "true" : "false";
+    }
+
+    const emptyVisible = pets.length === 0 ? "true" : "false";
+    if (this.petEmptyEl.dataset.visible !== emptyVisible) {
+      this.petEmptyEl.dataset.visible = emptyVisible;
+    }
+
+    if (!visible) {
+      while (this.petPool.length > 0) {
+        const popped = this.petPool.pop()!;
+        popped.cardEl.removeEventListener("click", popped.onClick);
+        if (popped.unwatchPortrait) {
+          popped.unwatchPortrait();
+          popped.unwatchPortrait = null;
+        }
+        this.wuxingIconEls.delete(popped.elIconEl);
+        popped.cardEl.remove();
+      }
+      if (this.lastPetHasSelected !== false) {
+        this.lastPetHasSelected = false;
+        this.petClearBtnEl.dataset.visible = "false";
+      }
+      return;
+    }
+
+    let unlockedCount = 0;
+    let selectedPetName = "";
+    for (const p of pets) {
+      if (p.unlocked) {
+        unlockedCount += 1;
+        if (p.selected || (selectedPetId !== null && p.id === selectedPetId)) {
+          selectedPetName = p.name;
+        }
+      }
+    }
+
+    const hasSelected = selectedPetName.length > 0;
+    if (hasSelected !== this.lastPetHasSelected) {
+      this.lastPetHasSelected = hasSelected;
+      this.petClearBtnEl.dataset.visible = hasSelected ? "true" : "false";
+    }
+
+    const progressText = hasSelected
+      ? `已契约 ${unlockedCount}/${pets.length} · 随行：${selectedPetName}`
+      : `已契约 ${unlockedCount}/${pets.length} · 当前不携带`;
+    if (progressText !== this.lastPetProgress) {
+      this.lastPetProgress = progressText;
+      this.petCountEl.textContent = progressText;
+    }
+
+    while (this.petPool.length < pets.length) {
+      const node = this.createPetCardNode();
+      this.petGridEl.appendChild(node.cardEl);
+      this.petPool.push(node);
+    }
+
+    while (this.petPool.length > pets.length) {
+      const popped = this.petPool.pop()!;
+      popped.cardEl.removeEventListener("click", popped.onClick);
+      if (popped.unwatchPortrait) {
+        popped.unwatchPortrait();
+        popped.unwatchPortrait = null;
+      }
+      this.wuxingIconEls.delete(popped.elIconEl);
+      popped.cardEl.remove();
+    }
+
+    for (let i = 0; i < pets.length; i++) {
+      const pet = pets[i]!;
+      const node = this.petPool[i]!;
+
+      if (pet.id !== node.id) {
+        node.id = pet.id;
+        node.cardEl.dataset.petId = pet.id;
+      }
+
+      if (pet.name !== node.name) {
+        node.name = pet.name;
+        node.nameEl.textContent = pet.name;
+        node.portraitFallbackEl.textContent =
+          pet.name.length > 0 ? pet.name.slice(0, 1) : "宠";
+      }
+
+      if (pet.element !== node.element) {
+        node.element = pet.element;
+        const theme = WUXING_THEMES[pet.element];
+        node.cardEl.dataset.element = pet.element;
+        node.cardEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+        node.cardEl.style.setProperty("--rg-el-dark", theme.darkColor);
+        node.elBadgeEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+        node.elFallbackEl.textContent = theme.shortLabel;
+        node.elLabelEl.textContent = theme.label;
+        if (theme.spriteCol !== null) {
+          node.elIconEl.dataset.hasSprite = "true";
+          applySpriteSlice(node.elIconEl, UI_SPRITE_SHEETS.wuxing, theme.spriteCol, 0);
+          if (this.wuxingLoaded) {
+            node.elIconEl.classList.add("rg-spr-loaded");
+          } else {
+            node.elIconEl.classList.remove("rg-spr-loaded");
+          }
+        } else {
+          node.elIconEl.dataset.hasSprite = "false";
+          node.elIconEl.style.backgroundImage = "";
+          node.elIconEl.classList.remove("rg-spr-loaded");
+        }
+      }
+
+      if (pet.spriteId !== node.spriteId) {
+        node.spriteId = pet.spriteId;
+        if (node.unwatchPortrait) {
+          node.unwatchPortrait();
+          node.unwatchPortrait = null;
+        }
+        node.portraitEl.classList.remove("rg-spr-loaded");
+        const slice = resolvePetSprite(pet.spriteId || `spr_${pet.id}`, 1);
+        if (slice) {
+          applySpriteSlice(node.portraitEl, slice.sheet, slice.col, slice.row);
+          node.unwatchPortrait = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+            if (ok && node.spriteId === pet.spriteId && !this.disposed) {
+              node.portraitEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.portraitEl.style.backgroundImage = "";
+        }
+      }
+
+      if (pet.abilitySummary !== node.abilitySummary) {
+        node.abilitySummary = pet.abilitySummary;
+        node.abilityEl.textContent = pet.abilitySummary;
+      }
+
+      const stagesText = `三阶演化：${pet.stageNames[0]} → ${pet.stageNames[1]} → ${pet.stageNames[2]}`;
+      if (stagesText !== node.stagesText) {
+        node.stagesText = stagesText;
+        node.stagesEl.textContent = stagesText;
+      }
+
+      const isSelected =
+        pet.unlocked &&
+        (pet.selected || (selectedPetId !== null && pet.id === selectedPetId));
+      const nextState: PetCardVisualState = pet.unlocked
+        ? isSelected
+          ? "selected"
+          : "unlocked"
+        : pet.canAfford
+          ? "affordable"
+          : "locked";
+      const safeCost = Math.max(0, Math.floor(pet.costDaoEssence));
+
+      if (nextState !== node.state || safeCost !== node.costDaoEssence) {
+        node.state = nextState;
+        node.costDaoEssence = safeCost;
+        node.cardEl.dataset.state = nextState;
+        node.cardEl.dataset.unlocked = pet.unlocked ? "true" : "false";
+        node.cardEl.dataset.selected = isSelected ? "true" : "false";
+        node.cardEl.disabled = nextState === "locked";
+        node.cardEl.setAttribute("aria-pressed", isSelected ? "true" : "false");
+
+        if (nextState === "selected") {
+          node.stateBadgeEl.textContent = "随行出战";
+          node.cardEl.title = `当前随行灵宠：${pet.name}（再次点击取消随行）`;
+        } else if (nextState === "unlocked") {
+          node.stateBadgeEl.textContent = "点击随行";
+          node.cardEl.title = `点击携带「${pet.name}」随行出征`;
+        } else if (nextState === "affordable") {
+          node.stateBadgeEl.textContent = `契约 · ${safeCost} 道源`;
+          node.cardEl.title = `消耗 ${safeCost} 道源领养五行灵宠「${pet.name}」`;
+        } else {
+          node.stateBadgeEl.textContent = `需 ${safeCost} 道源`;
+          node.cardEl.title = `道源不足，需要 ${safeCost} 道源领养「${pet.name}」`;
+        }
+      }
+    }
+  }
+
+  private createPetCardNode(): PetCardNode {
+    const cardEl = this.doc.createElement("button");
+    cardEl.type = "button";
+    cardEl.className = "rg-hub-pet-card";
+    cardEl.setAttribute("role", "listitem");
+    cardEl.dataset.state = "locked";
+    cardEl.dataset.unlocked = "false";
+    cardEl.dataset.selected = "false";
+
+    const topRow = this.doc.createElement("div");
+    topRow.className = "rg-hub-pet-top";
+
+    const portraitBox = this.doc.createElement("div");
+    portraitBox.className = "rg-hub-pet-portrait-box";
+
+    const portraitEl = this.doc.createElement("span");
+    portraitEl.className = "rg-spr rg-hub-pet-portrait";
+    const portraitFallbackEl = this.doc.createElement("span");
+    portraitFallbackEl.className = "rg-spr-fallback";
+    portraitFallbackEl.textContent = "宠";
+    portraitEl.appendChild(portraitFallbackEl);
+    portraitBox.appendChild(portraitEl);
+
+    const headMeta = this.doc.createElement("div");
+    headMeta.className = "rg-hub-pet-head";
+
+    const titleLine = this.doc.createElement("div");
+    titleLine.className = "rg-hub-pet-title-line";
+
+    const nameEl = this.doc.createElement("div");
+    nameEl.className = "rg-hub-pet-name";
+
+    const stateBadgeEl = this.doc.createElement("span");
+    stateBadgeEl.className = "rg-hub-pet-state";
+
+    titleLine.append(nameEl, stateBadgeEl);
+
+    const elBadgeEl = this.doc.createElement("span");
+    elBadgeEl.className = "rg-hub-root-badge rg-hub-pet-el-badge";
+
+    const elIconEl = this.doc.createElement("span");
+    elIconEl.className = "rg-spr rg-hub-root-icon";
+    const elFallbackEl = this.doc.createElement("span");
+    elFallbackEl.className = "rg-spr-fallback";
+    elIconEl.appendChild(elFallbackEl);
+    this.wuxingIconEls.add(elIconEl);
+
+    const elLabelEl = this.doc.createElement("span");
+    elLabelEl.className = "rg-hub-root-text";
+
+    elBadgeEl.append(elIconEl, elLabelEl);
+
+    headMeta.append(titleLine, elBadgeEl);
+    topRow.append(portraitBox, headMeta);
+
+    const abilityEl = this.doc.createElement("div");
+    abilityEl.className = "rg-hub-pet-ability";
+
+    const stagesEl = this.doc.createElement("div");
+    stagesEl.className = "rg-hub-pet-stages";
+
+    cardEl.append(topRow, abilityEl, stagesEl);
+
+    const node: PetCardNode = {
+      cardEl,
+      portraitEl,
+      portraitFallbackEl,
+      elBadgeEl,
+      elIconEl,
+      elFallbackEl,
+      elLabelEl,
+      nameEl,
+      stateBadgeEl,
+      abilityEl,
+      stagesEl,
+      onClick: () => {
+        if (!node.id || node.state === "locked" || node.state === null) {
+          return;
+        }
+        if (node.state === "affordable") {
+          this.callbacks.onUnlockPet?.(node.id);
+          return;
+        }
+        if (node.state === "selected") {
+          this.callbacks.onSelectPet?.(null);
+          return;
+        }
+        this.callbacks.onSelectPet?.(node.id);
+      },
+      unwatchPortrait: null,
+      id: "",
+      name: "",
+      element: null,
+      spriteId: "",
+      costDaoEssence: -1,
+      abilitySummary: "",
+      stagesText: "",
+      state: null,
+    };
+
+    cardEl.addEventListener("click", node.onClick);
+    return node;
+  }
+
   private updateCharacters(
     characters: ReadonlyArray<HubCharacterOption>,
     selectedCharacterId: string,
     selectedRunMode: RunMode,
     activeBlessing: HubNpcBlessingSnapshot | null,
+    selectedPetName: string | null,
   ): void {
     const emptyVisible = characters.length === 0 ? "true" : "false";
     if (this.rosterEmptyEl.dataset.visible !== emptyVisible) {
@@ -1840,10 +2244,11 @@ export class HubOverlayController {
 
     const canStart = selectedChar !== null && selectedChar.unlocked;
     const modeLabel = RUN_MODE_META[selectedRunMode].label;
+    const petPart = selectedPetName ? ` · 灵宠：${selectedPetName}` : "";
     const blessingPart = activeBlessing ? ` · 赐福：${activeBlessing.blessingName}` : "";
     const summaryName = selectedChar ? selectedChar.name : "未选择修士";
     const summaryMeta = selectedChar
-      ? `${modeLabel} · ${selectedChar.sectTitle} · ${selectedChar.starterWeaponName}${blessingPart}`
+      ? `${modeLabel} · ${selectedChar.sectTitle} · ${selectedChar.starterWeaponName}${petPart}${blessingPart}`
       : `${modeLabel} · 请先选择一名已解锁修士`;
 
     if (summaryName !== this.lastSelectedSummary) {
@@ -2283,7 +2688,9 @@ export class HubOverlayController {
         ? entry.summary
         : isSecretBoss
           ? "隐藏终极妖尊 · 尚未遭遇，待入太初混沌渊探寻收录。"
-          : "尚未遭遇，待入秘境探寻收录。";
+          : entry.category === "pet"
+            ? "尚未契约，待于宗门大厅灵宠契约区领养或随行出战收录。"
+            : "尚未遭遇，待入秘境探寻收录。";
       if (summaryText !== node.summaryText) {
         node.summaryText = summaryText;
         node.summaryEl.textContent = summaryText;

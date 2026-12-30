@@ -241,6 +241,30 @@
       "spriteId": "spr_ui_npcs_and_achievements",
       "hidden": true,
       "sortOrder": 20
+    },
+    {
+      "id": "ach_pet_saint_stage",
+      "name": "灵宠登圣",
+      "description": "单局内将任意随行五行灵宠培养进化至第 3 阶「圣兽」形态 1 次。",
+      "category": "progression",
+      "rewardDaoEssence": 50,
+      "metricKey": "pet_evolutions",
+      "targetValue": 1,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "hidden": false,
+      "sortOrder": 21
+    },
+    {
+      "id": "ach_god_weapon_fused",
+      "name": "绝世神兵出世",
+      "description": "在九霄炼器炉成功熔炼双法器，飞升铸就 1 件金品双元素绝世神兵。",
+      "category": "wuxing",
+      "rewardDaoEssence": 60,
+      "metricKey": "god_weapons_fused",
+      "targetValue": 1,
+      "spriteId": "spr_ui_npcs_and_achievements",
+      "hidden": false,
+      "sortOrder": 22
     }
   ]
 }

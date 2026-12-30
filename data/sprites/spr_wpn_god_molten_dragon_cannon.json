@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_god_molten_dragon_cannon",
+  "imagePath": "sprites/weapons/wpn_god_molten_dragon_cannon.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 32,
+  "frameHeightPx": 16,
+  "anchor": { "x": 7, "y": 8 },
+  "element": "earth",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "rect",
+    "fillColor": "#D99B38",
+    "outlineColor": "#F5D042",
+    "widthPx": 26,
+    "heightPx": 10
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 16, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

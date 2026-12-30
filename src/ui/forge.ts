@@ -1,4 +1,5 @@
 import type {
+  ForgeFusionOptionSnapshot,
   ForgeOptionKind,
   ForgeOptionSnapshot,
   ForgeStateSnapshot,
@@ -11,6 +12,7 @@ import {
   applySpriteSlice,
   ELEMENT_TO_ORB_COL,
   resolveForgeOptionIcon,
+  resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
   type HudSpritePreloader,
 } from "./sprites.js";
@@ -38,6 +40,41 @@ interface ForgeOptionCardNode {
   costCoins: number;
   canAfford: boolean | null;
   applied: boolean | null;
+  spriteKey: string;
+}
+
+interface ForgeFusionCardNode {
+  readonly buttonEl: HTMLButtonElement;
+  readonly ingFirstEl: HTMLSpanElement;
+  readonly ingSecondEl: HTMLSpanElement;
+  readonly ingStatusEl: HTMLSpanElement;
+  readonly iconEl: HTMLSpanElement;
+  readonly iconFallbackEl: HTMLSpanElement;
+  readonly nameEl: HTMLDivElement;
+  readonly primaryBadgeEl: HTMLSpanElement;
+  readonly primaryIconEl: HTMLSpanElement;
+  readonly primaryFallbackEl: HTMLSpanElement;
+  readonly primaryLabelEl: HTMLSpanElement;
+  readonly secondaryBadgeEl: HTMLSpanElement;
+  readonly secondaryIconEl: HTMLSpanElement;
+  readonly secondaryFallbackEl: HTMLSpanElement;
+  readonly secondaryLabelEl: HTMLSpanElement;
+  readonly costEl: HTMLSpanElement;
+  readonly descEl: HTMLDivElement;
+  readonly ctaEl: HTMLDivElement;
+  readonly onClick: () => void;
+  unwatchIcon: (() => void) | null;
+  recipeId: string;
+  resultWeaponId: string;
+  resultWeaponName: string;
+  primaryElement: WuXingElement | null;
+  secondaryElement: WuXingElement | null;
+  ingredientsKey: string;
+  description: string;
+  costCoins: number;
+  canAfford: boolean | null;
+  hasIngredients: boolean | null;
+  alreadyForged: boolean | null;
   spriteKey: string;
 }
 
@@ -69,6 +106,9 @@ export class ForgeOverlayController {
   private readonly coinsValEl: HTMLSpanElement;
   private readonly affixesListEl: HTMLDivElement;
   private readonly optionsGridEl: HTMLDivElement;
+  private readonly fusionSectionEl: HTMLElement;
+  private readonly fusionCountEl: HTMLSpanElement;
+  private readonly fusionGridEl: HTMLDivElement;
   private readonly optionsEmptyEl: HTMLDivElement;
   private readonly footerHintEl: HTMLDivElement;
   private readonly rerollBtnEl: HTMLButtonElement;
@@ -76,6 +116,7 @@ export class ForgeOverlayController {
   private readonly closeBtnEl: HTMLButtonElement;
 
   private readonly cardPool: ForgeOptionCardNode[] = [];
+  private readonly fusionPool: ForgeFusionCardNode[] = [];
   private readonly wuxingIconEls = new Set<HTMLElement>();
   private readonly orbIconEls = new Set<HTMLElement>();
   private readonly resourceIconEls: HTMLElement[] = [];
@@ -100,6 +141,8 @@ export class ForgeOverlayController {
   private lastRerollCost = -1;
   private lastRerollAffordable: boolean | null = null;
   private lastOptionsEmpty: boolean | null = null;
+  private lastFusionVisible: boolean | null = null;
+  private lastFusionCountText = "";
   private disposed = false;
 
   public constructor(
@@ -230,9 +273,49 @@ export class ForgeOverlayController {
     affixBar.append(affixTitle, this.affixesListEl);
     headerPanel.append(headerTop, affixBar);
 
-    // ==================== Middle Horizontal Forge Option Cards ====================
+    // ==================== Middle Scrollable Forge Options & God Weapon Fusion ====================
     const optionsWrap = doc.createElement("div");
     optionsWrap.className = "rg-forge-options-wrap";
+
+    // V13-UI-01: Molten-Gold God Weapon Fusion Zone (visible when fusionOptions non-empty)
+    this.fusionSectionEl = doc.createElement("section");
+    this.fusionSectionEl.className = "rg-panel rg-forge-fusion-section";
+    this.fusionSectionEl.dataset.visible = "false";
+    this.fusionSectionEl.setAttribute("aria-label", "绝世神兵融合专区");
+    attachCorners(this.fusionSectionEl);
+
+    const fusionHeader = doc.createElement("div");
+    fusionHeader.className = "rg-forge-fusion-header";
+
+    const fusionTitleGroup = doc.createElement("div");
+    fusionTitleGroup.className = "rg-forge-fusion-title-group";
+
+    const fusionEmblem = doc.createElement("span");
+    fusionEmblem.className = "rg-forge-fusion-emblem";
+    fusionEmblem.textContent = "仙";
+
+    const fusionTitle = doc.createElement("h3");
+    fusionTitle.className = "rg-forge-fusion-title";
+    fusionTitle.textContent = "绝世神兵融合";
+
+    const fusionSub = doc.createElement("span");
+    fusionSub.className = "rg-forge-fusion-sub";
+    fusionSub.textContent = "双法器熔炼飞升 · 继承最高淬炼词条 · 自触发双元素反应";
+
+    fusionTitleGroup.append(fusionEmblem, fusionTitle, fusionSub);
+
+    this.fusionCountEl = doc.createElement("span");
+    this.fusionCountEl.className = "rg-forge-fusion-count";
+    this.fusionCountEl.textContent = "0 配方";
+
+    fusionHeader.append(fusionTitleGroup, this.fusionCountEl);
+
+    this.fusionGridEl = doc.createElement("div");
+    this.fusionGridEl.className = "rg-forge-fusion-grid";
+    this.fusionGridEl.setAttribute("role", "list");
+    this.fusionGridEl.setAttribute("aria-label", "绝世神兵融合配方");
+
+    this.fusionSectionEl.append(fusionHeader, this.fusionGridEl);
 
     this.optionsGridEl = doc.createElement("div");
     this.optionsGridEl.className = "rg-forge-options";
@@ -244,7 +327,7 @@ export class ForgeOverlayController {
     this.optionsEmptyEl.dataset.visible = "false";
     this.optionsEmptyEl.textContent = "当前炉火暂无可淬炼条目，可重燃炉火或离炉继续。";
 
-    optionsWrap.append(this.optionsGridEl, this.optionsEmptyEl);
+    optionsWrap.append(this.fusionSectionEl, this.optionsGridEl, this.optionsEmptyEl);
 
     // ==================== Bottom Action Bar ====================
     const footerPanel = doc.createElement("footer");
@@ -474,7 +557,9 @@ export class ForgeOverlayController {
         : `灵石不足（需要 ${safeRerollCost} 灵石）`;
     }
 
-    this.syncOptions(forge.options);
+    const fusionOptions = forge.fusionOptions ?? [];
+    this.syncFusionOptions(fusionOptions, forge.weaponId);
+    this.syncOptions(forge.options, fusionOptions.length > 0);
   }
 
   public dispose(): void {
@@ -498,12 +583,388 @@ export class ForgeOverlayController {
       }
     }
     this.cardPool.length = 0;
+
+    for (const node of this.fusionPool) {
+      node.buttonEl.removeEventListener("click", node.onClick);
+      if (node.unwatchIcon) {
+        node.unwatchIcon();
+        node.unwatchIcon = null;
+      }
+    }
+    this.fusionPool.length = 0;
+
     this.wuxingIconEls.clear();
     this.orbIconEls.clear();
   }
 
-  private syncOptions(options: ReadonlyArray<ForgeOptionSnapshot>): void {
-    const isEmpty = options.length === 0;
+  private syncFusionOptions(
+    fusionOptions: ReadonlyArray<ForgeFusionOptionSnapshot>,
+    currentWeaponId: string,
+  ): void {
+    const visible = fusionOptions.length > 0;
+    if (visible !== this.lastFusionVisible) {
+      this.lastFusionVisible = visible;
+      this.fusionSectionEl.dataset.visible = visible ? "true" : "false";
+    }
+
+    if (!visible) {
+      while (this.fusionPool.length > 0) {
+        const popped = this.fusionPool.pop()!;
+        popped.buttonEl.removeEventListener("click", popped.onClick);
+        if (popped.unwatchIcon) {
+          popped.unwatchIcon();
+          popped.unwatchIcon = null;
+        }
+        this.wuxingIconEls.delete(popped.primaryIconEl);
+        this.wuxingIconEls.delete(popped.secondaryIconEl);
+        popped.buttonEl.remove();
+      }
+      return;
+    }
+
+    let readyCount = 0;
+    for (const opt of fusionOptions) {
+      if (opt.hasIngredients && opt.canAfford) {
+        readyCount += 1;
+      }
+    }
+    const countText =
+      readyCount > 0
+        ? `可熔炼 ${readyCount} / ${fusionOptions.length}`
+        : `共 ${fusionOptions.length} 条神兵配方`;
+    if (countText !== this.lastFusionCountText) {
+      this.lastFusionCountText = countText;
+      this.fusionCountEl.textContent = countText;
+    }
+
+    while (this.fusionPool.length < fusionOptions.length) {
+      const node = this.createFusionCardNode();
+      this.fusionGridEl.appendChild(node.buttonEl);
+      this.fusionPool.push(node);
+    }
+
+    while (this.fusionPool.length > fusionOptions.length) {
+      const popped = this.fusionPool.pop()!;
+      popped.buttonEl.removeEventListener("click", popped.onClick);
+      if (popped.unwatchIcon) {
+        popped.unwatchIcon();
+        popped.unwatchIcon = null;
+      }
+      this.wuxingIconEls.delete(popped.primaryIconEl);
+      this.wuxingIconEls.delete(popped.secondaryIconEl);
+      popped.buttonEl.remove();
+    }
+
+    for (let i = 0; i < fusionOptions.length; i++) {
+      const opt = fusionOptions[i]!;
+      const node = this.fusionPool[i]!;
+
+      if (opt.recipeId !== node.recipeId) {
+        node.recipeId = opt.recipeId;
+        node.buttonEl.dataset.recipeId = opt.recipeId;
+      }
+
+      if (
+        opt.resultWeaponId !== node.resultWeaponId ||
+        opt.resultWeaponName !== node.resultWeaponName
+      ) {
+        node.resultWeaponId = opt.resultWeaponId;
+        node.resultWeaponName = opt.resultWeaponName;
+        node.buttonEl.dataset.resultWeaponId = opt.resultWeaponId;
+        node.nameEl.textContent = opt.resultWeaponName;
+        node.iconFallbackEl.textContent =
+          opt.resultWeaponName.length > 0 ? opt.resultWeaponName.slice(0, 1) : "神";
+        node.buttonEl.setAttribute("aria-label", `绝世神兵融合：${opt.resultWeaponName}`);
+      }
+
+      if (opt.primaryElement !== node.primaryElement) {
+        node.primaryElement = opt.primaryElement;
+        this.applyElementBadge(
+          node.primaryBadgeEl,
+          node.primaryIconEl,
+          node.primaryFallbackEl,
+          node.primaryLabelEl,
+          opt.primaryElement,
+          "主",
+        );
+      }
+
+      if (opt.secondaryElement !== node.secondaryElement) {
+        node.secondaryElement = opt.secondaryElement;
+        this.applyElementBadge(
+          node.secondaryBadgeEl,
+          node.secondaryIconEl,
+          node.secondaryFallbackEl,
+          node.secondaryLabelEl,
+          opt.secondaryElement,
+          "副",
+        );
+      }
+
+      const ingredientsKey = `${opt.ingredientWeaponNames[0]}|${opt.ingredientWeaponNames[1]}|${opt.hasIngredients ? 1 : 0}`;
+      if (ingredientsKey !== node.ingredientsKey) {
+        node.ingredientsKey = ingredientsKey;
+        node.ingFirstEl.textContent = opt.ingredientWeaponNames[0];
+        node.ingSecondEl.textContent = opt.ingredientWeaponNames[1];
+        node.ingFirstEl.dataset.owned = opt.hasIngredients ? "true" : "false";
+        node.ingSecondEl.dataset.owned = opt.hasIngredients ? "true" : "false";
+        node.ingStatusEl.dataset.ready = opt.hasIngredients ? "true" : "false";
+        node.ingStatusEl.textContent = opt.hasIngredients ? "材料齐备" : "缺少材料";
+      }
+
+      if (opt.description !== node.description) {
+        node.description = opt.description;
+        node.descEl.textContent = opt.description;
+      }
+
+      const spriteKey = `${opt.resultWeaponId}|${opt.spriteId}`;
+      if (spriteKey !== node.spriteKey) {
+        node.spriteKey = spriteKey;
+        if (node.unwatchIcon) {
+          node.unwatchIcon();
+          node.unwatchIcon = null;
+        }
+        node.iconEl.classList.remove("rg-spr-loaded");
+        const desc = resolveSpriteDescriptor(
+          opt.spriteId || `spr_${opt.resultWeaponId}`,
+          "weapon",
+        );
+        if (desc) {
+          const maxDim = Math.max(desc.frameWidthPx, desc.frameHeightPx);
+          const scale = maxDim <= 24 ? 1.75 : 1.5;
+          node.iconEl.style.width = `${Math.round(desc.frameWidthPx * scale)}px`;
+          node.iconEl.style.height = `${Math.round(desc.frameHeightPx * scale)}px`;
+          applySpriteSlice(node.iconEl, desc, 0, 0);
+          node.unwatchIcon = this.preloader.watch(desc.relativePath, (ok) => {
+            if (ok && node.spriteKey === spriteKey && !this.disposed) {
+              node.iconEl.classList.add("rg-spr-loaded");
+            }
+          });
+        } else {
+          node.iconEl.style.backgroundImage = "";
+        }
+      }
+
+      const safeCost = Math.max(0, Math.floor(opt.costCoins));
+      const alreadyForged = currentWeaponId === opt.resultWeaponId && !opt.hasIngredients;
+      if (
+        safeCost !== node.costCoins ||
+        opt.canAfford !== node.canAfford ||
+        opt.hasIngredients !== node.hasIngredients ||
+        alreadyForged !== node.alreadyForged
+      ) {
+        node.costCoins = safeCost;
+        node.canAfford = opt.canAfford;
+        node.hasIngredients = opt.hasIngredients;
+        node.alreadyForged = alreadyForged;
+
+        const fusable = opt.hasIngredients && opt.canAfford && !alreadyForged;
+        node.buttonEl.disabled = !fusable;
+        node.buttonEl.dataset.fusable = fusable ? "true" : "false";
+        node.buttonEl.dataset.hasIngredients = opt.hasIngredients ? "true" : "false";
+        node.buttonEl.dataset.affordable = opt.canAfford ? "true" : "false";
+        node.buttonEl.dataset.alreadyForged = alreadyForged ? "true" : "false";
+
+        node.costEl.textContent = `${safeCost} 灵石`;
+        if (fusable) {
+          node.ctaEl.textContent = `熔炼飞升 · ${safeCost} 灵石`;
+          node.buttonEl.title = `消耗 ${opt.ingredientWeaponNames[0]} + ${opt.ingredientWeaponNames[1]} 与 ${safeCost} 灵石铸就「${opt.resultWeaponName}」`;
+        } else if (alreadyForged) {
+          node.ctaEl.textContent = "已融出此绝世神兵";
+          node.buttonEl.title = `当前已持有「${opt.resultWeaponName}」`;
+        } else if (!opt.hasIngredients) {
+          node.ctaEl.textContent = "材料不足（需同时持有两件材料法器）";
+          node.buttonEl.title = `需同时持有「${opt.ingredientWeaponNames[0]}」与「${opt.ingredientWeaponNames[1]}」`;
+        } else {
+          node.ctaEl.textContent = `灵石不足（需 ${safeCost} 灵石）`;
+          node.buttonEl.title = `灵石不足，需要 ${safeCost} 灵石`;
+        }
+      }
+    }
+  }
+
+  private applyElementBadge(
+    badgeEl: HTMLSpanElement,
+    iconEl: HTMLSpanElement,
+    fallbackEl: HTMLSpanElement,
+    labelEl: HTMLSpanElement,
+    element: WuXingElement,
+    prefix: string,
+  ): void {
+    const theme = WUXING_THEMES[element];
+    badgeEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+    badgeEl.style.setProperty("--rg-el-dark", theme.darkColor);
+    labelEl.textContent = `${prefix}·${theme.shortLabel}`;
+    fallbackEl.textContent = theme.shortLabel;
+    if (theme.spriteCol !== null) {
+      iconEl.dataset.hasSprite = "true";
+      applySpriteSlice(iconEl, UI_SPRITE_SHEETS.wuxing, theme.spriteCol, 0);
+      if (this.wuxingLoaded) {
+        iconEl.classList.add("rg-spr-loaded");
+      } else {
+        iconEl.classList.remove("rg-spr-loaded");
+      }
+    } else {
+      iconEl.dataset.hasSprite = "false";
+      iconEl.style.backgroundImage = "";
+      iconEl.classList.remove("rg-spr-loaded");
+    }
+  }
+
+  private createFusionCardNode(): ForgeFusionCardNode {
+    const buttonEl = this.doc.createElement("button");
+    buttonEl.type = "button";
+    buttonEl.className = "rg-panel rg-forge-fusion-card";
+    buttonEl.setAttribute("role", "listitem");
+    buttonEl.dataset.fusable = "false";
+
+    const topRow = this.doc.createElement("div");
+    topRow.className = "rg-forge-fusion-top";
+
+    const rarityTag = this.doc.createElement("span");
+    rarityTag.className = "rg-forge-fusion-rarity";
+    rarityTag.textContent = "金品神兵";
+
+    const dualBadges = this.doc.createElement("div");
+    dualBadges.className = "rg-forge-fusion-elements";
+
+    const primaryBadgeEl = this.doc.createElement("span");
+    primaryBadgeEl.className = "rg-forge-card-el rg-forge-fusion-el";
+    const primaryIconEl = this.doc.createElement("span");
+    primaryIconEl.className = "rg-spr rg-forge-card-el-icon";
+    const primaryFallbackEl = this.doc.createElement("span");
+    primaryFallbackEl.className = "rg-spr-fallback";
+    primaryIconEl.appendChild(primaryFallbackEl);
+    this.wuxingIconEls.add(primaryIconEl);
+    const primaryLabelEl = this.doc.createElement("span");
+    primaryLabelEl.className = "rg-forge-card-el-label";
+    primaryBadgeEl.append(primaryIconEl, primaryLabelEl);
+
+    const plusSign = this.doc.createElement("span");
+    plusSign.className = "rg-forge-fusion-plus";
+    plusSign.textContent = "×";
+
+    const secondaryBadgeEl = this.doc.createElement("span");
+    secondaryBadgeEl.className = "rg-forge-card-el rg-forge-fusion-el";
+    const secondaryIconEl = this.doc.createElement("span");
+    secondaryIconEl.className = "rg-spr rg-forge-card-el-icon";
+    const secondaryFallbackEl = this.doc.createElement("span");
+    secondaryFallbackEl.className = "rg-spr-fallback";
+    secondaryIconEl.appendChild(secondaryFallbackEl);
+    this.wuxingIconEls.add(secondaryIconEl);
+    const secondaryLabelEl = this.doc.createElement("span");
+    secondaryLabelEl.className = "rg-forge-card-el-label";
+    secondaryBadgeEl.append(secondaryIconEl, secondaryLabelEl);
+
+    dualBadges.append(primaryBadgeEl, plusSign, secondaryBadgeEl);
+
+    const costEl = this.doc.createElement("span");
+    costEl.className = "rg-forge-fusion-cost";
+
+    topRow.append(rarityTag, dualBadges, costEl);
+
+    const heroRow = this.doc.createElement("div");
+    heroRow.className = "rg-forge-fusion-hero";
+
+    const iconBox = this.doc.createElement("div");
+    iconBox.className = "rg-forge-fusion-icon-box";
+
+    const iconEl = this.doc.createElement("span");
+    iconEl.className = "rg-spr rg-forge-fusion-icon";
+    const iconFallbackEl = this.doc.createElement("span");
+    iconFallbackEl.className = "rg-spr-fallback";
+    iconFallbackEl.textContent = "神";
+    iconEl.appendChild(iconFallbackEl);
+    iconBox.appendChild(iconEl);
+
+    const heroCopy = this.doc.createElement("div");
+    heroCopy.className = "rg-forge-fusion-copy";
+
+    const nameEl = this.doc.createElement("div");
+    nameEl.className = "rg-forge-fusion-name";
+
+    const ingredientsRow = this.doc.createElement("div");
+    ingredientsRow.className = "rg-forge-fusion-ingredients";
+
+    const ingFirstEl = this.doc.createElement("span");
+    ingFirstEl.className = "rg-forge-fusion-ing";
+    const ingJoin = this.doc.createElement("span");
+    ingJoin.className = "rg-forge-fusion-join";
+    ingJoin.textContent = "+";
+    const ingSecondEl = this.doc.createElement("span");
+    ingSecondEl.className = "rg-forge-fusion-ing";
+    const ingArrow = this.doc.createElement("span");
+    ingArrow.className = "rg-forge-fusion-arrow";
+    ingArrow.textContent = "→";
+    const ingStatusEl = this.doc.createElement("span");
+    ingStatusEl.className = "rg-forge-fusion-ing-status";
+
+    ingredientsRow.append(ingFirstEl, ingJoin, ingSecondEl, ingArrow, ingStatusEl);
+    heroCopy.append(nameEl, ingredientsRow);
+    heroRow.append(iconBox, heroCopy);
+
+    const descEl = this.doc.createElement("div");
+    descEl.className = "rg-forge-fusion-desc";
+
+    const ctaEl = this.doc.createElement("div");
+    ctaEl.className = "rg-forge-fusion-cta";
+
+    buttonEl.append(topRow, heroRow, descEl, ctaEl);
+
+    const node: ForgeFusionCardNode = {
+      buttonEl,
+      ingFirstEl,
+      ingSecondEl,
+      ingStatusEl,
+      iconEl,
+      iconFallbackEl,
+      nameEl,
+      primaryBadgeEl,
+      primaryIconEl,
+      primaryFallbackEl,
+      primaryLabelEl,
+      secondaryBadgeEl,
+      secondaryIconEl,
+      secondaryFallbackEl,
+      secondaryLabelEl,
+      costEl,
+      descEl,
+      ctaEl,
+      onClick: () => {
+        if (
+          node.hasIngredients !== true ||
+          node.canAfford !== true ||
+          node.alreadyForged === true ||
+          node.recipeId.length === 0
+        ) {
+          return;
+        }
+        this.callbacks.onForgeFuseWeapon?.(node.recipeId);
+      },
+      unwatchIcon: null,
+      recipeId: "",
+      resultWeaponId: "",
+      resultWeaponName: "",
+      primaryElement: null,
+      secondaryElement: null,
+      ingredientsKey: "",
+      description: "",
+      costCoins: -1,
+      canAfford: null,
+      hasIngredients: null,
+      alreadyForged: null,
+      spriteKey: "",
+    };
+
+    buttonEl.addEventListener("click", node.onClick);
+    return node;
+  }
+
+  private syncOptions(
+    options: ReadonlyArray<ForgeOptionSnapshot>,
+    hasFusions: boolean,
+  ): void {
+    const isEmpty = options.length === 0 && !hasFusions;
     if (isEmpty !== this.lastOptionsEmpty) {
       this.lastOptionsEmpty = isEmpty;
       this.optionsEmptyEl.dataset.visible = isEmpty ? "true" : "false";

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_god_taiyi_frost",
+  "faction": "player",
+  "element": "metal",
+  "applyElementStatus": {
+    "element": "metal",
+    "durationMs": 4500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_god_taiyi_frost",
+  "speedPxPerSec": 520,
+  "radiusPx": 5.5,
+  "damage": 20,
+  "lifetimeMs": 1500,
+  "pierceCount": 2,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 85,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": true,
+  "coreColor": "#E8F8FF",
+  "outlineColor": "#F5D042",
+  "statusEffect": {
+    "type": "freeze",
+    "durationMs": 1400,
+    "dps": 0,
+    "slowMultiplier": 0.65
+  }
+}

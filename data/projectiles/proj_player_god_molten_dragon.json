@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_god_molten_dragon",
+  "faction": "player",
+  "element": "earth",
+  "applyElementStatus": {
+    "element": "earth",
+    "durationMs": 4500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_god_molten_dragon",
+  "speedPxPerSec": 460,
+  "radiusPx": 7,
+  "damage": 38,
+  "lifetimeMs": 1650,
+  "pierceCount": 3,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 180,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 3,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFF4DE",
+  "outlineColor": "#EA580C",
+  "statusEffect": {
+    "type": "burn",
+    "durationMs": 2400,
+    "dps": 10,
+    "slowMultiplier": 0.88
+  }
+}

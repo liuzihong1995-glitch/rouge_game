@@ -6902,6 +6902,748 @@ const HUD_CSS = /* css */ `
     font-size: 10px;
   }
 }
+
+/* ==================== 26. V13-UI-01: Hub Spirit Pets, Forge God Weapon Fusion & Active Pet HUD ==================== */
+
+/* --- 26.1 Hub Five-Element Spirit Pet Contract Zone --- */
+.rg-hub-pet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-color: #d99b38;
+  background: linear-gradient(180deg, rgba(25, 23, 36, 0.95) 0%, rgba(13, 16, 24, 0.97) 100%);
+}
+
+.rg-hub-pet-section[data-visible="false"] {
+  display: none;
+}
+
+.rg-hub-pet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rg-hub-pet-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rg-hub-pet-clear-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  background: rgba(30, 41, 59, 0.88);
+  border: 1px solid #64748b;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rg-hub-pet-clear-btn[data-visible="false"] {
+  display: none;
+}
+
+.rg-hub-pet-clear-btn:hover {
+  border-color: #f5d042;
+  color: #fef08a;
+}
+
+.rg-hub-pet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+  gap: 8px;
+}
+
+.rg-hub-pet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 48px;
+  padding: 9px 10px;
+  text-align: left;
+  font-family: inherit;
+  color: #f8fafc;
+  background: linear-gradient(180deg, rgba(22, 27, 40, 0.94) 0%, rgba(12, 15, 22, 0.97) 100%);
+  border: 2px solid #3b4254;
+  box-shadow: inset 0 0 0 1px #0f121a;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 90ms steps(2, end), border-color 120ms linear, box-shadow 120ms linear;
+}
+
+.rg-hub-pet-card:hover:not(:disabled),
+.rg-hub-pet-card:focus-visible:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--rg-el-outline, #f5d042);
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 14px rgba(245, 208, 66, 0.25);
+  outline: none;
+}
+
+.rg-hub-pet-card[data-selected="true"] {
+  border-color: #f5d042;
+  background: linear-gradient(180deg, rgba(46, 36, 18, 0.95) 0%, rgba(17, 20, 30, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 66, 0.45),
+    0 0 16px rgba(245, 208, 66, 0.32);
+}
+
+.rg-hub-pet-card[data-state="affordable"] {
+  border-color: #34d399;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 10px rgba(52, 211, 153, 0.22);
+}
+
+.rg-hub-pet-card[data-state="locked"] {
+  opacity: 0.62;
+  cursor: not-allowed;
+  border-color: #334155;
+}
+
+.rg-hub-pet-card[data-state="locked"] .rg-hub-pet-portrait {
+  filter: grayscale(0.85) brightness(0.75);
+}
+
+.rg-hub-pet-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rg-hub-pet-portrait-box {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(245, 208, 66, 0.14) 0%, #0b0e16 80%);
+  border: 2px solid var(--rg-el-outline, #64748b);
+  box-shadow: inset 0 0 0 1px #0f121a;
+}
+
+.rg-hub-pet-portrait {
+  width: 42px;
+  height: 42px;
+}
+
+.rg-hub-pet-portrait:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 16px;
+  color: var(--rg-el-outline, #f5d042);
+}
+
+.rg-hub-pet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-hub-pet-title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.rg-hub-pet-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fffdf0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rg-hub-pet-state {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid #475569;
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rg-hub-pet-card[data-selected="true"] .rg-hub-pet-state {
+  border-color: #f5d042;
+  background: rgba(113, 63, 18, 0.95);
+  color: #fef08a;
+}
+
+.rg-hub-pet-card[data-state="affordable"] .rg-hub-pet-state {
+  border-color: #34d399;
+  background: rgba(6, 78, 59, 0.95);
+  color: #a7f3d0;
+}
+
+.rg-hub-pet-el-badge {
+  align-self: flex-start;
+}
+
+.rg-hub-pet-ability {
+  font-size: 11px;
+  line-height: 1.42;
+  color: #cbd5e1;
+}
+
+.rg-hub-pet-stages {
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.25);
+  font-size: 10px;
+  color: #fde68a;
+  letter-spacing: 0.03em;
+}
+
+/* --- 26.2 Spirit Forge God Weapon Fusion Zone --- */
+.rg-forge-options-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 2px;
+}
+
+.rg-forge-fusion-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  flex-shrink: 0;
+  border-color: #f5d042;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 36, 12, 0.95) 0%,
+    rgba(24, 17, 15, 0.97) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 240, 138, 0.35),
+    inset 0 0 0 2px #0f121a,
+    0 0 0 2px #0f121a,
+    0 0 22px rgba(245, 208, 66, 0.28);
+  pointer-events: auto;
+}
+
+.rg-forge-fusion-section[data-visible="false"] {
+  display: none;
+}
+
+.rg-forge-fusion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rg-forge-fusion-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.rg-forge-fusion-emblem {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #ca8a04 0%, #713f12 100%);
+  border: 1px solid #fef08a;
+  color: #fffdf0;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+.rg-forge-fusion-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fef08a;
+  text-shadow: 0 2px 0 #0f121a;
+}
+
+.rg-forge-fusion-sub {
+  font-size: 11px;
+  color: #fde68a;
+}
+
+.rg-forge-fusion-count {
+  padding: 2px 8px;
+  background: rgba(113, 63, 18, 0.9);
+  border: 1px solid #f5d042;
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rg-forge-fusion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 8px;
+}
+
+.rg-forge-fusion-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px 11px;
+  text-align: left;
+  font-family: inherit;
+  color: #fffdf0;
+  border-color: #d99b38;
+  background: linear-gradient(180deg, rgba(40, 28, 16, 0.94) 0%, rgba(16, 14, 20, 0.98) 100%);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: transform 90ms steps(2, end), box-shadow 120ms linear, border-color 120ms linear;
+}
+
+.rg-forge-fusion-card[data-fusable="true"] {
+  border-color: #f5d042;
+  background: linear-gradient(180deg, rgba(68, 45, 14, 0.96) 0%, rgba(24, 18, 14, 0.98) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 240, 138, 0.45),
+    inset 0 0 0 2px #0f121a,
+    0 0 18px rgba(245, 208, 66, 0.42);
+}
+
+.rg-forge-fusion-card[data-fusable="true"]:hover,
+.rg-forge-fusion-card[data-fusable="true"]:focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px #fffdf0,
+    inset 0 0 0 2px #0f121a,
+    0 0 24px rgba(245, 208, 66, 0.6);
+  outline: none;
+}
+
+.rg-forge-fusion-card:disabled {
+  opacity: 0.64;
+  cursor: not-allowed;
+  border-color: #475569;
+}
+
+.rg-forge-fusion-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rg-forge-fusion-rarity {
+  padding: 1px 6px;
+  background: linear-gradient(180deg, #b45309 0%, #713f12 100%);
+  border: 1px solid #f5d042;
+  color: #fef08a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.rg-forge-fusion-elements {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rg-forge-fusion-plus {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f5d042;
+}
+
+.rg-forge-fusion-cost {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.rg-forge-fusion-hero {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rg-forge-fusion-icon-box {
+  width: 58px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(245, 208, 66, 0.25) 0%, #0d1018 82%);
+  border: 2px solid #f5d042;
+  box-shadow: inset 0 0 0 1px #0f121a;
+  overflow: hidden;
+}
+
+.rg-forge-fusion-icon:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 18px;
+  color: #fef08a;
+}
+
+.rg-forge-fusion-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-forge-fusion-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fef08a;
+  text-shadow: 0 1px 0 #0f121a;
+}
+
+.rg-forge-fusion-ingredients {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 10px;
+}
+
+.rg-forge-fusion-ing {
+  padding: 1px 5px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid #475569;
+  color: #cbd5e1;
+}
+
+.rg-forge-fusion-ing[data-owned="true"] {
+  border-color: #34d399;
+  color: #a7f3d0;
+  background: rgba(6, 78, 59, 0.72);
+}
+
+.rg-forge-fusion-join,
+.rg-forge-fusion-arrow {
+  color: #f5d042;
+  font-weight: 800;
+}
+
+.rg-forge-fusion-ing-status {
+  padding: 1px 5px;
+  font-weight: 700;
+  border: 1px solid #64748b;
+  color: #94a3b8;
+}
+
+.rg-forge-fusion-ing-status[data-ready="true"] {
+  border-color: #34d399;
+  color: #6ee7b7;
+  background: rgba(6, 78, 59, 0.8);
+}
+
+.rg-forge-fusion-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  padding: 5px 7px;
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(245, 208, 66, 0.22);
+}
+
+.rg-forge-fusion-cta {
+  margin-top: auto;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.88);
+  border: 1px solid #475569;
+}
+
+.rg-forge-fusion-card[data-fusable="true"] .rg-forge-fusion-cta {
+  color: #fffdf0;
+  background: linear-gradient(180deg, #ca8a04 0%, #854d0e 100%);
+  border-color: #fef08a;
+  text-shadow: 1px 1px 0 #0f121a;
+}
+
+/* --- 26.3 In-Combat Active Spirit Pet Micro-Card (HUD Bottom-Left) --- */
+.rg-pet-hud-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 214px;
+  max-width: 268px;
+  padding: 6px 9px;
+  pointer-events: none;
+  border-color: var(--rg-el-outline, #64748b);
+  background: linear-gradient(180deg, rgba(20, 24, 36, 0.92) 0%, rgba(11, 14, 22, 0.95) 100%);
+  box-shadow:
+    inset 0 0 0 1px #0f121a,
+    0 0 0 2px #0f121a,
+    0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.rg-pet-hud-card[data-visible="false"] {
+  display: none;
+}
+
+.rg-pet-hud-card[data-stage="3"] {
+  border-color: #f5d042;
+  background: linear-gradient(180deg, rgba(46, 34, 15, 0.95) 0%, rgba(16, 14, 22, 0.96) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 240, 138, 0.45),
+    0 0 0 2px #0f121a,
+    0 0 16px rgba(245, 208, 66, 0.4);
+}
+
+.rg-pet-hud-card[data-synergy="true"] {
+  box-shadow:
+    inset 0 0 0 1px var(--rg-el-outline, #f5d042),
+    0 0 0 2px #0f121a,
+    0 0 18px rgba(245, 208, 66, 0.48);
+}
+
+.rg-pet-hud-avatar-box {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(245, 208, 66, 0.16) 0%, #0b0e16 80%);
+  border: 2px solid var(--rg-el-outline, #64748b);
+  box-shadow: inset 0 0 0 1px #0f121a;
+}
+
+.rg-pet-hud-card[data-stage="3"] .rg-pet-hud-avatar-box {
+  border-color: #f5d042;
+  box-shadow: inset 0 0 0 1px #0f121a, 0 0 10px rgba(245, 208, 66, 0.5);
+}
+
+.rg-pet-hud-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.rg-pet-hud-avatar:not(.rg-spr-loaded) .rg-spr-fallback {
+  font-size: 14px;
+  color: var(--rg-el-outline, #f5d042);
+}
+
+.rg-pet-hud-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-pet-hud-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rg-pet-hud-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fffdf0;
+  white-space: nowrap;
+}
+
+.rg-pet-hud-stage {
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--rg-pet-stage-border, #94a3b8);
+  background: var(--rg-pet-stage-bg, rgba(30, 41, 59, 0.92));
+  color: var(--rg-pet-stage-text, #e2e8f0);
+  white-space: nowrap;
+}
+
+.rg-pet-hud-synergy {
+  padding: 0 5px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fef08a;
+  background: linear-gradient(90deg, rgba(161, 98, 7, 0.92) 0%, rgba(180, 83, 9, 0.92) 100%);
+  border: 1px solid #f5d042;
+  white-space: nowrap;
+}
+
+.rg-pet-hud-synergy[data-active="false"] {
+  display: none;
+}
+
+.rg-pet-hud-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rg-pet-hud-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rg-pet-hud-exp-track,
+.rg-pet-hud-cd-track {
+  flex: 1;
+  height: 5px;
+  background: #0b0d12;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  overflow: hidden;
+}
+
+.rg-pet-hud-exp-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d99b38 0%, #f5d042 70%, #fffdf0 100%);
+}
+
+.rg-pet-hud-cd-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--rg-el-dark, #0369a1) 0%, var(--rg-el-outline, #38bdf8) 100%);
+}
+
+.rg-pet-hud-card[data-ready="true"] .rg-pet-hud-cd-fill {
+  background: linear-gradient(90deg, #34d399 0%, #fef08a 100%);
+}
+
+.rg-pet-hud-meter-text {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: #cbd5e1;
+  min-width: 42px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rg-pet-hud-card[data-ready="true"] .rg-pet-hud-cd-text {
+  color: #6ee7b7;
+}
+
+/* --- 26.4 Mobile Landscape & Short-Height Overrides for V13-UI-01 --- */
+.rg-hud-root.rg-touch-layout .rg-pet-hud-card {
+  min-width: 146px;
+  max-width: 174px;
+  padding: 3px 6px;
+  gap: 5px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pet-hud-avatar-box {
+  width: 24px;
+  height: 24px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pet-hud-avatar {
+  width: 22px;
+  height: 22px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pet-hud-name {
+  font-size: 10px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pet-hud-stage,
+.rg-hud-root.rg-touch-layout .rg-pet-hud-synergy {
+  font-size: 8px;
+  padding: 0 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pet-hud-exp-track,
+.rg-hud-root.rg-touch-layout .rg-pet-hud-cd-track {
+  height: 3px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-pet-hud-meter-text {
+  font-size: 8px;
+  min-width: 32px;
+}
+
+.rg-hud-root.rg-touch-layout .rg-hub-pet-card,
+.rg-hud-root.rg-touch-layout .rg-forge-fusion-card,
+.rg-hud-root.rg-touch-layout .rg-forge-fusion-cta {
+  min-height: 44px;
+}
+
+@media (max-height: 460px) {
+  .rg-hub-pet-section {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .rg-hub-pet-grid {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 6px;
+  }
+
+  .rg-hub-pet-card {
+    padding: 7px 8px;
+    gap: 4px;
+    min-height: 44px;
+  }
+
+  .rg-hub-pet-portrait-box {
+    width: 36px;
+    height: 36px;
+  }
+
+  .rg-hub-pet-portrait {
+    width: 32px;
+    height: 32px;
+  }
+
+  .rg-forge-fusion-section {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .rg-forge-fusion-sub {
+    display: none;
+  }
+
+  .rg-forge-fusion-grid {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 6px;
+  }
+
+  .rg-forge-fusion-card {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+
+  .rg-forge-fusion-cta {
+    min-height: 44px;
+  }
+}
 `;
 
 const styleRefCounts = new WeakMap<Document, { element: HTMLStyleElement; count: number }>();
