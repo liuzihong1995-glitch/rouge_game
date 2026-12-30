@@ -7,6 +7,10 @@ import {
   V12_S2_FALLBACK_ACHIEVEMENTS,
   V12_S2_FALLBACK_BOSS,
 } from "../engine/v12FallbackData.js";
+import {
+  V13_FALLBACK_ACHIEVEMENTS,
+  V13_FALLBACK_GOD_WEAPONS,
+} from "../engine/v13FallbackData.js";
 import type {
   AchievementSnapshot,
   CodexCategory,
@@ -143,7 +147,9 @@ export function buildCodexEntriesSnapshot(
 ): CodexEntrySnapshot[] {
   const entries: CodexEntrySnapshot[] = [];
 
+  const seenWeaponIds = new Set<string>();
   for (const wpn of bundle.weapons.values()) {
+    seenWeaponIds.add(wpn.id);
     const count = codex.weapon?.[wpn.id] ?? 0;
     entries.push({
       id: wpn.id,
@@ -155,6 +161,22 @@ export function buildCodexEntriesSnapshot(
       summary: wpn.description ?? `${wpn.artifactForm} · 弹匣 ${wpn.magazineSize}`,
       count,
     });
+  }
+  for (const godWpn of V13_FALLBACK_GOD_WEAPONS) {
+    if (seenWeaponIds.has(godWpn.id)) continue;
+    const count = codex.weapon?.[godWpn.id] ?? 0;
+    if (count > 0) {
+      entries.push({
+        id: godWpn.id,
+        category: "weapon",
+        name: godWpn.name,
+        element: godWpn.element,
+        spriteId: godWpn.spriteId,
+        discovered: true,
+        summary: godWpn.description ?? `${godWpn.artifactForm} · 仙品双元素神兵`,
+        count,
+      });
+    }
   }
 
   for (const enemy of bundle.enemies.values()) {
@@ -246,6 +268,20 @@ export function buildCodexEntriesSnapshot(
     });
   }
 
+  for (const pet of bundle.pets.pets) {
+    const count = codex.pet?.[pet.id] ?? 0;
+    entries.push({
+      id: pet.id,
+      category: "pet",
+      name: pet.name,
+      element: pet.element,
+      spriteId: pet.spriteId,
+      discovered: count > 0,
+      summary: pet.description ?? pet.abilitySummary,
+      count,
+    });
+  }
+
   return entries;
 }
 
@@ -259,7 +295,11 @@ export function resolveEffectiveAchievementsConfig(
 ): AchievementConfig {
   const existingMetrics = new Set(config.achievements.map((a) => a.metricKey));
   const existingIds = new Set(config.achievements.map((a) => a.id));
-  const missing = V12_S2_FALLBACK_ACHIEVEMENTS.filter(
+  const onDemandFallbacks = [
+    ...V12_S2_FALLBACK_ACHIEVEMENTS,
+    ...V13_FALLBACK_ACHIEVEMENTS,
+  ];
+  const missing = onDemandFallbacks.filter(
     (fallbackAch) =>
       !existingIds.has(fallbackAch.id) && !existingMetrics.has(fallbackAch.metricKey),
   );

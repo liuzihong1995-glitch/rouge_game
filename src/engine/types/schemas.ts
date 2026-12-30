@@ -3,6 +3,7 @@ export type SchemaVersionV12 = "1.2.0";
 export type SchemaVersionV13 = "1.3.0";
 export type SchemaVersionV14 = "1.4.0";
 export type SchemaVersionV15 = "1.5.0";
+export type SchemaVersionV16 = "1.6.0";
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth";
 export type ElementType = WuXingElement | "none";
@@ -183,6 +184,7 @@ export interface WeaponConfig {
   name: string;
   description?: string;
   element: ElementType;
+  secondaryElement?: ElementType | null;
   artifactForm: ArtifactForm;
   spriteId: string;
   rarity: Rarity;
@@ -964,6 +966,83 @@ export interface AchievementConfig {
   schemaVersion: SchemaVersionV15;
   id?: "achievements";
   achievements: AchievementEntryConfig[];
+}
+
+export type PetAbilityType =
+  | "sword_assist_crit"
+  | "vine_slow_heal"
+  | "orbit_shield_slow"
+  | "homing_ember_scout"
+  | "magnet_quake_knockback";
+
+export interface PetStageConfig {
+  stage: 1 | 2 | 3;
+  name: string;
+  cooldownMs: number;
+  damageMultiplier: number;
+  effectMultiplier: number;
+  auraRadiusPx: number;
+  baseDamage?: number;
+  projectileCount?: number;
+  slowMultiplier?: number;
+  healChance?: number;
+  supplyDropChance?: number;
+  blockCooldownMs?: number;
+  knockbackPxPerSec?: number;
+  detectMimicRadiusPx?: number;
+  magnetRadiusPx?: number;
+  scaleMultiplier?: number;
+  ultimateSummary?: string;
+}
+
+export interface PetSynergyBonusConfig {
+  cooldownMultiplier?: number;
+  damageMultiplier?: number;
+  effectMultiplier?: number;
+}
+
+export interface PetEntryConfig {
+  id: string;
+  name: string;
+  description?: string;
+  element: WuXingElement;
+  defaultUnlocked: boolean;
+  costDaoEssence: number;
+  spriteId: string;
+  abilityType: PetAbilityType;
+  abilitySummary: string;
+  synergySummary?: string;
+  followSpeedPxPerSec?: number;
+  orbitRadiusPx?: number;
+  stages: [PetStageConfig, PetStageConfig, PetStageConfig];
+}
+
+export interface PetConfig {
+  schemaVersion: SchemaVersionV16;
+  id?: "pets";
+  stageExpThresholds: [number, number];
+  synergyBonus?: PetSynergyBonusConfig;
+  pets: PetEntryConfig[];
+}
+
+export interface WeaponFusionRecipeConfig {
+  id: string;
+  name?: string;
+  resultWeaponId: string;
+  ingredientWeaponIds: [string, string];
+  primaryElement: WuXingElement;
+  secondaryElement: WuXingElement;
+  costCoins: number;
+  description: string;
+  preserveAffixes: boolean;
+  spriteId?: string;
+  reactionId?: string;
+}
+
+export interface WeaponFusionConfig {
+  schemaVersion: SchemaVersionV16;
+  id?: "weapon-fusions";
+  recipes: WeaponFusionRecipeConfig[];
 }
 
 /**

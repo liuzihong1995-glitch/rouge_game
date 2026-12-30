@@ -10,12 +10,19 @@ export interface ParsedGameUrlParams {
   readonly runMode: RunMode;
   readonly debugForge: boolean;
   readonly debugEncounter: boolean;
+  /** Optional v1.3.0 companion pet override (`?pet=pet_water_frost_turtle` or `?pet=none`). Undefined means use saved Hub selection. */
+  readonly petId?: string | null;
+  /** Optional v1.3.0 starting companion pet EXP (`?petExp=500` to immediately reach Stage 3 Saint Beast). */
+  readonly startPetExp: number;
 }
 
 /**
  * Parses browser query parameters for quick launch & QA debugging:
  * - `?floor=4&skipHub=1` -> directly enters Secret Floor 4「太初混沌渊」(`runMode = 'standard'`)
  * - `?mode=endless&floor=4&skipHub=1` -> directly enters Endless Demon Tower Floor 4 (Double Boss)
+ * - `?pet=pet_water_frost_turtle&skipHub=1` -> directly starts with the specified companion pet
+ * - `?petExp=500` -> grants initial companion pet EXP (immediately triggers Stage 2/3 evolution)
+ * - `?forge=1&allWeapons=1&skipHub=1` -> spawns Spirit Forge in start room with all fusion ingredient weapons & >=300 coins
  */
 export function parseGameUrlParams(
   search: string,
@@ -38,6 +45,15 @@ export function parseGameUrlParams(
       ? rawMode
       : "standard";
 
+  const rawPet = params.get("pet")?.trim();
+  let petId: string | null | undefined = undefined;
+  if (rawPet !== undefined && rawPet.length > 0) {
+    petId = rawPet.toLowerCase() === "none" ? null : rawPet;
+  }
+
+  const rawPetExp = Number.parseInt(params.get("petExp") ?? "0", 10);
+  const startPetExp = Number.isFinite(rawPetExp) && rawPetExp > 0 ? rawPetExp : 0;
+
   return {
     seed,
     allWeapons: params.get("allWeapons") === "1",
@@ -48,5 +64,7 @@ export function parseGameUrlParams(
     runMode,
     debugForge: params.get("forge") === "1",
     debugEncounter: params.get("encounter") === "1",
+    petId,
+    startPetExp,
   };
 }

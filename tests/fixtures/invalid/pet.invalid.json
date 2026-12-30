@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.5.0",
+  "id": "pets",
+  "stageExpThresholds": [120],
+  "pets": [
+    {
+      "id": "bad_pet_id",
+      "name": "",
+      "element": "none",
+      "defaultUnlocked": true,
+      "costDaoEssence": -10,
+      "spriteId": "invalid_sprite",
+      "abilityType": "unknown_ability",
+      "abilitySummary": "",
+      "stages": []
+    }
+  ]
+}

@@ -59,6 +59,7 @@ export type RngFn = () => number;
 export class WeaponSystem {
   private readonly slots: WeaponSlotState[];
   private readonly projectileConfigs: ReadonlyMap<string, ProjectileConfig>;
+  private readonly extraProjectileConfigs = new Map<string, ProjectileConfig>();
   private readonly rng: RngFn;
 
   private activeIndex = 0;
@@ -121,6 +122,10 @@ export class WeaponSystem {
 
   public hasWeapon(weaponId: string): boolean {
     return this.slots.some((s) => s.config.id === weaponId);
+  }
+
+  public registerProjectileConfig(config: ProjectileConfig): void {
+    this.extraProjectileConfigs.set(config.id, config);
   }
 
   public addWeapon(config: WeaponConfig, autoSelect = false): boolean {
@@ -372,6 +377,68 @@ export class WeaponSystem {
     return Math.min(1, Math.max(0, slot.chargeMs / target));
   }
 
+  /**
+   * Consumes two distinct ingredient weapons from the player's inventory and inserts the newly
+   * forged Gold God Weapon in place, automatically equipping it with full magazine & reserve ammo.
+   */
+  public replaceWeaponsForFusion(
+    ingredientIds: readonly [string, string],
+    resultWeapon: WeaponConfig,
+    resultProjectile?: ProjectileConfig,
+  ): { ok: boolean; insertedSlotIndex: number } {
+    const [ing0, ing1] = ingredientIds;
+    if (!ing0 || !ing1 || ing0 === ing1) {
+      return { ok: false, insertedSlotIndex: -1 };
+    }
+    const idx0 = this.slots.findIndex((s) => s.config.id === ing0);
+    const idx1 = this.slots.findIndex((s) => s.config.id === ing1);
+    if (idx0 === -1 || idx1 === -1) {
+      return { ok: false, insertedSlotIndex: -1 };
+    }
+
+    if (resultProjectile) {
+      this.registerProjectileConfig(resultProjectile);
+    }
+
+    this.cancelReload();
+    const firstRemove = Math.max(idx0, idx1);
+    const secondRemove = Math.min(idx0, idx1);
+    this.slots.splice(firstRemove, 1);
+    this.slots.splice(secondRemove, 1);
+
+    const existingResultIdx = this.slots.findIndex((s) => s.config.id === resultWeapon.id);
+    if (existingResultIdx !== -1) {
+      const existing = this.slots[existingResultIdx]!;
+      existing.magazineAmmo = existing.maxMagazineSize;
+      existing.reserveAmmo = existing.config.infiniteAmmo ? 0 : existing.maxReserveAmmo;
+      existing.heat = 0;
+      existing.overheated = false;
+      this.activeIndex = existingResultIdx;
+      return { ok: true, insertedSlotIndex: existingResultIdx };
+    }
+
+    const newSlot: WeaponSlotState = {
+      config: resultWeapon,
+      magazineAmmo: resultWeapon.magazineSize,
+      maxMagazineSize: resultWeapon.magazineSize,
+      reserveAmmo: resultWeapon.infiniteAmmo ? 0 : resultWeapon.maxReserveAmmo,
+      maxReserveAmmo: resultWeapon.infiniteAmmo ? 0 : resultWeapon.maxReserveAmmo,
+      fireCooldownMs: 0,
+      recoilKickPx: 0,
+      dynamicSpreadDeg: 0,
+      castAnimRemainingMs: 0,
+      isOverheatWeapon: Boolean(resultWeapon.synergyTags?.includes("overheat")),
+      heat: 0,
+      overheated: false,
+      chargeMs: 0,
+      wasFireHeld: false,
+    };
+    const insertIdx = Math.min(secondRemove, this.slots.length);
+    this.slots.splice(insertIdx, 0, newSlot);
+    this.activeIndex = insertIdx;
+    return { ok: true, insertedSlotIndex: insertIdx };
+  }
+
   public equipOrSwitchWeapon(config: WeaponConfig): boolean {
     const existingIdx = this.slots.findIndex((s) => s.config.id === config.id);
     if (existingIdx !== -1) {
@@ -542,7 +609,10 @@ export class WeaponSystem {
       return { ...noShot, emptyClick: true };
     }
 
-    const projectileConfig = this.projectileConfigs.get(cfg.projectileId) ?? null;
+    const projectileConfig =
+      this.projectileConfigs.get(cfg.projectileId) ??
+      this.extraProjectileConfigs.get(cfg.projectileId) ??
+      null;
     if (!projectileConfig) {
       return noShot;
     }

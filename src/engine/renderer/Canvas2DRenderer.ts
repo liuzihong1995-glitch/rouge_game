@@ -212,6 +212,10 @@ export class Canvas2DRenderer implements IRenderer {
     if (cmd.rotationRad) {
       ctx.rotate(cmd.rotationRad);
     }
+    const uniformScale = cmd.scale && cmd.scale > 0 ? cmd.scale : 1;
+    if (uniformScale !== 1) {
+      ctx.scale(uniformScale, uniformScale);
+    }
 
     if (entry && entry.status === "loaded" && entry.image) {
       const m = entry.manifest;
@@ -314,6 +318,15 @@ export class Canvas2DRenderer implements IRenderer {
       ctx.fill();
       ctx.fillStyle = "#FEF08A";
       ctx.fillRect(-2, -2, 4, 4);
+    }
+
+    // Crisp WuXing companion pet fallback accent when real pet PNGs are not yet loaded
+    if (!cmd.flashWhite && cmd.spriteId.startsWith("spr_pet_")) {
+      ctx.fillStyle = "#FFFDF0";
+      ctx.globalAlpha = (cmd.alpha ?? 1) * 0.9;
+      ctx.fillRect(-2, -2, 2, 2);
+      ctx.fillRect(1, -2, 2, 2);
+      ctx.globalAlpha = cmd.alpha ?? 1;
     }
 
     if (cmd.facingAngleRad !== undefined && !cmd.flashWhite) {

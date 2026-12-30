@@ -86,6 +86,7 @@ export interface SpriteDrawCommand {
   x: number;
   y: number;
   rotationRad?: number;
+  scale?: number;
   flipX?: boolean;
   flipY?: boolean;
   alpha?: number;
