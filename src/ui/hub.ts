@@ -2160,6 +2160,7 @@ export class HubOverlayController {
       synergy: 0,
       art: 0,
       anomaly: 0,
+      pet: 0,
     };
     const perCatDiscovered: Record<CodexCategory, number> = {
       weapon: 0,
@@ -2168,6 +2169,7 @@ export class HubOverlayController {
       synergy: 0,
       art: 0,
       anomaly: 0,
+      pet: 0,
     };
 
     for (const entry of entries) {

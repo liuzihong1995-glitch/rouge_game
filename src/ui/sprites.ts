@@ -831,8 +831,8 @@ export function resolveAchievementIcon(
 }
 
 /**
- * Resolves any Myriad Codex entry sprite across all 6 frozen categories
- * (`weapon`, `enemy`, `boss`, `synergy`, `art`, `anomaly`).
+ * Resolves any Myriad Codex entry sprite across all 7 frozen categories
+ * (`weapon`, `enemy`, `boss`, `synergy`, `art`, `anomaly`, `pet`).
  */
 export function resolveCodexSprite(entry: CodexEntrySnapshot): SpriteSliceRef | null {
   if (entry.category === "art") {
@@ -840,6 +840,32 @@ export function resolveCodexSprite(entry: CodexEntrySnapshot): SpriteSliceRef | 
   }
   if (entry.category === "anomaly") {
     return resolveAnomalyIcon(entry.id, entry.spriteId);
+  }
+  if (entry.category === "pet") {
+    const key = entry.spriteId || `spr_${entry.id}`;
+    const exact = KNOWN_SPRITE_MANIFESTS[key];
+    if (exact) {
+      return { sheet: exact, col: 0, row: 0 };
+    }
+    if (/^[a-zA-Z0-9_-]+$/.test(key)) {
+      const stem = key.replace(/^spr_/, "");
+      return {
+        sheet: {
+          relativePath: `assets/sprites/pets/${stem}.png`,
+          cols: 4,
+          rows: 2,
+          frameWidthPx: 24,
+          frameHeightPx: 24,
+        },
+        col: 0,
+        row: 0,
+      };
+    }
+    const elCol = ELEMENT_TO_ORB_COL[entry.element];
+    if (elCol !== null) {
+      return { sheet: UI_SPRITE_SHEETS.wuxing, col: elCol, row: 0 };
+    }
+    return null;
   }
   if (entry.category === "weapon") {
     const desc = resolveSpriteDescriptor(entry.spriteId || `spr_${entry.id}`, "weapon");

@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.6/pet.schema.json",
+  "title": "PetConfig",
+  "description": "五行灵宠养成与局内三阶进化全局数据契约（v1.6.0，向后兼容 v1.1.0~v1.5.1），对应 data/pets.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "stageExpThresholds", "pets"],
+  "$defs": {
+    "wuxingElement": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth"],
+      "description": "纯五行属性枚举（金/木/水/火/土）。"
+    },
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    },
+    "petAbilityType": {
+      "type": "string",
+      "enum": [
+        "sword_assist_crit",
+        "vine_slow_heal",
+        "orbit_shield_slow",
+        "homing_ember_scout",
+        "magnet_quake_knockback"
+      ],
+      "description": "冻结的 5 种五行灵宠核心特技枚举（剑气补刀破甲 / 藤蔓减速回血 / 巡游格挡寒冰 / 火羽追踪侦测宝箱怪 / 磁吸灵石震地击退）。"
+    },
+    "petStageConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "name",
+        "cooldownMs",
+        "damageMultiplier",
+        "effectMultiplier",
+        "auraRadiusPx"
+      ],
+      "description": "灵宠单个进化阶段（1=幼灵 / 2=灵兽 / 3=圣兽）的数值与表现参数。",
+      "properties": {
+        "stage": {
+          "type": "integer",
+          "enum": [1, 2, 3],
+          "description": "进化阶段序号（1=幼灵，2=灵兽，3=圣兽）。"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "当前阶段古风形态名称（如：庚金幼灵 / 庚金剑兽 / 庚金剑圣）。"
+        },
+        "cooldownMs": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "该阶段核心主动/周期特技冷却时长（毫秒）。"
+        },
+        "damageMultiplier": {
+          "type": "number",
+          "minimum": 0,
+          "description": "该阶段协同攻击或范围伤害倍率（非输出型可为 0 或基础辅助倍率）。"
+        },
+        "effectMultiplier": {
+          "type": "number",
+          "minimum": 0,
+          "description": "该阶段辅助/控制/磁吸/回复/护盾等特效强度倍率。"
+        },
+        "auraRadiusPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "该阶段灵宠特技或光环生效半径（像素）。"
+        },
+        "baseDamage": {
+          "type": "number",
+          "minimum": 0,
+          "description": "可选：该阶段单次特技攻击的基础伤害值。"
+        },
+        "projectileCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "可选：该阶段单次协同施法发射的弹幕/剑气/火羽数量。"
+        },
+        "slowMultiplier": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "可选：减速类特技施加的移速倍率（如 0.65 表示减速 35%）。"
+        },
+        "healChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "可选：清房触发回血或寻药的概率（0~1）。"
+        },
+        "supplyDropChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "可选：清房概率挖出额外补给/灵石的概率（0~1）。"
+        },
+        "blockCooldownMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "可选：格挡敌方普通弹幕的内置冷却时长（毫秒，用于玄水灵龟）。"
+        },
+        "knockbackPxPerSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "可选：震地击退贴身敌人的击退速度（像素/秒，用于厚土石傀）。"
+        },
+        "detectMimicRadiusPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "可选：提前预警伪装宝箱怪的感知半径（像素，用于离火灵鸦）。"
+        },
+        "magnetRadiusPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "可选：自动吸附散落灵石与拾取物的磁吸半径（像素，用于厚土石傀）。"
+        },
+        "scaleMultiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1,
+          "description": "可选：该进化阶段的像素精灵视觉缩放倍率（如幼灵 0.9 / 灵兽 1.05 / 圣兽 1.2）。"
+        },
+        "ultimateSummary": {
+          "type": "string",
+          "description": "可选：圣兽阶段（或当前阶段）解锁终极特技的简明文案。"
+        }
+      }
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.6.0",
+      "description": "1.3.0 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "pets",
+      "default": "pets",
+      "description": "可选单例标识（若填写须与文件名 pets.json 对齐为 pets）。"
+    },
+    "stageExpThresholds": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "description": "由 1 阶（幼灵）进化至 2 阶（灵兽）所需的局内累计修为经验门槛。"
+        },
+        {
+          "type": "integer",
+          "minimum": 2,
+          "description": "由 2 阶（灵兽）进化至 3 阶（圣兽）所需的局内累计修为经验门槛（须严格大于第 1 项）。"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "局内灵宠三阶进化修为门槛二元组 [stage2Exp, stage3Exp]（如 [120, 320]）。"
+    },
+    "synergyBonus": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "可选：当灵宠五行与主角灵根或主法器构成相生/同源羁绊时的全局增幅倍率。",
+      "properties": {
+        "cooldownMultiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.85,
+          "description": "羁绊激活时的特技冷却倍率（小于 1 表示缩短冷却，默认 0.85）。"
+        },
+        "damageMultiplier": {
+          "type": "number",
+          "minimum": 1,
+          "default": 1.2,
+          "description": "羁绊激活时的灵宠攻击伤害倍率（默认 1.2）。"
+        },
+        "effectMultiplier": {
+          "type": "number",
+          "minimum": 1,
+          "default": 1.2,
+          "description": "羁绊激活时的灵宠辅助效果倍率（默认 1.2）。"
+        }
+      }
+    },
+    "pets": {
+      "type": "array",
+      "minItems": 1,
+      "description": "全角色通用五行灵宠清单（1.3.0 冻结 5 只：pet_metal_sword_spirit / pet_wood_vine_sprite / pet_water_frost_turtle / pet_fire_spirit_crow / pet_earth_stone_golem）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "element",
+          "defaultUnlocked",
+          "costDaoEssence",
+          "spriteId",
+          "abilityType",
+          "abilitySummary",
+          "stages"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^pet_[a-z][a-z0-9_]*$",
+            "description": "全局唯一灵宠 ID，以 pet_ 为前缀。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "灵宠古风展示名称（如：庚金剑灵、青木藤精）。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：灵宠背景故事或万象图鉴收录简介。"
+          },
+          "element": {
+            "$ref": "#/$defs/wuxingElement",
+            "description": "灵宠所属五行属性（金/木/水/火/土），用于判定同源/相生灵宠羁绊。"
+          },
+          "defaultUnlocked": {
+            "type": "boolean",
+            "description": "是否默认免费解锁（1.3.0 约定 pet_metal_sword_spirit 为 true）。"
+          },
+          "costDaoEssence": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "在宗门大厅消费永久道源（daoEssence）领养该灵宠的费用（defaultUnlocked 为 true 时填 0）。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "灵宠像素精灵清单 ID（外键引用 data/sprites/）。"
+          },
+          "abilityType": {
+            "$ref": "#/$defs/petAbilityType"
+          },
+          "abilitySummary": {
+            "type": "string",
+            "minLength": 1,
+            "description": "灵宠核心协同特技的精简说明（展示于大厅灵宠卡片与万象图鉴）。"
+          },
+          "synergySummary": {
+            "type": "string",
+            "description": "可选：灵宠五行相生/同源羁绊激活说明。"
+          },
+          "followSpeedPxPerSec": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 190,
+            "description": "可选：灵宠跟随主角移动的基础速度（像素/秒）。"
+          },
+          "orbitRadiusPx": {
+            "type": "number",
+            "minimum": 0,
+            "default": 28,
+            "description": "可选：灵宠绕身/伴飞的理想环绕半径（像素）。"
+          },
+          "stages": {
+            "type": "array",
+            "prefixItems": [
+              { "$ref": "#/$defs/petStageConfig" },
+              { "$ref": "#/$defs/petStageConfig" },
+              { "$ref": "#/$defs/petStageConfig" }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "固定长度为 3 的三阶进化配置数组（依次对应 stage 1 幼灵、stage 2 灵兽、stage 3 圣兽）。"
+          }
+        }
+      }
+    }
+  }
+}

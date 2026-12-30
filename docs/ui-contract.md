@@ -1,8 +1,8 @@
-# UI 与引擎接口契约（`docs/ui-contract.md` · v1.5.1 1.2.0 Sprint 2 冻结版）
+# UI 与引擎接口契约（`docs/ui-contract.md` · v1.6.0 1.3.0 五行灵宠与神兵融合冻结版）
 
-> 本文档定义并冻结 `rouge_game` 1.2.0 Sprint 2（v1.5.1 五行修仙基线，在 v1.5 奇遇抉择房/宗门 NPC 救赎赐福/万象图鉴与成就殿堂/练功靶场/手柄输入基础上，向后兼容扩展**隐藏第 4 层「太初混沌渊」**、**太初混沌裂隙（`chaos_rift`）**与**真结局飞升结算/印记**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 炼器工坊 / 奇遇浮层 / 演武靶场 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
+> 本文档定义并冻结 `rouge_game` 1.3.0（v1.6.0 五行修仙基线，在 v1.5.1 隐藏第 4 层与真结局飞升基础上，向后兼容扩展**五行灵宠领养/随行/局内三阶进化 HUD**、**九霄炼器炉双法器融合飞升神兵**与**万象图鉴灵宠分类**交互边界）中**引擎核心层**与**古风像素 HUD / 洞府 / 突破选卡 / 炼器工坊 / 奇遇浮层 / 演武靶场 / 移动端操控 UI 层**之间的唯一交互边界，确保小陈（Engine-Dev）与小刘（Content-Art-Dev）并行开发、零合并冲突无缝合流。
 >
-> **向后兼容承诺**：v1.5.1 对 v1.1（P1/P2）、v1.2（P3 / 1.0.0）、v1.3（1.1.0 Sprint 1）、v1.4（1.1.0 Sprint 2）与 v1.5（1.2.0 Sprint 1）保持 100% 向后兼容。所有 Sprint 2 新增契约均为增量枚举项（`InteractableKind` 的 `'chaos_rift'`）或可选只读字段（`RunStatsSnapshot`、`HubStateSnapshot`、`HudStateSnapshot`），既有代码与 136 项单测无需修改即可通过严格类型检查。
+> **向后兼容承诺**：v1.6.0 对 v1.1（P1/P2）、v1.2（P3 / 1.0.0）、v1.3（1.1.0 Sprint 1）、v1.4（1.1.0 Sprint 2）、v1.5（1.2.0 Sprint 1）与 v1.5.1（1.2.0 Sprint 2）保持 100% 向后兼容。所有 1.3.0 新增契约均为增量枚举项（`CodexCategory` 的 `'pet'`）、新增导出类型（`PetStage` / `HubPetOption` / `ActivePetHudSnapshot` / `ForgeFusionOptionSnapshot`）或可选只读字段/回调，既有业务代码与 143 项单测无需改动核心玩法即可通过严格类型检查。
 
 ---
 
@@ -40,8 +40,10 @@
   - v1.5（1.2.0 Sprint 1）新增 `'encounter'`（奇遇抉择房交互阶段）：引擎暂停战斗模拟、归零输入并下推 `encounter` 快照，UI 隐藏并归零移动端触控双摇杆、不弹出暂停/结算弹窗，展示古风奇遇抉择浮层（含情境叙事、选项代价/收益/风险标签与结算反馈），待选择完毕并点击离开或按 `Esc` 调用 `onEncounterClose` 恢复 `'playing'`。
 - **`RunMode`**（v1.4 新增，v1.5 扩展 `'training'`）：`'standard' | 'endless' | 'daily' | 'training'`
   - 出征挑战模式枚举（三界秘境标准 3 层 / 无尽镇魔塔无限层循环 / 每日天劫固定种子试炼 / 宗门演武场练功木桩靶场）。
-- **`CodexCategory`**（v1.5 新增）：`'weapon' | 'enemy' | 'boss' | 'synergy' | 'art' | 'anomaly'`
-  - 万象图鉴六大收录分类（法器 / 妖傀 / 镇殿妖尊 / 羁绊 / 心法 / 天地异象）。
+- **`CodexCategory`**（v1.5 新增，v1.6.0 扩展 `'pet'`）：`'weapon' | 'enemy' | 'boss' | 'synergy' | 'art' | 'anomaly' | 'pet'`
+  - 万象图鉴七大收录分类（法器 / 妖傀 / 镇殿妖尊 / 羁绊 / 心法 / 天地异象 / 五行灵宠）。
+- **`PetStage`**（v1.6.0 新增）：`1 | 2 | 3`
+  - 五行灵宠局内三阶进化阶段枚举（`1` 幼灵 → `2` 灵兽 → `3` 圣兽）。
 - **`TowerAnomalySeverity`**（v1.4 新增）：`'mild' | 'moderate' | 'extreme'`
   - 天地异象烈度分级枚举（轻劫 / 重劫 / 灭世天劫），与 `docs/schemas/tower-anomaly.schema.json` 对齐。
 - **`ForgeOptionKind`**（v1.4 新增）：`'infuse_orb' | 'reforge_affix' | 'expand_ammo'`
@@ -124,6 +126,12 @@
 | `isSecretFloor?` | `boolean` | `false` | 当前是否处于隐藏第 4 层「太初混沌渊」（`floor_4_taichu_chaos`）；为 `true` 时 HUD 顶栏以虚空紫金铭牌展示隐藏秘境层标识。 |
 | `chaosRiftAvailable?` | `boolean` | `false` | 第 3 层击败「太虚五行道尊」后，当前 Boss 房是否已开启紫金「太初混沌裂隙」（`chaos_rift`）；为 `true` 时 HUD 可提示玩家可选择常规飞升或踏入混沌裂隙。 |
 
+#### v1.6.0 向后兼容可选扩展字段（1.3.0 五行灵宠局内养成 HUD）
+
+| 字段 | 类型 | 缺省安全语义 | 语义与约定 |
+| :--- | :--- | :---: | :--- |
+| `activePet?` | `ActivePetHudSnapshot \| null` | `null` | 本局携带随行五行灵宠时的实时状态快照（当前阶段、修为进度、特技冷却 `abilityCooldown01` 与五行羁绊激活态 `synergyActive`）；未携带灵宠时为 `null`。 |
+
 ### 2.3 新增子快照类型说明
 
 1. **`HubCharacterOption`**：
@@ -137,6 +145,7 @@
    - v1.4 可选扩展字段：`selectedRunMode?: RunMode`（缺省 `'standard'`）、`dailyDateKey?: string`（本地 `YYYY-MM-DD`）、`dailySeed?: number`、`dailyAnomalies?: ReadonlyArray<TowerAnomalySnapshot>`（当日异象预览）、`endlessBestFloor?: number`（无尽最高层）、`dailyRecords?: ReadonlyArray<DailyRecordSnapshot>`（本地每日挑战历史记录）。
    - v1.5 可选扩展字段：`hubNpcs?: ReadonlyArray<HubNpcBlessingSnapshot>`（已解救/待解救宗门 NPC 与局前免费赐福清单）、`codexEntries?: ReadonlyArray<CodexEntrySnapshot>`（万象图鉴全量收录快照）、`achievements?: ReadonlyArray<AchievementSnapshot>`（修仙成就殿堂列表）、`unclaimedAchievementCount?: number`（已达成但尚未领取道源的成就红点计数）。
    - v1.5.1 可选扩展字段：`trueEndingClearedCount?: number`（缺省 `0`，历史达成「太初混沌渊」真结局飞升通关总次数，用于宗门大厅展示紫金真结局飞升印记与荣誉计数）。
+   - v1.6.0 可选扩展字段：`pets?: ReadonlyArray<HubPetOption>`（五行灵宠领养与随行选择清单）、`selectedPetId?: string | null`（当前已选定出征随行的灵宠 ID，`null` 表示不携带）。
 4. **`SynergyBadgeSnapshot`**：
    - 字段：`id`、`name`、`description`、`elements: ReadonlyArray<WuXingElement>`。
 5. **`TouchVector`**：
@@ -157,8 +166,9 @@
     - 字段：`id`、`name`、`description`、`element`（`WuXingElement`）、`severity`（`'mild' | 'moderate' | 'extreme'`）、`spriteId`。
 13. **`ForgeOptionSnapshot`**（v1.4 新增）：
     - 字段：`id`、`kind`（`'infuse_orb' | 'reforge_affix' | 'expand_ammo'`）、`name`、`description`、`element`、`costCoins`、`canAfford`、`applied`（已购买/已应用为 `true`）、`spriteId`。
-14. **`ForgeStateSnapshot`**（v1.4 新增）：
-    - 字段：`weaponId`、`weaponName`、`weaponElement`、`infusedElement: WuXingElement | null`、`appliedAffixNames: ReadonlyArray<string>`、`coins`、`options: ReadonlyArray<ForgeOptionSnapshot>`、`rerollCostCoins`。
+14. **`ForgeStateSnapshot`**（v1.4 新增，v1.6.0 扩展神兵融合区块）：
+    - 字段：`weaponId`、`weaponName`、`weaponElement`、`infusedElement: WuXingElement | null`、`appliedAffixNames: ReadonlyArray<string>`、`coins`、`options: ReadonlyArray<ForgeOptionSnapshot>`、`rerollCostCoins`；
+    - v1.6.0 可选扩展字段：`fusionOptions?: ReadonlyArray<ForgeFusionOptionSnapshot>`（九霄炼器炉「神兵融合」配方候选列表，缺省为空数组 `[]`）。
 15. **`DailyRecordSnapshot`**（v1.4 新增）：
     - 字段：`dateKey`（`YYYY-MM-DD`）、`characterId`、`floorReached`、`enemiesDefeated`、`elapsedSec`、`cleared`（是否 3 层飞升通关）。
 16. **`EncounterChoiceSnapshot`**（v1.5 新增）：
@@ -167,13 +177,19 @@
     - 字段：`id`、`title`、`description`、可选 `npcName?: string`、`spriteId`、`resolved`（是否已完成一次抉择结算）、可选 `outcomeText?: string`（结算反馈正文）、`choices: ReadonlyArray<EncounterChoiceSnapshot>`。
 18. **`HubNpcBlessingSnapshot`**（v1.5 新增）：
     - 字段：`npcId`、`npcName`、`title`（职阶称号如 `"炼丹师"` / `"铸剑师"`）、`spriteId`、`rescued`（是否已于秘境解救入驻）、`blessingId`、`blessingName`、`blessingDescription`、`selected`（当前是否启用该局前免费赐福）。
-19. **`CodexEntrySnapshot`**（v1.5 新增）：
-    - 字段：`id`、`category`（`CodexCategory`：`'weapon' | 'enemy' | 'boss' | 'synergy' | 'art' | 'anomaly'`）、`name`、`element`（`WuXingElement`）、`spriteId`、`discovered`（未遭遇前 UI 展示剪影/问号遮罩）、`summary`、可选 `count?: number`（累计使用/击杀/触发次数）。
+19. **`CodexEntrySnapshot`**（v1.5 新增，v1.6.0 扩展 `'pet'`）：
+    - 字段：`id`、`category`（`CodexCategory`：`'weapon' | 'enemy' | 'boss' | 'synergy' | 'art' | 'anomaly' | 'pet'`）、`name`、`element`（`WuXingElement`）、`spriteId`、`discovered`（未遭遇前 UI 展示剪影/问号遮罩）、`summary`、可选 `count?: number`（累计使用/击杀/触发/携行次数）。
 20. **`AchievementSnapshot`**（v1.5 新增）：
     - 字段：`id`、`name`、`description`、`category`（标准 6 类：`combat` / `wuxing` / `exploration` / `progression` / `challenge` / `collection`）、`rewardDaoEssence`、`progress`（当前指标进度）、`target`（目标值）、`unlocked`（`progress >= target`）、`claimed`（是否已领取道源）、`spriteId`。
 21. **`TrainingWeaponOption`** & **`TrainingDpsSnapshot`**（v1.5 新增）：
     - `TrainingWeaponOption`：`id`、`name`、`element`、`active`（是否当前手持）。
     - `TrainingDpsSnapshot`：`currentDps`（最近 3 秒滑动窗口秒伤）、`peakDps`（本场最高峰值秒伤）、`lastHitDamage`（末次命中伤害）、`totalDamage`（累计总伤害）、`dummyElement`（当前星辰木桩五行属性）、`availableWeapons: ReadonlyArray<TrainingWeaponOption>`（全部已解锁可一键切试法器）。
+22. **`HubPetOption`**（v1.6.0 新增）：
+    - 字段：`id`、`name`、`element`、`spriteId`、`costDaoEssence`、`unlocked`、`selected`、`canAfford`、`abilitySummary`、`stageNames: readonly [string, string, string]`（三阶进化古风形态名）。
+23. **`ActivePetHudSnapshot`**（v1.6.0 新增）：
+    - 字段：`id`、`name`、`element`、`spriteId`、`stage`（`PetStage`：`1 | 2 | 3`）、`stageName`、`exp`（当前局内灵宠修为）、`nextStageExp`（下一阶段修为门槛；满阶时等于当前门槛）、`isMaxStage`、`abilityCooldown01`（特技充能/就绪进度，钳位 `[0, 1]`，`1` 表示就绪）、`synergyActive`（与主角灵根或主法器构成同源/相生羁绊时为 `true`）。
+24. **`ForgeFusionOptionSnapshot`**（v1.6.0 新增）：
+    - 字段：`recipeId`、`resultWeaponId`、`resultWeaponName`、`primaryElement`、`secondaryElement`、`ingredientWeaponIds: readonly [string, string]`、`ingredientWeaponNames: readonly [string, string]`、`costCoins`、`canAfford`、`hasIngredients`（玩家背包是否同时持有配方所需两件材料法器）、`description`、`spriteId`。
 
 ### 2.4 既有子快照数值区间约定（v1.4 增量扩展 `WeaponSlotSnapshot`）
 
@@ -214,6 +230,9 @@
 | `onTrainingResetDps?()` | 可选（v1.5 / 1.2.0 Sprint 1） | 练功木桩靶场 HUD 点击「重置秒伤」时触发，引擎清零 3 秒滑窗队列、`currentDps`、`peakDps`、`lastHitDamage` 与 `totalDamage`。 |
 | `onTrainingCycleDummyElement?()` | 可选（v1.5 / 1.2.0 Sprint 1） | 练功木桩靶场 HUD 点击「切换木桩五行」时触发，按 `none -> metal -> wood -> water -> fire -> earth -> none` 循环切换木桩属性（并在切换至纯五行时附带可测破盾的五行护盾）。 |
 | `onTrainingEquipWeapon?(weaponId)` | 可选（v1.5 / 1.2.0 Sprint 1） | 练功木桩靶场 HUD 点击某把已解锁法器标签时触发，引擎立即切换/装备该法器（配无限备弹与满弹匣）便于连贯测试五行相克、相生连携与双元素反应。 |
+| `onSelectPet?(petId)` | 可选（v1.6.0 / 1.3.0） | 宗门大厅灵宠栏点击某只已解锁灵宠切换随行（传入 `petId`），或点击取消随行（传入 `null`）；引擎持久化写入 `rouge_game_meta_v1.selectedPetId` 并回推刷新后的 `HubStateSnapshot`。 |
+| `onUnlockPet?(petId)` | 可选（v1.6.0 / 1.3.0） | 宗门大厅灵宠栏点击消费永久道源 `daoEssence` 领养未解锁灵宠时触发；引擎校验余额、扣费、持久化写入 `rouge_game_meta_v1.unlockedPetIds` 并自动刷新快照。 |
+| `onForgeFuseWeapon?(recipeId)` | 可选（v1.6.0 / 1.3.0） | 在 `gamePhase === 'forge'` 九霄炼器炉工坊「神兵融合」区块点击某条满足材料与灵石条件的配方时触发；引擎消耗两件材料法器与灵石，铸就金品双元素绝世神兵、继承最高淬炼词条并默认赋予 `secondaryElement`，随后回推更新后的 `ForgeStateSnapshot` 与 `WeaponSlotSnapshot`。 |
 
 ---
 
@@ -255,6 +274,10 @@ const ui = mountGameUi(uiRoot, {
   onTrainingResetDps: () => simulation.resetTrainingDps(),
   onTrainingCycleDummyElement: () => simulation.cycleTrainingDummyElement(),
   onTrainingEquipWeapon: (weaponId) => simulation.equipTrainingWeapon(weaponId),
+  // v1.3.0 可选回调（五行灵宠领养/随行与炼器炉神兵融合）
+  onSelectPet: (petId) => metaController.selectPet(petId),
+  onUnlockPet: (petId) => metaController.unlockPet(petId),
+  onForgeFuseWeapon: (recipeId) => simulation.fuseWeaponAtForge(recipeId),
 });
 
 // 在 GameLoop.onRender 中每帧推送只读快照：

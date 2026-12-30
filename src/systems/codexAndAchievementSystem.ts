@@ -23,6 +23,7 @@ export interface MetaCodexSaveV1 {
   synergy?: Record<string, number>;
   art?: Record<string, number>;
   anomaly?: Record<string, number>;
+  pet?: Record<string, number>;
 }
 
 const CODEX_CATEGORIES: readonly CodexCategory[] = [
@@ -32,6 +33,7 @@ const CODEX_CATEGORIES: readonly CodexCategory[] = [
   "synergy",
   "art",
   "anomaly",
+  "pet",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,6 +48,7 @@ export function createEmptyCodexSave(): MetaCodexSaveV1 {
     synergy: {},
     art: {},
     anomaly: {},
+    pet: {},
   };
 }
 
@@ -76,6 +79,7 @@ export function cloneCodexSave(codex: MetaCodexSaveV1): MetaCodexSaveV1 {
     synergy: { ...(codex.synergy ?? {}) },
     art: { ...(codex.art ?? {}) },
     anomaly: { ...(codex.anomaly ?? {}) },
+    pet: { ...(codex.pet ?? {}) },
   };
 }
 
@@ -124,11 +128,12 @@ export function computeCodexMetrics(codex: MetaCodexSaveV1): ComputedCodexMetric
   const synergies = countPositive(codex.synergy);
   const arts = countPositive(codex.art);
   const anomalies = countPositive(codex.anomaly);
+  const pets = countPositive(codex.pet);
 
   return {
     weaponsDiscovered: weapons,
     enemiesDiscovered: enemies + bosses,
-    totalDiscovered: weapons + enemies + bosses + synergies + arts + anomalies,
+    totalDiscovered: weapons + enemies + bosses + synergies + arts + anomalies + pets,
   };
 }
 

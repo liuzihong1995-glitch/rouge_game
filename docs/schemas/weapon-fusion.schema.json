@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rouge-game.local/schemas/v1.6/weapon-fusion.schema.json",
+  "title": "WeaponFusionConfig",
+  "description": "九霄炼器炉双法器融合飞升「金品双元素绝世神兵」全局配方契约（v1.6.0，向后兼容 v1.1.0~v1.5.1），对应 data/weapon-fusions.json。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "recipes"],
+  "$defs": {
+    "wuxingElement": {
+      "type": "string",
+      "enum": ["metal", "wood", "water", "fire", "earth"],
+      "description": "纯五行属性枚举（金/木/水/火/土）。"
+    },
+    "weaponIdRef": {
+      "type": "string",
+      "pattern": "^wpn_[a-z][a-z0-9_]*$",
+      "description": "法器 ID 外键引用（对应 data/weapons/）。"
+    },
+    "spriteIdRef": {
+      "type": "string",
+      "pattern": "^spr_[a-z][a-z0-9_]*$",
+      "description": "精灵清单 ID 外键引用（对应 data/sprites/）。"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.6.0",
+      "description": "1.3.0 扩展契约版本号。"
+    },
+    "id": {
+      "type": "string",
+      "const": "weapon-fusions",
+      "default": "weapon-fusions",
+      "description": "可选单例标识（若填写须与文件名 weapon-fusions.json 对齐为 weapon-fusions）。"
+    },
+    "recipes": {
+      "type": "array",
+      "minItems": 1,
+      "description": "九霄炼器炉双法器融合飞升配方清单（1.3.0 冻结 5 条核心金品绝世神兵配方）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "resultWeaponId",
+          "ingredientWeaponIds",
+          "primaryElement",
+          "secondaryElement",
+          "costCoins",
+          "description",
+          "preserveAffixes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^fusion_[a-z][a-z0-9_]*$",
+            "description": "全局唯一融合配方 ID，以 fusion_ 为前缀（如 fusion_taiyi_frost_sword）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：融合配方展示标题（省略时 UI 直接展示产出神兵名称）。"
+          },
+          "resultWeaponId": {
+            "$ref": "#/$defs/weaponIdRef",
+            "description": "熔炼飞升后产出的金品绝世神兵法器 ID（外键引用 data/weapons/，1.3.0 冻结以 wpn_god_ 为前缀）。"
+          },
+          "ingredientWeaponIds": {
+            "type": "array",
+            "prefixItems": [
+              { "$ref": "#/$defs/weaponIdRef" },
+              { "$ref": "#/$defs/weaponIdRef" }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true,
+            "description": "固定长度为 2 且互不相同的材料法器 ID 数组（外键引用 data/weapons/）。"
+          },
+          "primaryElement": {
+            "$ref": "#/$defs/wuxingElement",
+            "description": "产出绝世神兵的主五行属性（须与 resultWeaponId 配置主属性一致）。"
+          },
+          "secondaryElement": {
+            "$ref": "#/$defs/wuxingElement",
+            "description": "产出绝世神兵默认赋予的副五行属性（实现单把神兵自触发双元素反应，不可与 primaryElement 相同）。"
+          },
+          "costCoins": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "在九霄炼器炉执行本次神兵融合消耗的灵石数量。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "神兵融合效果与双元素反应亮点说明（展示于炼器炉神兵融合区块）。"
+          },
+          "preserveAffixes": {
+            "type": "boolean",
+            "description": "熔炼后是否继承并保留两件材料法器的最高淬炼词条（1.3.0 冻结核心配方均为 true）。"
+          },
+          "spriteId": {
+            "$ref": "#/$defs/spriteIdRef",
+            "description": "可选：融合预览图标精灵 ID（缺省回退至 resultWeaponId 对应法器精灵）。"
+          },
+          "reactionId": {
+            "type": "string",
+            "pattern": "^react_[a-z][a-z0-9_]*$",
+            "description": "可选：该双元素绝世神兵主打自触发的双元素反应规则 ID（如 react_hanfeng / react_fenlin）。"
+          }
+        }
+      }
+    }
+  }
+}

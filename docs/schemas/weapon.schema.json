@@ -51,6 +51,12 @@
       "enum": ["metal", "wood", "water", "fire", "earth", "none"],
       "description": "法器五行属性（金/木/水/火/土/无）。"
     },
+    "secondaryElement": {
+      "type": ["string", "null"],
+      "enum": ["metal", "wood", "water", "fire", "earth", "none", null],
+      "default": null,
+      "description": "可选（v1.6.0 绝世神兵双元素扩展）：金品融合绝世神兵先天自带的副五行属性，实现单把神兵自触发双元素反应；常规法器省略或为 null。"
+    },
     "artifactForm": {
       "type": "string",
       "enum": [

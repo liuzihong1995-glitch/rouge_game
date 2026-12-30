@@ -1,5 +1,5 @@
 /**
- * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.5.1 · 1.2.0 Sprint 2 Secret Floor 4 & True Ending Baseline)
+ * FROZEN UI ↔ ENGINE INTERFACE CONTRACT (v1.6.0 · 1.3.0 WuXing Spirit Pets & God Weapon Fusion Baseline)
  *
  * Ownership & Freeze Policy:
  * - This file is owned and frozen by Lead (小猪).
@@ -7,11 +7,11 @@
  *   without explicit Lead approval and synchronized version review.
  * - Pure TypeScript type definitions only; zero runtime code or side effects.
  * - Backward-compatible with v1.1 (P1/P2), v1.2 (P3 / 1.0.0), v1.3 (1.1.0 Sprint 1),
- *   v1.4 (1.1.0 Sprint 2), and v1.5 (1.2.0 Sprint 1): all 1.2.0 Sprint 2 Secret Floor 4
- *   (太初混沌渊), Chaos Rift portal, and True Ending Sovereign Boss additions are additive
- *   enum members or optional fields.
- * - See `docs/ui-contract.md`, `docs/v1.2-roadmap.md`, `docs/v1.2-s1-contract.md`,
- *   and `docs/v1.2-s2-contract.md` for full semantics.
+ *   v1.4 (1.1.0 Sprint 2), v1.5 (1.2.0 Sprint 1), and v1.5.1 (1.2.0 Sprint 2): all 1.3.0
+ *   WuXing Spirit Pet evolution and Spirit Forge God Weapon Fusion additions are additive
+ *   enum members or optional fields/callbacks.
+ * - See `docs/ui-contract.md`, `docs/v1.2-s2-contract.md`, and `docs/v1.3-contract.md`
+ *   for full semantics.
  */
 
 export type WuXingElement = "metal" | "wood" | "water" | "fire" | "earth" | "none";
@@ -153,6 +153,9 @@ export interface HubStateSnapshot {
   readonly unclaimedAchievementCount?: number;
   // v1.2.0 Sprint 2 backward-compatible optional extension (True Ending Clear Counter)
   readonly trueEndingClearedCount?: number;
+  // v1.3.0 backward-compatible optional extensions (WuXing Spirit Pets)
+  readonly pets?: ReadonlyArray<HubPetOption>;
+  readonly selectedPetId?: string | null;
 }
 
 export interface SynergyBadgeSnapshot {
@@ -280,6 +283,21 @@ export interface ForgeOptionSnapshot {
   readonly spriteId: string;
 }
 
+export interface ForgeFusionOptionSnapshot {
+  readonly recipeId: string;
+  readonly resultWeaponId: string;
+  readonly resultWeaponName: string;
+  readonly primaryElement: WuXingElement;
+  readonly secondaryElement: WuXingElement;
+  readonly ingredientWeaponIds: readonly [string, string];
+  readonly ingredientWeaponNames: readonly [string, string];
+  readonly costCoins: number;
+  readonly canAfford: boolean;
+  readonly hasIngredients: boolean;
+  readonly description: string;
+  readonly spriteId: string;
+}
+
 export interface ForgeStateSnapshot {
   readonly weaponId: string;
   readonly weaponName: string;
@@ -289,6 +307,8 @@ export interface ForgeStateSnapshot {
   readonly coins: number;
   readonly options: ReadonlyArray<ForgeOptionSnapshot>;
   readonly rerollCostCoins: number;
+  // v1.3.0 backward-compatible optional extension (God Weapon Fusion)
+  readonly fusionOptions?: ReadonlyArray<ForgeFusionOptionSnapshot>;
 }
 
 export interface DailyRecordSnapshot {
@@ -333,13 +353,43 @@ export interface HubNpcBlessingSnapshot {
   readonly selected: boolean;
 }
 
+export type PetStage = 1 | 2 | 3;
+
+export interface HubPetOption {
+  readonly id: string;
+  readonly name: string;
+  readonly element: WuXingElement;
+  readonly spriteId: string;
+  readonly costDaoEssence: number;
+  readonly unlocked: boolean;
+  readonly selected: boolean;
+  readonly canAfford: boolean;
+  readonly abilitySummary: string;
+  readonly stageNames: readonly [string, string, string];
+}
+
+export interface ActivePetHudSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly element: WuXingElement;
+  readonly spriteId: string;
+  readonly stage: PetStage;
+  readonly stageName: string;
+  readonly exp: number;
+  readonly nextStageExp: number;
+  readonly isMaxStage: boolean;
+  readonly abilityCooldown01: number;
+  readonly synergyActive: boolean;
+}
+
 export type CodexCategory =
   | "weapon"
   | "enemy"
   | "boss"
   | "synergy"
   | "art"
-  | "anomaly";
+  | "anomaly"
+  | "pet";
 
 export interface CodexEntrySnapshot {
   readonly id: string;
@@ -437,6 +487,8 @@ export interface HudStateSnapshot {
   // v1.2.0 Sprint 2 backward-compatible optional extensions (Secret Floor 4 & Chaos Rift)
   readonly isSecretFloor?: boolean;
   readonly chaosRiftAvailable?: boolean;
+  // v1.3.0 backward-compatible optional extension (Active Companion Pet HUD)
+  readonly activePet?: ActivePetHudSnapshot | null;
 }
 
 export interface UiCallbacks {
@@ -470,6 +522,10 @@ export interface UiCallbacks {
   readonly onTrainingResetDps?: () => void;
   readonly onTrainingCycleDummyElement?: () => void;
   readonly onTrainingEquipWeapon?: (weaponId: string) => void;
+  // v1.3.0 backward-compatible optional callbacks (WuXing Spirit Pets & God Weapon Fusion)
+  readonly onSelectPet?: (petId: string | null) => void;
+  readonly onUnlockPet?: (petId: string) => void;
+  readonly onForgeFuseWeapon?: (recipeId: string) => void;
 }
 
 export interface GameUiHandle {

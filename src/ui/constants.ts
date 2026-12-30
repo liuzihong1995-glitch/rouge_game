@@ -638,6 +638,7 @@ export const CODEX_CATEGORIES_ORDER: readonly CodexCategory[] = [
   "synergy",
   "art",
   "anomaly",
+  "pet",
 ];
 
 export const CODEX_CATEGORY_META: Readonly<Record<CodexCategory, CodexCategoryMeta>> = {
@@ -682,6 +683,13 @@ export const CODEX_CATEGORY_META: Readonly<Record<CodexCategory, CodexCategoryMe
     glyph: "劫",
     countVerb: "历劫",
     accentColor: "#C084FC",
+  },
+  pet: {
+    category: "pet",
+    label: "灵宠",
+    glyph: "宠",
+    countVerb: "携行",
+    accentColor: "#F472B6",
   },
 };
 

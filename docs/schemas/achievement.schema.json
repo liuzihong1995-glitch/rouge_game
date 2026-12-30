@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rouge-game.local/schemas/v1.5/achievement.schema.json",
   "title": "AchievementConfig",
-  "description": "修仙成就殿堂全局数据契约（v1.5.0，v1.5.1 向后兼容扩展 true_endings_cleared / chaos_boss_flawless 指标枚举），约束 data/achievements.json；达成后可在宗门大厅领取永久道源 daoEssence。",
+  "description": "修仙成就殿堂全局数据契约（v1.5.0，v1.5.1 扩展真结局指标，v1.6.0 向后兼容扩展 pet_evolutions / god_weapons_fused 指标枚举），约束 data/achievements.json；达成后可在宗门大厅领取永久道源 daoEssence。",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "achievements"],
@@ -102,9 +102,11 @@
               "codex_total_discovered",
               "training_peak_dps",
               "true_endings_cleared",
-              "chaos_boss_flawless"
+              "chaos_boss_flawless",
+              "pet_evolutions",
+              "god_weapons_fused"
             ],
-            "description": "绑定至 rouge_game_meta_v1.achievementProgress 的统计指标键名（标准冻结键表见 docs/v1.2-s1-contract.md 与 docs/v1.2-s2-contract.md）。"
+            "description": "绑定至 rouge_game_meta_v1.achievementProgress 的统计指标键名（标准冻结 22 项键表见 docs/v1.2-s1-contract.md、docs/v1.2-s2-contract.md 与 docs/v1.3-contract.md）。"
           },
           "targetValue": {
             "type": "integer",
