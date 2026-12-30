@@ -20,7 +20,9 @@ export type SchemaName =
   | "forge-affix"
   | "tower-anomaly"
   | "encounter-event"
-  | "achievement";
+  | "achievement"
+  | "pet"
+  | "weapon-fusion";
 
 export const DIRECTORY_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   characters: "character",
@@ -42,6 +44,8 @@ export const SINGLETON_FILE_TO_SCHEMA: Readonly<Record<string, SchemaName>> = {
   "tower-anomalies.json": "tower-anomaly",
   "encounters.json": "encounter-event",
   "achievements.json": "achievement",
+  "pets.json": "pet",
+  "weapon-fusions.json": "weapon-fusion",
 };
 
 export interface ValidationIssue {
@@ -872,6 +876,131 @@ export function validateAchievementRules(
   return issues;
 }
 
+export function validatePetRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data)) {
+    return issues;
+  }
+
+  if (Array.isArray(data.stageExpThresholds) && data.stageExpThresholds.length === 2) {
+    const t2 = data.stageExpThresholds[0];
+    const t3 = data.stageExpThresholds[1];
+    if (typeof t2 === "number" && typeof t3 === "number" && t3 <= t2) {
+      issues.push({
+        filePath,
+        schemaName: "pet",
+        code: "PET_STAGE_THRESHOLDS_NOT_INCREASING",
+        message: `stageExpThresholds[1] (${t3}) must be strictly greater than stageExpThresholds[0] (${t2})`,
+      });
+    }
+  }
+
+  if (Array.isArray(data.pets)) {
+    const seenIds = new Set<string>();
+    for (let i = 0; i < data.pets.length; i++) {
+      const pet = data.pets[i];
+      if (!isRecord(pet)) continue;
+      if (typeof pet.id === "string") {
+        if (seenIds.has(pet.id)) {
+          issues.push({
+            filePath,
+            schemaName: "pet",
+            code: "DUPLICATE_PET_ID",
+            message: `Duplicate pet id "${pet.id}" in pets array`,
+          });
+        }
+        seenIds.add(pet.id);
+      }
+      if (Array.isArray(pet.stages)) {
+        const stages = pet.stages.map((s) => (isRecord(s) ? s.stage : null));
+        if (stages.length !== 3 || stages[0] !== 1 || stages[1] !== 2 || stages[2] !== 3) {
+          issues.push({
+            filePath,
+            schemaName: "pet",
+            code: "INVALID_PET_STAGE_SEQUENCE",
+            message: `pets[${i}].stages must sequentially cover stages [1, 2, 3], got [${stages.join(", ")}]`,
+          });
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
+export function validateWeaponFusionRules(filePath: string, data: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!isRecord(data) || !Array.isArray(data.recipes)) {
+    return issues;
+  }
+
+  const seenIds = new Set<string>();
+  const seenResultIds = new Set<string>();
+  for (let i = 0; i < data.recipes.length; i++) {
+    const recipe = data.recipes[i];
+    if (!isRecord(recipe)) continue;
+    const rid = typeof recipe.id === "string" ? recipe.id : `recipes[${i}]`;
+    if (typeof recipe.id === "string") {
+      if (seenIds.has(recipe.id)) {
+        issues.push({
+          filePath,
+          schemaName: "weapon-fusion",
+          code: "DUPLICATE_WEAPON_FUSION_ID",
+          message: `Duplicate weapon fusion recipe id "${recipe.id}" in recipes array`,
+        });
+      }
+      seenIds.add(recipe.id);
+    }
+    if (typeof recipe.resultWeaponId === "string") {
+      if (seenResultIds.has(recipe.resultWeaponId)) {
+        issues.push({
+          filePath,
+          schemaName: "weapon-fusion",
+          code: "DUPLICATE_WEAPON_FUSION_RESULT",
+          message: `Duplicate resultWeaponId "${recipe.resultWeaponId}" in recipes array`,
+        });
+      }
+      seenResultIds.add(recipe.resultWeaponId);
+    }
+    if (
+      typeof recipe.primaryElement === "string" &&
+      typeof recipe.secondaryElement === "string" &&
+      recipe.primaryElement === recipe.secondaryElement
+    ) {
+      issues.push({
+        filePath,
+        schemaName: "weapon-fusion",
+        code: "WEAPON_FUSION_SAME_ELEMENTS",
+        message: `Recipe "${rid}" primaryElement and secondaryElement cannot both be "${recipe.primaryElement}"`,
+      });
+    }
+    if (Array.isArray(recipe.ingredientWeaponIds) && recipe.ingredientWeaponIds.length === 2) {
+      const [ing0, ing1] = recipe.ingredientWeaponIds;
+      if (typeof ing0 === "string" && typeof ing1 === "string" && ing0 === ing1) {
+        issues.push({
+          filePath,
+          schemaName: "weapon-fusion",
+          code: "WEAPON_FUSION_DUPLICATE_INGREDIENT",
+          message: `Recipe "${rid}" ingredientWeaponIds must be two distinct weapons (got "${ing0}" twice)`,
+        });
+      }
+      if (
+        typeof recipe.resultWeaponId === "string" &&
+        (ing0 === recipe.resultWeaponId || ing1 === recipe.resultWeaponId)
+      ) {
+        issues.push({
+          filePath,
+          schemaName: "weapon-fusion",
+          code: "WEAPON_FUSION_SELF_INGREDIENT",
+          message: `Recipe "${rid}" resultWeaponId "${recipe.resultWeaponId}" cannot also be an ingredient`,
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
 export function validateWeaponAmmoConsistency(
   filePath: string,
   data: unknown,
@@ -1044,6 +1173,12 @@ export function validateDataDirectory(options?: {
       if (schemaName === "achievement") {
         errors.push(...validateAchievementRules(relPath, parsed));
       }
+      if (schemaName === "pet") {
+        errors.push(...validatePetRules(relPath, parsed));
+      }
+      if (schemaName === "weapon-fusion") {
+        errors.push(...validateWeaponFusionRules(relPath, parsed));
+      }
       if (schemaName === "room-template") {
         errors.push(...validateRoomGeometry(relPath, parsed));
       }
@@ -1068,6 +1203,7 @@ export function validateDataDirectory(options?: {
   const idsBySchema = new Map<string, Set<string>>();
   const reactionIds = new Set<string>();
   const enemyIsBossById = new Map<string, boolean>();
+  const weaponElementById = new Map<string, string>();
   for (const name of registry.schemaNames) {
     idsBySchema.set(name, new Set());
   }
@@ -1089,6 +1225,9 @@ export function validateDataDirectory(options?: {
       }
       if (rec.schemaName === "enemy") {
         enemyIsBossById.set(id, rec.data.isBoss === true);
+      }
+      if (rec.schemaName === "weapon" && typeof rec.data.element === "string") {
+        weaponElementById.set(id, rec.data.element);
       }
     }
 
@@ -1375,6 +1514,53 @@ export function validateDataDirectory(options?: {
           if (!isRecord(ach)) return;
           if (typeof ach.spriteId === "string") {
             requireRef(rec, "sprite-manifest", `achievements[${ai}].spriteId`, ach.spriteId);
+          }
+        });
+      }
+
+      if (rec.schemaName === "pet" && Array.isArray(d.pets)) {
+        d.pets.forEach((pet, pi) => {
+          if (!isRecord(pet)) return;
+          if (typeof pet.spriteId === "string") {
+            requireRef(rec, "sprite-manifest", `pets[${pi}].spriteId`, pet.spriteId);
+          }
+        });
+      }
+
+      if (rec.schemaName === "weapon-fusion" && Array.isArray(d.recipes)) {
+        d.recipes.forEach((recipe, ri) => {
+          if (!isRecord(recipe)) return;
+          if (typeof recipe.resultWeaponId === "string") {
+            requireRef(rec, "weapon", `recipes[${ri}].resultWeaponId`, recipe.resultWeaponId);
+            const resultElem = weaponElementById.get(recipe.resultWeaponId);
+            if (
+              resultElem &&
+              typeof recipe.primaryElement === "string" &&
+              resultElem !== recipe.primaryElement
+            ) {
+              errors.push({
+                filePath: rec.relPath,
+                schemaName: rec.schemaName,
+                code: "WEAPON_FUSION_PRIMARY_ELEMENT_MISMATCH",
+                message: `recipes[${ri}].primaryElement ("${recipe.primaryElement}") does not match resultWeaponId "${recipe.resultWeaponId}" element ("${resultElem}")`,
+              });
+            }
+          }
+          if (Array.isArray(recipe.ingredientWeaponIds)) {
+            recipe.ingredientWeaponIds.forEach((wid, wi) => {
+              requireRef(rec, "weapon", `recipes[${ri}].ingredientWeaponIds[${wi}]`, wid);
+            });
+          }
+          if (typeof recipe.spriteId === "string") {
+            requireRef(rec, "sprite-manifest", `recipes[${ri}].spriteId`, recipe.spriteId);
+          }
+          if (typeof recipe.reactionId === "string" && reactionIds.size > 0 && !reactionIds.has(recipe.reactionId)) {
+            errors.push({
+              filePath: rec.relPath,
+              schemaName: rec.schemaName,
+              code: "BROKEN_REACTION_REFERENCE",
+              message: `recipes[${ri}].reactionId references missing reaction id "${recipe.reactionId}"`,
+            });
           }
         });
       }

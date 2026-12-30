@@ -76,6 +76,11 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(bundle.encounters.encounters.length).toBeGreaterThanOrEqual(6);
     expect(bundle.achievements.schemaVersion).toBe("1.5.0");
     expect(bundle.achievements.achievements.length).toBeGreaterThanOrEqual(15);
+    // v1.3.0 v1.6 singletons always loaded cleanly (real file when present, fallback otherwise)
+    expect(bundle.pets.schemaVersion).toBe("1.6.0");
+    expect(bundle.pets.pets.length).toBeGreaterThanOrEqual(5);
+    expect(bundle.weaponFusions.schemaVersion).toBe("1.6.0");
+    expect(bundle.weaponFusions.recipes.length).toBeGreaterThanOrEqual(5);
 
     // Real Data Single Source of Truth: real data/ entity collections are NEVER polluted with unused fallback entries
     expect(bundle.enemies.size).toBe(enemyFilesOnDisk);
@@ -206,6 +211,10 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(validateRuntimeEntity("tower-anomaly", { schemaVersion: "1.3.0", anomalies: [] })).not.toBeNull();
     expect(validateRuntimeEntity("encounter-event", { schemaVersion: "1.4.0", hubNpcs: [], encounters: [] })).not.toBeNull();
     expect(validateRuntimeEntity("achievement", { schemaVersion: "1.4.0", achievements: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("pet", fallback.pets)).toBeNull();
+    expect(validateRuntimeEntity("weapon-fusion", fallback.weaponFusions)).toBeNull();
+    expect(validateRuntimeEntity("pet", { schemaVersion: "1.5.0", stageExpThresholds: [100, 50], pets: [] })).not.toBeNull();
+    expect(validateRuntimeEntity("weapon-fusion", { schemaVersion: "1.5.0", recipes: [] })).not.toBeNull();
   });
 
   it("prefers real forge-affixes.json and tower-anomalies.json over built-in fallbacks when present", async () => {
@@ -282,5 +291,49 @@ describe("Runtime DataLoader & Schema Checks (ENG-03 + ENG-05 dynamic discovery)
     expect(bundle.encounters.encounters).toHaveLength(1);
     expect(bundle.achievements.achievements).toHaveLength(1);
     expect(bundle.achievements.achievements[0]!.rewardDaoEssence).toBe(77);
+  });
+
+  it("prefers real pets.json and weapon-fusions.json over built-in fallbacks when present", async () => {
+    const base = createFallbackGameDataBundle();
+    const customPets = {
+      ...base.pets,
+      stageExpThresholds: [80, 200] as [number, number],
+      pets: [base.pets.pets[0]!],
+    };
+    const customFusions = {
+      ...base.weaponFusions,
+      recipes: [
+        {
+          ...base.weaponFusions.recipes[0]!,
+          costCoins: 55,
+        },
+      ],
+    };
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url === "/v13/data/manifest.json") {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: "1.6.0",
+            files: ["pets.json", "weapon-fusions.json"],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("pets.json")) {
+        return new Response(JSON.stringify(customPets), { status: 200 });
+      }
+      if (url.endsWith("weapon-fusions.json")) {
+        return new Response(JSON.stringify(customFusions), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const bundle = await loadGameDataFromFetch({ baseUrl: "/v13/", fetchFn: mockFetch });
+    expect(bundle.pets.stageExpThresholds).toEqual([80, 200]);
+    expect(bundle.pets.pets).toHaveLength(1);
+    expect(bundle.weaponFusions.recipes).toHaveLength(1);
+    expect(bundle.weaponFusions.recipes[0]!.costCoins).toBe(55);
   });
 });

@@ -28,7 +28,9 @@ export type AudioSfxId =
   | "sfx_forge_hammer"
   | "sfx_achievement_unlock"
   | "sfx_chaos_rift_open"
-  | "sfx_true_ending_victory";
+  | "sfx_true_ending_victory"
+  | "sfx_pet_evolve"
+  | "sfx_god_weapon_fusion";
 
 export type BgmTrackId = "none" | "hub" | "dungeon" | "boss";
 
@@ -67,7 +69,9 @@ export type SimulationAudioEvent =
       readonly achievementId: string;
     }
   | { readonly type: "chaos_rift_open" }
-  | { readonly type: "true_ending_victory" };
+  | { readonly type: "true_ending_victory" }
+  | { readonly type: "pet_evolve"; readonly petId: string; readonly stage: 1 | 2 | 3 }
+  | { readonly type: "god_weapon_fused"; readonly weaponId: string; readonly recipeId: string };
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -443,6 +447,12 @@ export class XianxiaAudioEngine {
       case "true_ending_victory":
         this.playSfx("sfx_true_ending_victory");
         break;
+      case "pet_evolve":
+        this.playSfx("sfx_pet_evolve");
+        break;
+      case "god_weapon_fused":
+        this.playSfx("sfx_god_weapon_fusion");
+        break;
     }
   }
 
@@ -697,6 +707,39 @@ export class XianxiaAudioEngine {
           this.synthTone(ctx, this.sfxGain, "sine", 523.25, 1046.5, t + 0.16, 0.56, 0.18);
           this.synthTone(ctx, this.sfxGain, "sine", 783.99, 1567.98, t + 0.24, 0.52, 0.15);
           this.synthTone(ctx, this.sfxGain, "triangle", 1046.5, 2093.0, t + 0.34, 0.48, 0.14);
+          break;
+
+        case "sfx_pet_evolve":
+          // Crisp, radiant pentatonic jade-spirit ascension chime for companion pet evolution
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [587.33, 783.99, 1046.5, 1174.66, 1567.98, 2093.0],
+            t,
+            0.045,
+            0.22,
+            "triangle",
+            0.2,
+          );
+          this.synthTone(ctx, this.sfxGain, "sine", 1174.66, 2349.32, t + 0.14, 0.34, 0.14);
+          break;
+
+        case "sfx_god_weapon_fusion":
+          // Spirit Forge heavy anvil strike + golden celestial ascension fanfare for God Weapon fusion
+          this.synthTone(ctx, this.sfxGain, "triangle", 220, 78, t, 0.15, 0.26);
+          this.synthTone(ctx, this.sfxGain, "square", 1567.98, 1046.5, t, 0.18, 0.14);
+          this.synthNoise(ctx, this.sfxGain, t + 0.02, 0.2, 0.16, 2000, "highpass");
+          this.synthArpeggio(
+            ctx,
+            this.sfxGain,
+            [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0],
+            t + 0.07,
+            0.052,
+            0.28,
+            "triangle",
+            0.22,
+          );
+          this.synthTone(ctx, this.sfxGain, "sine", 783.99, 1567.98, t + 0.2, 0.44, 0.16);
           break;
       }
       return true;

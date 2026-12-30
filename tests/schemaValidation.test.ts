@@ -10,8 +10,10 @@ import {
   validateEncounterEventRules,
   validateEnemyLootRanges,
   validateForgeAffixRules,
+  validatePetRules,
   validateRoomGeometry,
   validateTowerAnomalyRules,
+  validateWeaponFusionRules,
   validateAchievementRules,
   type SchemaName,
 } from "../scripts/data-validator.js";
@@ -44,6 +46,13 @@ import {
   V12_S2_FALLBACK_SECRET_FLOOR,
 } from "../src/engine/v12FallbackData.js";
 import {
+  V13_FALLBACK_ACHIEVEMENTS,
+  V13_FALLBACK_GOD_PROJECTILES,
+  V13_FALLBACK_GOD_WEAPONS,
+  V13_FALLBACK_PETS,
+  V13_FALLBACK_WEAPON_FUSIONS,
+} from "../src/engine/v13FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -71,6 +80,8 @@ const ALL_SCHEMAS: readonly SchemaName[] = [
   "tower-anomaly",
   "encounter-event",
   "achievement",
+  "pet",
+  "weapon-fusion",
 ];
 
 function readJson(filePath: string): unknown {
@@ -685,6 +696,124 @@ describe("JSON Schema Draft 2020-12 data validator (v1.1.0 + v1.2.0 P3 + v1.3.0 
       expect(badRes.errors.some((e) => e.code === "DUPLICATE_ACHIEVEMENT_ID")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "encounter-event")).toBe(true);
       expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "achievement")).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("validates all built-in v1.3 fallback entities (pets, weapon-fusions, 5 god weapons, 5 god projectiles, and v1.3 achievements) against frozen v1.6.0 schemas", () => {
+    const petRes = registry.validate("pet", V13_FALLBACK_PETS);
+    expect(petRes.valid, petRes.errors.join("\n")).toBe(true);
+    expect(validatePetRules("pets.json", V13_FALLBACK_PETS)).toHaveLength(0);
+
+    const fusionRes = registry.validate("weapon-fusion", V13_FALLBACK_WEAPON_FUSIONS);
+    expect(fusionRes.valid, fusionRes.errors.join("\n")).toBe(true);
+    expect(validateWeaponFusionRules("weapon-fusions.json", V13_FALLBACK_WEAPON_FUSIONS)).toHaveLength(0);
+
+    for (const wpn of V13_FALLBACK_GOD_WEAPONS) {
+      const res = registry.validate("weapon", wpn);
+      expect(res.valid, `${wpn.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
+    for (const proj of V13_FALLBACK_GOD_PROJECTILES) {
+      const res = registry.validate("projectile", proj);
+      expect(res.valid, `${proj.id}: ${res.errors.join("\n")}`).toBe(true);
+    }
+
+    const v13AchConfig = {
+      schemaVersion: "1.5.0",
+      id: "achievements",
+      achievements: [...V13_FALLBACK_ACHIEVEMENTS],
+    };
+    const achRes = registry.validate("achievement", v13AchConfig);
+    expect(achRes.valid, achRes.errors.join("\n")).toBe(true);
+    expect(validateAchievementRules("achievements.json", v13AchConfig)).toHaveLength(0);
+  });
+
+  it("maps pets.json -> pet and weapon-fusions.json -> weapon-fusion singletons and enforces cross-references, thresholds, and uniqueness rules", () => {
+    expect(SINGLETON_FILE_TO_SCHEMA["pets.json"]).toBe("pet");
+    expect(SINGLETON_FILE_TO_SCHEMA["weapon-fusions.json"]).toBe("weapon-fusion");
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rouge-dataset-v16-"));
+    try {
+      const write = (rel: string, obj: unknown) => {
+        const full = path.join(tmpDir, rel);
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, JSON.stringify(obj, null, 2), "utf-8");
+      };
+
+      const baseSprite = readJson(
+        path.join(FIXTURES_DIR, "valid", "sprite-manifest.valid.json"),
+      ) as Record<string, unknown>;
+      const baseWeapon = readJson(
+        path.join(FIXTURES_DIR, "valid", "weapon.valid.json"),
+      ) as Record<string, unknown>;
+
+      write("sprites/spr_item_sword_ward.json", { ...baseSprite, id: "spr_item_sword_ward" });
+      write("sprites/spr_wpn_qingfeng_sword.json", { ...baseSprite, id: "spr_wpn_qingfeng_sword" });
+      write("sprites/spr_vfx_react_fenlin.json", { ...baseSprite, id: "spr_vfx_react_fenlin", paletteLayer: "element_vfx" });
+      write("sprites/spr_vfx_react_hanfeng.json", { ...baseSprite, id: "spr_vfx_react_hanfeng", paletteLayer: "element_vfx" });
+      write("element-reactions.json", readJson(path.join(FIXTURES_DIR, "valid", "element-reaction.valid.json")));
+      write("projectiles/proj_player_qingfeng.json", readJson(path.join(FIXTURES_DIR, "valid", "projectile.valid.json")));
+      write("weapons/wpn_qingfeng_sword.json", baseWeapon);
+      write("weapons/wpn_guishui_staff.json", { ...baseWeapon, id: "wpn_guishui_staff", element: "water" });
+      write("weapons/wpn_god_taiyi_frost_sword.json", {
+        ...baseWeapon,
+        id: "wpn_god_taiyi_frost_sword",
+        rarity: "gold",
+        element: "metal",
+        secondaryElement: "water",
+      });
+      write("pets.json", readJson(path.join(FIXTURES_DIR, "valid", "pet.valid.json")));
+      write("weapon-fusions.json", readJson(path.join(FIXTURES_DIR, "valid", "weapon-fusion.valid.json")));
+
+      const okRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(okRes.ok, okRes.errors.map((e) => e.message).join("\n")).toBe(true);
+      expect(okRes.countsBySchema["pet"]).toBe(1);
+      expect(okRes.countsBySchema["weapon-fusion"]).toBe(1);
+
+      // Inject semantic & cross-reference violations in pets.json and weapon-fusions.json
+      const validPets = readJson(path.join(FIXTURES_DIR, "valid", "pet.valid.json")) as {
+        pets: Array<Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      write("pets.json", {
+        ...validPets,
+        stageExpThresholds: [200, 150], // non-increasing!
+        pets: [
+          { ...validPets.pets[0], spriteId: "spr_missing_pet_icon" },
+          { ...validPets.pets[0] }, // duplicate pet id!
+        ],
+      });
+
+      const validFusions = readJson(path.join(FIXTURES_DIR, "valid", "weapon-fusion.valid.json")) as {
+        recipes: Array<Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      write("weapon-fusions.json", {
+        ...validFusions,
+        recipes: [
+          {
+            ...validFusions.recipes[0],
+            primaryElement: "fire", // mismatches wpn_god_taiyi_frost_sword (metal)
+            secondaryElement: "fire", // same as primary!
+            ingredientWeaponIds: ["wpn_qingfeng_sword", "wpn_missing_material"],
+            reactionId: "react_missing_reaction",
+            spriteId: "spr_missing_fusion_icon",
+          },
+          { ...validFusions.recipes[0] }, // duplicate recipe id & resultWeaponId!
+        ],
+      });
+
+      const badRes = validateDataDirectory({ dataDir: tmpDir });
+      expect(badRes.ok).toBe(false);
+      expect(badRes.errors.some((e) => e.code === "PET_STAGE_THRESHOLDS_NOT_INCREASING")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_PET_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "pet")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "DUPLICATE_WEAPON_FUSION_ID")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "WEAPON_FUSION_SAME_ELEMENTS")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "WEAPON_FUSION_PRIMARY_ELEMENT_MISMATCH")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REACTION_REFERENCE")).toBe(true);
+      expect(badRes.errors.some((e) => e.code === "BROKEN_REFERENCE" && e.schemaName === "weapon-fusion")).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

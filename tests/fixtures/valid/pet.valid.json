@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.6.0",
+  "id": "pets",
+  "stageExpThresholds": [120, 320],
+  "synergyBonus": {
+    "cooldownMultiplier": 0.85,
+    "damageMultiplier": 1.2,
+    "effectMultiplier": 1.2
+  },
+  "pets": [
+    {
+      "id": "pet_metal_sword_spirit",
+      "name": "庚金剑灵",
+      "description": "古剑庐庚金剑灵，高速剑气补刀并暴击破甲。",
+      "element": "metal",
+      "defaultUnlocked": true,
+      "costDaoEssence": 0,
+      "spriteId": "spr_item_sword_ward",
+      "abilityType": "sword_assist_crit",
+      "abilitySummary": "高速剑气协同补刀 + 暴击破甲。",
+      "followSpeedPxPerSec": 210,
+      "orbitRadiusPx": 26,
+      "stages": [
+        {
+          "stage": 1,
+          "name": "庚金幼灵",
+          "cooldownMs": 2400,
+          "damageMultiplier": 1.0,
+          "effectMultiplier": 1.0,
+          "auraRadiusPx": 180,
+          "baseDamage": 14,
+          "projectileCount": 1,
+          "scaleMultiplier": 0.9
+        },
+        {
+          "stage": 2,
+          "name": "庚金剑兽",
+          "cooldownMs": 1850,
+          "damageMultiplier": 1.35,
+          "effectMultiplier": 1.25,
+          "auraRadiusPx": 220,
+          "baseDamage": 18,
+          "projectileCount": 2,
+          "scaleMultiplier": 1.05
+        },
+        {
+          "stage": 3,
+          "name": "庚金剑圣",
+          "cooldownMs": 1400,
+          "damageMultiplier": 1.8,
+          "effectMultiplier": 1.6,
+          "auraRadiusPx": 260,
+          "baseDamage": 24,
+          "projectileCount": 3,
+          "scaleMultiplier": 1.2
+        }
+      ]
+    }
+  ]
+}

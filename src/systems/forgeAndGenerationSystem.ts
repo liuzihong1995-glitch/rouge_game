@@ -5,9 +5,13 @@ import type {
   GenerationLinkConfig,
   SpiritOrbConfig,
   WeaponConfig,
+  WeaponFusionConfig,
+  WeaponFusionRecipeConfig,
   WuXingElement,
 } from "../engine/types/schemas.js";
+import { V13_FALLBACK_WEAPON_FUSIONS } from "../engine/v13FallbackData.js";
 import type {
+  ForgeFusionOptionSnapshot,
   ForgeOptionKind,
   ForgeOptionSnapshot,
   ForgeStateSnapshot,
@@ -297,28 +301,182 @@ export interface ForgeRerollResult {
   readonly nextRerollCostCoins: number;
 }
 
+export interface ForgeFusionSnapshotContext {
+  readonly ownedWeaponIds: ReadonlySet<string>;
+  readonly weaponsCatalog: ReadonlyMap<string, WeaponConfig>;
+  readonly fallbackWeaponsCatalog?: ReadonlyMap<string, WeaponConfig>;
+}
+
+export interface ForgeFusionInheritanceResult {
+  readonly inheritedAffixCount: number;
+  readonly secondaryElement: WuXingElement;
+  readonly ammoExpandMultiplier: number;
+}
+
 export const FORGE_EXPAND_AMMO_OPTION_ID = "forge_expand_ammo";
 
 /**
  * Nine-Heavens Spirit Forge (九霄炼器炉) workshop engine.
  * Tracks per-weapon infused secondary WuXing element, stacked tempering affixes,
- * ammo expansion, and deterministic per-station offer generation + rerolling.
+ * ammo expansion, God Weapon dual-weapon fusion, and deterministic per-station offer generation + rerolling.
  * Builds persist across weapon switches and floor transitions.
  */
 export class SpiritForgeSystem {
   public readonly config: ForgeAffixRootConfig;
+  public readonly fusionConfig: WeaponFusionConfig;
   private readonly orbById = new Map<string, SpiritOrbConfig>();
   private readonly affixById = new Map<string, ForgeAffixConfig>();
+  private readonly recipeById = new Map<string, WeaponFusionRecipeConfig>();
   private readonly buildsByWeaponId = new Map<string, WeaponForgeBuild>();
 
-  constructor(config: ForgeAffixRootConfig) {
+  constructor(
+    config: ForgeAffixRootConfig,
+    fusionConfig: WeaponFusionConfig = V13_FALLBACK_WEAPON_FUSIONS,
+  ) {
     this.config = config;
+    this.fusionConfig = fusionConfig;
     for (const orb of config.spiritOrbs) {
       this.orbById.set(orb.id, orb);
     }
     for (const affix of config.affixes) {
       this.affixById.set(affix.id, affix);
     }
+    for (const recipe of fusionConfig.recipes) {
+      this.recipeById.set(recipe.id, recipe);
+    }
+  }
+
+  public findFusionRecipe(recipeId: string): WeaponFusionRecipeConfig | null {
+    return this.recipeById.get(recipeId) ?? null;
+  }
+
+  public buildFusionOptions(
+    context: ForgeFusionSnapshotContext,
+    coins: number,
+    priceMultiplier = 1,
+  ): ForgeFusionOptionSnapshot[] {
+    const resolveWeapon = (id: string): WeaponConfig | undefined =>
+      context.weaponsCatalog.get(id) ?? context.fallbackWeaponsCatalog?.get(id);
+
+    return this.fusionConfig.recipes.map((recipe) => {
+      const [ing0Id, ing1Id] = recipe.ingredientWeaponIds;
+      const ing0 = resolveWeapon(ing0Id);
+      const ing1 = resolveWeapon(ing1Id);
+      const resultWpn = resolveWeapon(recipe.resultWeaponId);
+      const costCoins = this.computeOptionCost(recipe.costCoins, priceMultiplier);
+      const hasIngredients =
+        context.ownedWeaponIds.has(ing0Id) && context.ownedWeaponIds.has(ing1Id);
+      return {
+        recipeId: recipe.id,
+        resultWeaponId: recipe.resultWeaponId,
+        resultWeaponName: resultWpn?.name ?? recipe.name ?? recipe.resultWeaponId,
+        primaryElement: recipe.primaryElement,
+        secondaryElement: recipe.secondaryElement,
+        ingredientWeaponIds: [ing0Id, ing1Id] as const,
+        ingredientWeaponNames: [ing0?.name ?? ing0Id, ing1?.name ?? ing1Id] as const,
+        costCoins,
+        canAfford: coins >= costCoins,
+        hasIngredients,
+        description: recipe.description,
+        spriteId: recipe.spriteId ?? resultWpn?.spriteId ?? "spr_item_sword_ward",
+      };
+    });
+  }
+
+  /**
+   * Inherits the highest tempering affixes (capped by `maxAffixesPerWeapon`), ammo expansion,
+   * and innate secondary WuXing element when forging two ingredient weapons into a Gold God Weapon.
+   */
+  public inheritFusionBuild(
+    recipe: WeaponFusionRecipeConfig,
+    resultWeapon: WeaponConfig,
+  ): ForgeFusionInheritanceResult {
+    const [ing0Id, ing1Id] = recipe.ingredientWeaponIds;
+    const build0 = this.buildsByWeaponId.get(ing0Id);
+    const build1 = this.buildsByWeaponId.get(ing1Id);
+
+    const secondaryElement: WuXingElement =
+      resultWeapon.secondaryElement && isPureWuXingElement(resultWeapon.secondaryElement)
+        ? resultWeapon.secondaryElement
+        : recipe.secondaryElement;
+
+    const mergedBuild: WeaponForgeBuild = {
+      weaponId: resultWeapon.id,
+      infusedElement: secondaryElement,
+      infusedMarkDurationMs: 4500,
+      infusedBonusDamageMultiplier: Math.max(
+        1,
+        build0?.infusedBonusDamageMultiplier ?? 1,
+        build1?.infusedBonusDamageMultiplier ?? 1,
+      ),
+      affixStacks: new Map<string, number>(),
+      appliedAffixOrder: [],
+      ammoExpandMultiplier: Math.max(
+        1,
+        build0?.ammoExpandMultiplier ?? 1,
+        build1?.ammoExpandMultiplier ?? 1,
+      ),
+    };
+
+    let inheritedAffixCount = 0;
+    if (recipe.preserveAffixes) {
+      const candidateStacks = new Map<string, number>();
+      const candidateOrder: string[] = [];
+      for (const sourceBuild of [build0, build1]) {
+        if (!sourceBuild) continue;
+        for (const affixId of sourceBuild.appliedAffixOrder) {
+          const stacks = sourceBuild.affixStacks.get(affixId) ?? 0;
+          if (stacks <= 0) continue;
+          const cfg = this.affixById.get(affixId);
+          const capped = cfg ? Math.min(cfg.maxStacks, stacks) : stacks;
+          const prev = candidateStacks.get(affixId) ?? 0;
+          if (capped > prev) {
+            candidateStacks.set(affixId, capped);
+          }
+          if (!candidateOrder.includes(affixId)) {
+            candidateOrder.push(affixId);
+          }
+        }
+      }
+
+      // Prioritize higher stacks, then higher costCoins/weight, preserving deterministic order on ties
+      const ranked = [...candidateOrder].sort((a, b) => {
+        const sa = candidateStacks.get(a) ?? 0;
+        const sb = candidateStacks.get(b) ?? 0;
+        if (sb !== sa) return sb - sa;
+        const ca = this.affixById.get(a)?.costCoins ?? 0;
+        const cb = this.affixById.get(b)?.costCoins ?? 0;
+        if (cb !== ca) return cb - ca;
+        return candidateOrder.indexOf(a) - candidateOrder.indexOf(b);
+      });
+
+      const cap = this.maxAffixesPerWeapon;
+      for (const affixId of ranked) {
+        if (inheritedAffixCount >= cap) break;
+        const desired = candidateStacks.get(affixId) ?? 0;
+        if (desired <= 0) continue;
+        const grant = Math.min(desired, cap - inheritedAffixCount);
+        if (grant > 0) {
+          mergedBuild.affixStacks.set(affixId, grant);
+          mergedBuild.appliedAffixOrder.push(affixId);
+          inheritedAffixCount += grant;
+        }
+      }
+    }
+
+    if (ing0Id !== resultWeapon.id) {
+      this.buildsByWeaponId.delete(ing0Id);
+    }
+    if (ing1Id !== resultWeapon.id) {
+      this.buildsByWeaponId.delete(ing1Id);
+    }
+    this.buildsByWeaponId.set(resultWeapon.id, mergedBuild);
+
+    return {
+      inheritedAffixCount,
+      secondaryElement,
+      ammoExpandMultiplier: mergedBuild.ammoExpandMultiplier,
+    };
   }
 
   public get maxAffixesPerWeapon(): number {
@@ -679,6 +837,7 @@ export class SpiritForgeSystem {
     coins: number,
     priceMultiplier: number,
     rng: RngFn,
+    fusionContext?: ForgeFusionSnapshotContext,
   ): ForgeStateSnapshot {
     this.ensureStationOffers(station, weapon, rng);
     const build = this.buildsByWeaponId.get(weapon.id);
@@ -738,15 +897,24 @@ export class SpiritForgeSystem {
       }
     }
 
+    const innateSecondary =
+      weapon.secondaryElement && isPureWuXingElement(weapon.secondaryElement)
+        ? weapon.secondaryElement
+        : null;
+    const fusionOptions = fusionContext
+      ? this.buildFusionOptions(fusionContext, coins, priceMultiplier)
+      : [];
+
     return {
       weaponId: weapon.id,
       weaponName: weapon.name,
       weaponElement: weapon.element,
-      infusedElement: build?.infusedElement ?? null,
+      infusedElement: build?.infusedElement ?? innateSecondary,
       appliedAffixNames: this.getWeaponAppliedAffixNames(weapon.id),
       coins,
       options,
       rerollCostCoins: this.computeRerollCost(station, priceMultiplier),
+      fusionOptions,
     };
   }
 

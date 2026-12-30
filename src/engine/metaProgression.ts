@@ -8,11 +8,14 @@ import type {
   HubNpcConfig,
   MetaUnlockConfig,
   MetaUnlockEntryConfig,
+  PetConfig,
+  PetEntryConfig,
 } from "./types/schemas.js";
 import {
   V12_FALLBACK_ACHIEVEMENTS,
   V12_FALLBACK_ENCOUNTERS,
 } from "./v12FallbackData.js";
+import { V13_FALLBACK_PETS } from "./v13FallbackData.js";
 import {
   buildAchievementSnapshots,
   buildCodexEntriesSnapshot,
@@ -32,6 +35,7 @@ import type {
   DailyRecordSnapshot,
   HubCharacterOption,
   HubNpcBlessingSnapshot,
+  HubPetOption,
   HubStateSnapshot,
   MetaUnlockCategory,
   MetaUnlockOption,
@@ -63,6 +67,17 @@ export interface MetaSaveDataV1 {
   claimedAchievementIds?: string[];
   // v1.2.0 Sprint 2 backward-compatible optional persistence extension (True Ending clear count)
   trueEndingClearedCount?: number;
+  // v1.3.0 backward-compatible optional persistence extensions (WuXing Spirit Pets)
+  unlockedPetIds?: string[];
+  selectedPetId?: string | null;
+}
+
+export interface PetUnlockResult {
+  readonly ok: boolean;
+  readonly reason?: "not_found" | "already_unlocked" | "insufficient_essence";
+  readonly pet?: PetEntryConfig;
+  readonly remainingEssence: number;
+  readonly unlockedAchievements: AchievementEntryConfig[];
 }
 
 export interface AchievementClaimResult {
@@ -139,6 +154,7 @@ export class MetaProgressionManager {
   public readonly config: MetaUnlockConfig;
   private encountersConfig: EncounterEventConfig;
   private achievementsConfig: AchievementConfig;
+  private petsConfig: PetConfig;
   private readonly storage: StorageLike | null;
   private state: MetaSaveDataV1;
 
@@ -146,11 +162,13 @@ export class MetaProgressionManager {
     config: MetaUnlockConfig;
     encountersConfig?: EncounterEventConfig;
     achievementsConfig?: AchievementConfig;
+    petsConfig?: PetConfig;
     storage?: StorageLike | null;
   }) {
     this.config = options.config;
     this.encountersConfig = options.encountersConfig ?? V12_FALLBACK_ENCOUNTERS;
     this.achievementsConfig = options.achievementsConfig ?? V12_FALLBACK_ACHIEVEMENTS;
+    this.petsConfig = options.petsConfig ?? V13_FALLBACK_PETS;
     this.storage = options.storage === undefined ? getDefaultStorage() : options.storage;
     this.state = this.loadFromStorage();
   }
@@ -161,6 +179,13 @@ export class MetaProgressionManager {
   ): void {
     this.encountersConfig = encountersConfig;
     this.achievementsConfig = achievementsConfig;
+  }
+
+  public setV13Configs(petsConfig: PetConfig): void {
+    this.petsConfig = petsConfig;
+    const defaultUnlocked = this.getDefaultUnlockedPetIds(petsConfig);
+    const unlockedSet = new Set<string>([...defaultUnlocked, ...(this.state.unlockedPetIds ?? [])]);
+    this.state.unlockedPetIds = [...unlockedSet];
   }
 
   public getSaveData(): Readonly<MetaSaveDataV1> {
@@ -175,6 +200,11 @@ export class MetaProgressionManager {
       achievementProgress: { ...(this.state.achievementProgress ?? {}) },
       claimedAchievementIds: [...(this.state.claimedAchievementIds ?? [])],
       trueEndingClearedCount: this.state.trueEndingClearedCount ?? 0,
+      unlockedPetIds: [...(this.state.unlockedPetIds ?? this.getDefaultUnlockedPetIds())],
+      selectedPetId:
+        this.state.selectedPetId === undefined
+          ? this.getDefaultSelectedPetId()
+          : this.state.selectedPetId,
     };
   }
 
@@ -232,6 +262,111 @@ export class MetaProgressionManager {
 
   public get trueEndingClearedCount(): number {
     return this.state.trueEndingClearedCount ?? 0;
+  }
+
+  public get unlockedPetIds(): ReadonlyArray<string> {
+    return [...(this.state.unlockedPetIds ?? this.getDefaultUnlockedPetIds())];
+  }
+
+  public get selectedPetId(): string | null {
+    return this.state.selectedPetId === undefined
+      ? this.getDefaultSelectedPetId()
+      : this.state.selectedPetId;
+  }
+
+  public isPetUnlocked(petId: string, petsConfig: PetConfig = this.petsConfig): boolean {
+    const pet = petsConfig.pets.find((p) => p.id === petId);
+    if (pet?.defaultUnlocked) {
+      return true;
+    }
+    return (this.state.unlockedPetIds ?? this.getDefaultUnlockedPetIds()).includes(petId);
+  }
+
+  public unlockPet(
+    petId: string,
+    petsConfig: PetConfig = this.petsConfig,
+    achievementsConfig: AchievementConfig = this.achievementsConfig,
+  ): PetUnlockResult {
+    const pet = petsConfig.pets.find((p) => p.id === petId);
+    if (!pet) {
+      return {
+        ok: false,
+        reason: "not_found",
+        remainingEssence: this.state.daoEssence,
+        unlockedAchievements: [],
+      };
+    }
+
+    if (this.isPetUnlocked(pet.id, petsConfig)) {
+      return {
+        ok: false,
+        reason: "already_unlocked",
+        pet,
+        remainingEssence: this.state.daoEssence,
+        unlockedAchievements: [],
+      };
+    }
+
+    if (this.state.daoEssence < pet.costDaoEssence) {
+      return {
+        ok: false,
+        reason: "insufficient_essence",
+        pet,
+        remainingEssence: this.state.daoEssence,
+        unlockedAchievements: [],
+      };
+    }
+
+    this.state.daoEssence -= pet.costDaoEssence;
+    const unlockedSet = new Set<string>([
+      ...this.getDefaultUnlockedPetIds(petsConfig),
+      ...(this.state.unlockedPetIds ?? []),
+      pet.id,
+    ]);
+    this.state.unlockedPetIds = [...unlockedSet];
+    const codexRes = this.recordCodexDiscovery("pet", pet.id, 1, achievementsConfig);
+    this.saveToStorage();
+
+    return {
+      ok: true,
+      pet,
+      remainingEssence: this.state.daoEssence,
+      unlockedAchievements: codexRes.unlockedAchievements,
+    };
+  }
+
+  public selectPet(petId: string | null, petsConfig: PetConfig = this.petsConfig): boolean {
+    if (petId === null) {
+      this.state.selectedPetId = null;
+      this.saveToStorage();
+      return true;
+    }
+    const pet = petsConfig.pets.find((p) => p.id === petId);
+    if (!pet || !this.isPetUnlocked(pet.id, petsConfig)) {
+      return false;
+    }
+    this.state.selectedPetId = pet.id;
+    this.saveToStorage();
+    return true;
+  }
+
+  public buildHubPetSnapshots(petsConfig: PetConfig = this.petsConfig): HubPetOption[] {
+    const selectedId = this.selectedPetId;
+    return petsConfig.pets.map((pet) => {
+      const unlocked = this.isPetUnlocked(pet.id, petsConfig);
+      return {
+        id: pet.id,
+        name: pet.name,
+        element: pet.element,
+        spriteId: pet.spriteId,
+        costDaoEssence: pet.costDaoEssence,
+        unlocked,
+        selected: unlocked && selectedId === pet.id,
+        canAfford: !unlocked && this.state.daoEssence >= pet.costDaoEssence,
+        abilitySummary: pet.abilitySummary,
+        stageNames: [pet.stages[0].name, pet.stages[1].name, pet.stages[2].name] as const,
+      };
+    });
   }
 
   public recordTrueEndingClear(): number {
@@ -768,6 +903,15 @@ export class MetaProgressionManager {
     }
 
     const hubNpcs = this.buildHubNpcSnapshots(bundle.encounters.hubNpcs);
+    const pets = this.buildHubPetSnapshots(bundle.pets);
+    let selectedPetId = this.selectedPetId;
+    if (selectedPetId !== null) {
+      const selPet = pets.find((p) => p.id === selectedPetId);
+      if (!selPet || !selPet.unlocked) {
+        selectedPetId = pets.find((p) => p.unlocked)?.id ?? null;
+        this.state.selectedPetId = selectedPetId;
+      }
+    }
     const codexEntries = buildCodexEntriesSnapshot(
       bundle,
       this.state.codex ?? createEmptyCodexSave(),
@@ -797,11 +941,26 @@ export class MetaProgressionManager {
       achievements,
       unclaimedAchievementCount,
       trueEndingClearedCount: this.state.trueEndingClearedCount ?? 0,
+      pets,
+      selectedPetId,
     };
   }
 
   private getDefaultUnlockedIds(): string[] {
     return this.config.unlocks.filter((u) => u.defaultUnlocked).map((u) => u.id);
+  }
+
+  private getDefaultUnlockedPetIds(petsConfig: PetConfig = this.petsConfig): string[] {
+    const ids = petsConfig.pets.filter((p) => p.defaultUnlocked).map((p) => p.id);
+    if (!ids.includes("pet_metal_sword_spirit")) {
+      ids.unshift("pet_metal_sword_spirit");
+    }
+    return ids;
+  }
+
+  private getDefaultSelectedPetId(petsConfig: PetConfig = this.petsConfig): string | null {
+    const defaults = this.getDefaultUnlockedPetIds(petsConfig);
+    return defaults[0] ?? "pet_metal_sword_spirit";
   }
 
   private createDefaultSave(): MetaSaveDataV1 {
@@ -822,6 +981,8 @@ export class MetaProgressionManager {
       achievementProgress: {},
       claimedAchievementIds: [],
       trueEndingClearedCount: 0,
+      unlockedPetIds: this.getDefaultUnlockedPetIds(),
+      selectedPetId: this.getDefaultSelectedPetId(),
     };
   }
 
@@ -937,6 +1098,24 @@ export class MetaProgressionManager {
           ? Math.floor(parsed.trueEndingClearedCount)
           : 0;
 
+      const unlockedPetSet = new Set<string>(defaults.unlockedPetIds ?? ["pet_metal_sword_spirit"]);
+      if (Array.isArray(parsed.unlockedPetIds)) {
+        for (const item of parsed.unlockedPetIds) {
+          if (typeof item === "string" && item.length > 0) {
+            unlockedPetSet.add(item);
+          }
+        }
+      }
+
+      let selectedPetId: string | null = defaults.selectedPetId ?? "pet_metal_sword_spirit";
+      if (parsed.selectedPetId === null) {
+        selectedPetId = null;
+      } else if (typeof parsed.selectedPetId === "string" && parsed.selectedPetId.length > 0) {
+        selectedPetId = unlockedPetSet.has(parsed.selectedPetId)
+          ? parsed.selectedPetId
+          : (defaults.selectedPetId ?? "pet_metal_sword_spirit");
+      }
+
       return {
         version: 1,
         daoEssence,
@@ -954,6 +1133,8 @@ export class MetaProgressionManager {
         achievementProgress,
         claimedAchievementIds: [...claimedSet],
         trueEndingClearedCount,
+        unlockedPetIds: [...unlockedPetSet],
+        selectedPetId,
       };
     } catch {
       return defaults;
@@ -997,6 +1178,11 @@ export class MetaProgressionManager {
         achievementProgress: { ...(this.state.achievementProgress ?? {}) },
         claimedAchievementIds: [...(this.state.claimedAchievementIds ?? [])],
         trueEndingClearedCount: this.state.trueEndingClearedCount ?? 0,
+        unlockedPetIds: [...(this.state.unlockedPetIds ?? this.getDefaultUnlockedPetIds())],
+        selectedPetId:
+          this.state.selectedPetId === undefined
+            ? this.getDefaultSelectedPetId()
+            : this.state.selectedPetId,
       };
       this.storage.setItem(META_STORAGE_KEY, JSON.stringify(payload));
       return true;

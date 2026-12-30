@@ -147,6 +147,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_achievement_unlock")).toBe(false);
     expect(engine.playSfx("sfx_chaos_rift_open")).toBe(false);
     expect(engine.playSfx("sfx_true_ending_victory")).toBe(false);
+    expect(engine.playSfx("sfx_pet_evolve")).toBe(false);
+    expect(engine.playSfx("sfx_god_weapon_fusion")).toBe(false);
     expect(() => engine.handleSimulationEvent({ type: "breakthrough" })).not.toThrow();
     expect(() => engine.handleSimulationEvent({ type: "floor_transition", floorNumber: 2 })).not.toThrow();
     expect(() =>
@@ -163,6 +165,20 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     ).not.toThrow();
     expect(() => engine.handleSimulationEvent({ type: "chaos_rift_open" })).not.toThrow();
     expect(() => engine.handleSimulationEvent({ type: "true_ending_victory" })).not.toThrow();
+    expect(() =>
+      engine.handleSimulationEvent({
+        type: "pet_evolve",
+        petId: "pet_metal_sword_spirit",
+        stage: 3,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      engine.handleSimulationEvent({
+        type: "god_weapon_fused",
+        weaponId: "wpn_god_taiyi_frost_sword",
+        recipeId: "fusion_taiyi_frost_sword",
+      }),
+    ).not.toThrow();
 
     engine.setBgmTrack("dungeon");
     expect(engine.activeBgmTrack).toBe("dungeon");
@@ -229,6 +245,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_achievement_unlock")).toBe(true);
     expect(engine.playSfx("sfx_chaos_rift_open")).toBe(true);
     expect(engine.playSfx("sfx_true_ending_victory")).toBe(true);
+    expect(engine.playSfx("sfx_pet_evolve")).toBe(true);
+    expect(engine.playSfx("sfx_god_weapon_fusion")).toBe(true);
 
     expect(mock.oscStarts.mock.calls.length).toBeGreaterThan(20);
     expect(mock.noiseStarts.mock.calls.length).toBeGreaterThan(5);
@@ -245,6 +263,8 @@ describe("XianxiaAudioEngine (Web Audio SFX/BGM, Headless No-Op, Unlock & Persis
     expect(engine.playSfx("sfx_achievement_unlock")).toBe(false);
     expect(engine.playSfx("sfx_chaos_rift_open")).toBe(false);
     expect(engine.playSfx("sfx_true_ending_victory")).toBe(false);
+    expect(engine.playSfx("sfx_pet_evolve")).toBe(false);
+    expect(engine.playSfx("sfx_god_weapon_fusion")).toBe(false);
 
     engine.dispose();
     expect(mock.closeSpy).toHaveBeenCalledTimes(1);

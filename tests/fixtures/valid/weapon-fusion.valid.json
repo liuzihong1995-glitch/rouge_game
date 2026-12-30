@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.6.0",
+  "id": "weapon-fusions",
+  "recipes": [
+    {
+      "id": "fusion_taiyi_frost_sword",
+      "name": "太乙冰魄神剑",
+      "resultWeaponId": "wpn_god_taiyi_frost_sword",
+      "ingredientWeaponIds": ["wpn_qingfeng_sword", "wpn_guishui_staff"],
+      "primaryElement": "metal",
+      "secondaryElement": "water",
+      "costCoins": 80,
+      "description": "金水双绝飞升！单剑自带金水双印记自触发寒锋反应。",
+      "preserveAffixes": true,
+      "spriteId": "spr_item_sword_ward",
+      "reactionId": "react_hanfeng"
+    }
+  ]
+}

@@ -15,6 +15,10 @@ import {
   V12_S2_FALLBACK_ITEM_BY_ID,
   V12_S2_FALLBACK_SECRET_FLOOR,
 } from "../engine/v12FallbackData.js";
+import {
+  V13_FALLBACK_GOD_PROJECTILE_BY_ID,
+  V13_FALLBACK_GOD_WEAPON_BY_ID,
+} from "../engine/v13FallbackData.js";
 import type {
   AchievementEntryConfig,
   CharacterConfig,
@@ -24,6 +28,7 @@ import type {
   EnemyConfig,
   FloorThemeEntryConfig,
   ItemConfig,
+  ProjectileConfig,
   Rarity,
   ReactionModifierConfig,
   Rect,
@@ -56,9 +61,11 @@ import {
 import {
   GenerationCycleEngine,
   SpiritForgeSystem,
+  isPureWuXingElement,
   type SpiritForgeStationRuntime,
 } from "../systems/forgeAndGenerationSystem.js";
 import { GameFeelSystem } from "../systems/gameFeel.js";
+import { PetSystem } from "../systems/petSystem.js";
 import { ProjectilePool } from "../systems/projectilePool.js";
 import { SynergyEngine } from "../systems/synergySystem.js";
 import {
@@ -90,6 +97,7 @@ import { computeWeaponTransform } from "../systems/weaponMath.js";
 import { WeaponSystem, type WeaponStatModifiers } from "../systems/weaponSystem.js";
 import type {
   BossHudSnapshot,
+  CodexCategory,
   GamePhase,
   HudStateSnapshot,
   InteractableHintSnapshot,
@@ -122,6 +130,10 @@ export interface FloorSimulationOptions {
   debugForgeInStartRoom?: boolean;
   debugEncounterInStartRoom?: boolean;
   debugEncounterId?: string;
+  /** Optional v1.3.0 companion pet override (e.g. `?pet=pet_water_frost_turtle` or `null` for no pet). */
+  petId?: string | null;
+  /** Optional v1.3.0 initial companion pet EXP (e.g. `?petExp=500`). */
+  startPetExp?: number;
   overrideAnomalies?: readonly TowerAnomalyEntryConfig[];
   viewportWidthPx?: number;
   viewportHeightPx?: number;
@@ -372,6 +384,7 @@ export class FloorRunSimulation {
   public spiritForgeSystem!: SpiritForgeSystem;
   public encounterSystem!: EncounterSystem;
   public trainingDpsTracker!: TrainingDpsTracker;
+  public petSystem!: PetSystem;
 
   public readonly activeHazardZones: SimulationHazardZone[] = [];
   public readonly slowFields: XumiSlowFieldRuntime[] = [];
@@ -422,6 +435,8 @@ export class FloorRunSimulation {
   private readonly debugForgeInStartRoom: boolean;
   private readonly debugEncounterInStartRoom: boolean;
   private readonly debugEncounterId?: string;
+  private readonly petIdOverride?: string | null;
+  private readonly startPetExp: number;
   private lastCombatRunMode: "standard" | "endless" | "daily" = "standard";
   private readonly activatedSynergyIdsThisRun = new Set<string>();
   private readonly recordedDefeatedBossFloors = new Set<number>();
@@ -480,6 +495,8 @@ export class FloorRunSimulation {
     this.debugForgeInStartRoom = Boolean(options?.debugForgeInStartRoom);
     this.debugEncounterInStartRoom = Boolean(options?.debugEncounterInStartRoom);
     this.debugEncounterId = options?.debugEncounterId;
+    this.petIdOverride = options?.petId;
+    this.startPetExp = Math.max(0, Math.floor(options?.startPetExp ?? 0));
     this.overrideAnomalies = options?.overrideAnomalies;
     this.viewportW = options?.viewportWidthPx ?? DEFAULT_VIEWPORT_W;
     this.viewportH = options?.viewportHeightPx ?? DEFAULT_VIEWPORT_H;
@@ -497,9 +514,11 @@ export class FloorRunSimulation {
         config: bundle.metaUnlocks,
         encountersConfig: bundle.encounters,
         achievementsConfig: bundle.achievements,
+        petsConfig: bundle.pets,
         storage: options?.storage === undefined ? null : options.storage,
       });
     this.metaManager.setV12Configs(bundle.encounters, bundle.achievements);
+    this.metaManager.setV13Configs(bundle.pets);
 
     const preferredCharId =
       options?.characterId ??
@@ -671,6 +690,42 @@ export class FloorRunSimulation {
     return true;
   }
 
+  public unlockHubPet(petId: string): boolean {
+    const res = this.metaManager.unlockPet(petId, this.bundle.pets, this.bundle.achievements);
+    if (!res.ok) {
+      if (res.reason === "insufficient_essence") {
+        this.setBanner("道源不足，击败妖傀与镇殿妖尊可获永久道源", 2000);
+      } else if (res.reason === "already_unlocked") {
+        this.setBanner("该五行灵宠已领养解锁", 1600);
+      }
+      return false;
+    }
+    this.emitAudioEvent({ type: "chest_open" });
+    this.setBanner(`灵宠领养成功！「${res.pet?.name ?? petId}」已入洞府灵兽阁`, 2400);
+    this.handleUnlockedAchievements(res.unlockedAchievements);
+    return true;
+  }
+
+  public selectHubPet(petId: string | null): boolean {
+    const ok = this.metaManager.selectPet(petId, this.bundle.pets);
+    if (!ok) {
+      const target = this.bundle.pets.pets.find((p) => p.id === petId);
+      this.setBanner(
+        `「${target?.name ?? petId ?? "灵宠"}」尚未领养，请先消耗道源解锁`,
+        2200,
+      );
+      return false;
+    }
+    this.emitAudioEvent({ type: "ui_click" });
+    if (petId === null) {
+      this.setBanner("已取消随行灵宠", 1800);
+    } else {
+      const target = this.bundle.pets.pets.find((p) => p.id === petId);
+      this.setBanner(`已选定随行灵宠：「${target?.name ?? petId}」`, 2000);
+    }
+    return true;
+  }
+
   public claimAchievement(achievementId: string): boolean {
     const res = this.metaManager.claimAchievement(achievementId, this.bundle.achievements);
     if (!res.ok) {
@@ -753,6 +808,7 @@ export class FloorRunSimulation {
     if (switched || prevId !== wpn.id) {
       const nextElem = this.weaponSystem.activeSlot.config.element;
       this.recordCodexAndNotify("weapon", wpn.id);
+      this.syncPetSynergy();
       if (!this.tryTriggerGenerationOnSwitch(prevElem, nextElem)) {
         this.emitAudioEvent({ type: "ui_click" });
       }
@@ -803,7 +859,7 @@ export class FloorRunSimulation {
   }
 
   private recordCodexAndNotify(
-    category: "weapon" | "enemy" | "boss" | "synergy" | "art" | "anomaly",
+    category: CodexCategory,
     entityId: string,
     increment = 1,
   ): void {
@@ -946,6 +1002,7 @@ export class FloorRunSimulation {
     }
     const scaledExp = Math.max(1, Math.round(amount * this.anomalyModifiers.expGainMultiplier));
     const res = this.cultivationSystem.addExp(scaledExp);
+    const petEvolved = this.grantPetExp(scaledExp, res.enteredBreakthrough);
     if (res.enteredBreakthrough && res.breakthrough) {
       this.gamePhase = "breakthrough";
       this.player.recoilVx = 0;
@@ -956,12 +1013,75 @@ export class FloorRunSimulation {
       );
       return true;
     }
-    if (res.autoPromotedRealms.length > 0) {
+    if (res.autoPromotedRealms.length > 0 && !petEvolved) {
       const top = res.autoPromotedRealms[res.autoPromotedRealms.length - 1]!;
       this.emitAudioEvent({ type: "breakthrough" });
       this.setBanner(`境界圆满突破至【${top.name}】！`, 2600);
     }
     return false;
+  }
+
+  /**
+   * Grants EXP directly to the active companion pet (shared with combat/room-clear EXP or `?petExp=`),
+   * triggering Stage 2 (灵兽) and Stage 3 (圣兽) evolution banners, SFX, VFX, and `pet_evolutions` achievement.
+   */
+  public grantPetExp(amount: number, suppressBanner = false): boolean {
+    if (amount <= 0 || !this.petSystem?.activePet) {
+      return false;
+    }
+    const pet = this.petSystem.activePet;
+    const res = this.petSystem.addExp(amount);
+    if (res.evolvedStages.length === 0) {
+      return false;
+    }
+
+    this.emitAudioEvent({
+      type: "pet_evolve",
+      petId: pet.id,
+      stage: res.newStage,
+    });
+    const elemPal = WUXING_PALETTE[pet.element];
+    this.gameFeel.spawnShockwave(this.petSystem.x, this.petSystem.y, 44 + res.newStage * 12, "#F5D042", 340);
+    this.gameFeel.spawnShockwave(this.petSystem.x, this.petSystem.y, 28 + res.newStage * 10, elemPal.outline, 260);
+    this.gameFeel.spawnFloatingText({
+      x: this.petSystem.x,
+      y: this.petSystem.y - 14,
+      text: `${res.newStageName ?? pet.name} 进化!`,
+      kind: "crit",
+      color: "#F5D042",
+      durationMs: 1100,
+      rng: () => this.rng.next(),
+    });
+
+    if (res.reachedSaintStage) {
+      this.incrementAchievementAndNotify("pet_evolutions", 1);
+    }
+
+    if (!suppressBanner) {
+      if (res.reachedSaintStage) {
+        this.setBanner(
+          `灵宠登圣！【${pet.name}】进化至三阶圣兽「${res.newStageName ?? pet.name}」！`,
+          3400,
+        );
+      } else {
+        this.setBanner(
+          `灵宠进化！【${pet.name}】晋升二阶灵兽「${res.newStageName ?? pet.name}」！`,
+          2800,
+        );
+      }
+    }
+    return true;
+  }
+
+  private syncPetSynergy(): boolean {
+    if (!this.petSystem) {
+      return false;
+    }
+    return this.petSystem.updateSynergy({
+      spiritRoot: this.characterConfig.spiritRoot,
+      secondarySpiritRoot: this.characterConfig.secondarySpiritRoot,
+      activeWeaponElement: this.weaponSystem.activeSlot.config.element,
+    });
   }
 
   /**
@@ -1248,6 +1368,17 @@ export class FloorRunSimulation {
     );
   }
 
+  private resolveWeaponConfig(weaponId: string): WeaponConfig | undefined {
+    return this.bundle.weapons.get(weaponId) ?? V13_FALLBACK_GOD_WEAPON_BY_ID.get(weaponId);
+  }
+
+  private resolveProjectileConfig(projectileId: string): ProjectileConfig | undefined {
+    return (
+      this.bundle.projectiles.get(projectileId) ??
+      V13_FALLBACK_GOD_PROJECTILE_BY_ID.get(projectileId)
+    );
+  }
+
   public addCurseLevel(delta: number): number {
     this.baseCurseLevel = Math.max(0, this.baseCurseLevel + delta);
     this.recomputeCurseLevel();
@@ -1297,6 +1428,7 @@ export class FloorRunSimulation {
     const prevElem = this.weaponSystem.activeSlot.config.element;
     const changed = this.weaponSystem.switchToSlot(slotIndex);
     if (changed) {
+      this.syncPetSynergy();
       const nextElem = this.weaponSystem.activeSlot.config.element;
       const triggeredGen = this.tryTriggerGenerationOnSwitch(prevElem, nextElem);
       if (!triggeredGen) {
@@ -1414,6 +1546,108 @@ export class FloorRunSimulation {
     this.coins = Math.max(0, this.coins - res.costSpent);
     this.emitAudioEvent({ type: "forge_temper", kind: "reroll" });
     this.setBanner(`重燃炉火！已刷新炼器选项 (-${res.costSpent} 灵石)`, 2000);
+    return true;
+  }
+
+  /**
+   * Executes a Nine-Heavens Spirit Forge dual-weapon fusion into a Gold Dual-Element God Weapon
+   * (`docs/v1.3-contract.md` §2): consumes both ingredient weapons and spirit stones, inherits highest
+   * tempering affixes, applies innate `secondaryElement`, equips the new God Weapon, updates Codex,
+   * and increments `god_weapons_fused` achievement progress.
+   */
+  public fuseWeaponAtForge(recipeId: string): boolean {
+    if (this.gamePhase !== "forge" || !this.activeForgeStation) {
+      return false;
+    }
+    const recipe = this.spiritForgeSystem.findFusionRecipe(recipeId);
+    if (!recipe) {
+      return false;
+    }
+
+    const [ing0Id, ing1Id] = recipe.ingredientWeaponIds;
+    if (!this.weaponSystem.hasWeapon(ing0Id) || !this.weaponSystem.hasWeapon(ing1Id)) {
+      this.setBanner("材料法器不足，无法融合此绝世神兵", 2000);
+      return false;
+    }
+
+    const priceMult = this.getEffectiveForgePriceMultiplier();
+    const costCoins = this.spiritForgeSystem.computeOptionCost(recipe.costCoins, priceMult);
+    if (this.coins < costCoins) {
+      this.setBanner(`灵石不足（需 ${costCoins} 灵石），无法熔炼绝世神兵`, 2000);
+      return false;
+    }
+
+    const resultWeapon = this.resolveWeaponConfig(recipe.resultWeaponId);
+    if (!resultWeapon) {
+      return false;
+    }
+    const resultProjectile = this.resolveProjectileConfig(resultWeapon.projectileId);
+
+    this.coins = Math.max(0, this.coins - costCoins);
+
+    // Inherit tempering affixes & assign innate secondary WuXing element before equipping
+    const inherited = this.spiritForgeSystem.inheritFusionBuild(recipe, resultWeapon);
+
+    const replaced = this.weaponSystem.replaceWeaponsForFusion(
+      [ing0Id, ing1Id],
+      resultWeapon,
+      resultProjectile,
+    );
+    if (!replaced.ok) {
+      return false;
+    }
+
+    this.syncWeaponForgeCapacity(resultWeapon.id, true);
+    this.spiritForgeSystem.ensureStationOffers(
+      this.activeForgeStation,
+      resultWeapon,
+      () => this.rng.next(),
+    );
+    this.syncPetSynergy();
+    this.recalculateSynergies(false);
+
+    this.recordCodexAndNotify("weapon", resultWeapon.id);
+    this.incrementAchievementAndNotify("god_weapons_fused", 1);
+
+    this.emitAudioEvent({
+      type: "god_weapon_fused",
+      weaponId: resultWeapon.id,
+      recipeId: recipe.id,
+    });
+    this.gameFeel.spawnShockwave(
+      this.activeForgeStation.x,
+      this.activeForgeStation.y,
+      86,
+      "#F5D042",
+      360,
+    );
+    this.gameFeel.spawnShockwave(
+      this.player.x,
+      this.player.y,
+      56,
+      WUXING_PALETTE[inherited.secondaryElement].outline,
+      280,
+    );
+    this.gameFeel.spawnFloatingText({
+      x: this.player.x,
+      y: this.player.y - 18,
+      text: `神兵飞升·${resultWeapon.name}!`,
+      kind: "crit",
+      color: "#F5D042",
+      durationMs: 1200,
+      rng: () => this.rng.next(),
+    });
+
+    const pLabel = WUXING_PALETTE[recipe.primaryElement].label;
+    const sLabel = WUXING_PALETTE[inherited.secondaryElement].label;
+    const affixSuffix =
+      inherited.inheritedAffixCount > 0
+        ? ` · 继承 ${inherited.inheritedAffixCount} 层淬炼词条`
+        : "";
+    this.setBanner(
+      `神兵飞升！「${resultWeapon.name}」出世（${pLabel}+${sLabel}双元素自反应${affixSuffix}）`,
+      3600,
+    );
     return true;
   }
 
@@ -2145,6 +2379,9 @@ export class FloorRunSimulation {
       this.fireCrow.y = spawnPos.y - 12;
       this.fireCrow.warnedMimicId = null;
     }
+    if (this.petSystem) {
+      this.petSystem.resetPositionForRoom(spawnPos.x, spawnPos.y, Boolean(this.fireCrow));
+    }
 
     target.visited = true;
     this.setBanner(`踏入 · ${target.node.template.name}`, 2000);
@@ -2182,8 +2419,9 @@ export class FloorRunSimulation {
       }
     }
 
-    // Immediately run Fire Crow mimic detection on entering room
+    // Immediately run Fire Crow & Spirit Pet mimic detection on entering room
     this.updateFireCrowMimicScan();
+    this.updatePetMimicScan();
 
     return true;
   }
@@ -2297,6 +2535,7 @@ export class FloorRunSimulation {
     if (input.weaponSlotPressed !== null) {
       const prevElem = this.weaponSystem.activeSlot.config.element;
       if (this.weaponSystem.switchToSlot(input.weaponSlotPressed)) {
+        this.syncPetSynergy();
         const nextElem = this.weaponSystem.activeSlot.config.element;
         if (!this.tryTriggerGenerationOnSwitch(prevElem, nextElem)) {
           this.emitAudioEvent({ type: "ui_click" });
@@ -2305,6 +2544,7 @@ export class FloorRunSimulation {
     } else if (input.weaponWheelDelta !== 0) {
       const prevElem = this.weaponSystem.activeSlot.config.element;
       if (this.weaponSystem.switchByDelta(input.weaponWheelDelta > 0 ? 1 : -1)) {
+        this.syncPetSynergy();
         const nextElem = this.weaponSystem.activeSlot.config.element;
         if (!this.tryTriggerGenerationOnSwitch(prevElem, nextElem)) {
           this.emitAudioEvent({ type: "ui_click" });
@@ -2487,6 +2727,7 @@ export class FloorRunSimulation {
     this.stepLightningVfx(dtMs);
     this.stepHazardZones(dtMs);
     this.stepFireCrow(dtSec);
+    this.stepActivePet(dtSec, dtMs);
 
     // Terrain speed modifier (spirit pool / active poison mist / enemy snare zones)
     const underfoot = this.currentRoom.world.getTileAtWorld(this.player.x, this.player.y);
@@ -2654,7 +2895,11 @@ export class FloorRunSimulation {
       const cultBounce = resolveElementScopedBonus(cultEff.projectileBounceBonus, shot.weapon.element);
       const chargeDmgMult = shot.chargeDamageMultiplier ?? 1;
       const combinedSpawnDmgMult = chargeDmgMult * forgeEff.damageMultiplier;
-      const infusedElem = forgeEff.infusedElement;
+      const innateSecondary =
+        shot.weapon.secondaryElement && isPureWuXingElement(shot.weapon.secondaryElement)
+          ? shot.weapon.secondaryElement
+          : null;
+      const infusedElem = forgeEff.infusedElement ?? innateSecondary;
       const secondaryMark =
         infusedElem && infusedElem !== shot.weapon.element
           ? {
@@ -2931,7 +3176,12 @@ export class FloorRunSimulation {
   public buildHudSnapshot(): HudStateSnapshot {
     const weapons: WeaponSlotSnapshot[] = this.weaponSystem.allSlots.map((slot, idx) => {
       const isActive = idx === this.weaponSystem.activeSlotIndex;
-      const infusedElement = this.spiritForgeSystem.getWeaponInfusedElement(slot.config.id);
+      const innateSecondary =
+        slot.config.secondaryElement && isPureWuXingElement(slot.config.secondaryElement)
+          ? slot.config.secondaryElement
+          : null;
+      const infusedElement =
+        this.spiritForgeSystem.getWeaponInfusedElement(slot.config.id) ?? innateSecondary;
       const affixCount = this.spiritForgeSystem.getWeaponAffixCount(slot.config.id);
       if (slot.isOverheatWeapon) {
         return {
@@ -3102,6 +3352,11 @@ export class FloorRunSimulation {
               this.coins,
               this.getEffectiveForgePriceMultiplier(),
               () => this.rng.next(),
+              {
+                ownedWeaponIds: new Set(this.weaponSystem.allSlots.map((s) => s.config.id)),
+                weaponsCatalog: this.bundle.weapons,
+                fallbackWeaponsCatalog: V13_FALLBACK_GOD_WEAPON_BY_ID,
+              },
             )
           : null,
       encounter:
@@ -3118,6 +3373,7 @@ export class FloorRunSimulation {
       gamepadConnected: this.gamepadConnected,
       isSecretFloor: this.isSecretFloor,
       chaosRiftAvailable: this.chaosRiftAvailable,
+      activePet: this.petSystem ? this.petSystem.toHudSnapshot() : null,
     };
   }
 
@@ -3214,9 +3470,10 @@ export class FloorRunSimulation {
     // 5. Enemies & Boss (real PNG sprites + telegraph lasers + WuXing shield & marks + Mimic warning)
     this.renderEnemies(renderer);
 
-    // 6. Player + Sword Ward aura + Fire Crow familiar + Overheat/Charge bars + 360° separated weapon sprite
+    // 6. Player + Sword Ward aura + Fire Crow familiar + Active WuXing Companion Pet + Overheat/Charge bars + 360° separated weapon sprite
     this.renderPlayer(renderer);
     this.renderFireCrow(renderer);
+    this.renderActivePet(renderer);
 
     // 7. Projectiles (real PNG sprites rotated along velocity, fallback to high-contrast rings)
     const projFrame = Math.floor(this.tickCounter / 5) % 2;
@@ -3415,9 +3672,16 @@ export class FloorRunSimulation {
       () => this.rng.next(),
     );
     this.generationEngine = new GenerationCycleEngine(this.bundle.forgeAffixes);
-    this.spiritForgeSystem = new SpiritForgeSystem(this.bundle.forgeAffixes);
+    this.spiritForgeSystem = new SpiritForgeSystem(
+      this.bundle.forgeAffixes,
+      this.bundle.weaponFusions,
+    );
     this.encounterSystem = new EncounterSystem(this.bundle.encounters, () => this.rng.next());
     this.trainingDpsTracker = new TrainingDpsTracker();
+    const resolvedPetId =
+      this.petIdOverride !== undefined ? this.petIdOverride : this.metaManager.selectedPetId;
+    this.petSystem = new PetSystem(this.bundle.pets, resolvedPetId);
+    this.syncPetSynergy();
 
     // Training Range mode: independent safe single-room arena with immortal WuXing Star Dummy & infinite reserve ammo
     if (this.runMode === "training") {
@@ -3602,6 +3866,12 @@ export class FloorRunSimulation {
     if (!initOpts?.enterHub) {
       for (const slot of this.weaponSystem.allSlots) {
         this.recordCodexAndNotify("weapon", slot.config.id);
+      }
+      if (this.petSystem.activePet) {
+        this.recordCodexAndNotify("pet", this.petSystem.activePet.id);
+        if (this.startPetExp > 0) {
+          this.grantPetExp(this.startPetExp);
+        }
       }
       if (this.runMode === "endless") {
         this.metaManager.recordEndlessFloorReached(this.floorNumber);
@@ -4347,15 +4617,20 @@ export class FloorRunSimulation {
       // Cultivation art: `kill_armor_chance` also triggers on clearing combat trials
       this.tryTriggerKillArmorChance();
 
-      // Fire Crow familiar room-clear supply dig
+      // Fire Crow familiar & WuXing companion pet room-clear rewards
       const crowDug = this.tryFireCrowRoomClearDig(room);
+      const petRoomClearMsg = this.tryPetRoomClearReward(room);
       const triggeredBreakthrough = this.grantCultivationExp(
         this.cultivationSystem.expRules.roomClearExp,
       );
       if (!triggeredBreakthrough) {
         this.setBanner(
-          crowDug ? "妖阵已清！灵宠火鸦寻得秘境补给！" : "妖阵已清！石门解封",
-          2000,
+          petRoomClearMsg
+            ? `妖阵已清！${petRoomClearMsg}`
+            : crowDug
+              ? "妖阵已清！灵宠火鸦寻得秘境补给！"
+              : "妖阵已清！石门解封",
+          2200,
         );
       }
     }
@@ -4711,9 +4986,14 @@ export class FloorRunSimulation {
   }
 
   public grantWeaponById(weaponId: string): boolean {
-    const wpn = this.bundle.weapons.get(weaponId);
+    const wpn = this.resolveWeaponConfig(weaponId);
     if (!wpn) return false;
+    const proj = this.resolveProjectileConfig(wpn.projectileId);
+    if (proj && !this.bundle.projectiles.has(proj.id)) {
+      this.weaponSystem.registerProjectileConfig(proj);
+    }
     const added = this.weaponSystem.addWeapon(wpn, true);
+    this.syncPetSynergy();
     this.recordCodexAndNotify("weapon", wpn.id);
     this.setBanner(
       added ? `获得法器「${wpn.name}」！` : `「${wpn.name}」灵力已补满`,
@@ -6363,6 +6643,103 @@ export class FloorRunSimulation {
     renderer.drawRect({ x: fx + 2, y: fy - 1, width: 2, height: 1, fillColor: "#FFF3D6" });
   }
 
+  private renderActivePet(renderer: IRenderer): void {
+    const pet = this.petSystem?.activePet;
+    const stageCfg = this.petSystem?.currentStageConfig;
+    if (!pet || !stageCfg) return;
+
+    const bob = Math.sin(this.tickCounter * 0.16 + 1.1) * 2;
+    const px = this.petSystem.x;
+    const py = this.petSystem.y + bob;
+    const elemPal = WUXING_PALETTE[pet.element];
+    const scale = stageCfg.scaleMultiplier ?? (this.petSystem.stage === 3 ? 1.2 : this.petSystem.stage === 2 ? 1.05 : 0.9);
+
+    // Vine snare link lines (青木藤精)
+    for (const link of this.petSystem.activeVineLinks) {
+      const alpha = Math.min(1, link.remainingMs / Math.max(1, link.totalMs));
+      renderer.drawLine({
+        x1: px,
+        y1: py,
+        x2: link.targetX,
+        y2: link.targetY,
+        color: "#34D399",
+        lineWidth: 2,
+        alpha: 0.78 * alpha,
+      });
+    }
+
+    // WuXing stage aura & synergy shimmer ring
+    const baseAuraR = 9 + this.petSystem.stage * 2.5;
+    renderer.drawCircle({
+      x: px,
+      y: py,
+      radius: baseAuraR,
+      fillColor: elemPal.outline,
+      alpha: 0.18 + this.petSystem.stage * 0.05,
+    });
+    if (this.petSystem.synergyActive) {
+      renderer.drawRing({
+        x: px,
+        y: py,
+        radius: baseAuraR + 2.5 + Math.sin(this.tickCounter * 0.15) * 1.2,
+        strokeColor: "#F5D042",
+        lineWidth: 1.2,
+        alpha: 0.72,
+      });
+    }
+    if (pet.abilityType === "orbit_shield_slow" && this.petSystem.blockCooldownRemainingMs <= 0) {
+      renderer.drawRing({
+        x: px,
+        y: py,
+        radius: 13 * scale,
+        strokeColor: "#38BDF8",
+        lineWidth: 1.5,
+        alpha: 0.65,
+      });
+    }
+
+    // Prefer real sprite manifest frames (`spr_pet_*`); graceful WuXing pixel silhouette fallback
+    const frameIndex = Math.floor(this.tickCounter / 10) % 4;
+    const shapeByAbility =
+      pet.abilityType === "sword_assist_crit"
+        ? "diamond"
+        : pet.abilityType === "magnet_quake_knockback"
+          ? "rect"
+          : "circle";
+    renderer.drawSprite({
+      spriteId: pet.spriteId,
+      animation: this.petSystem.stage >= 3 ? "stage3" : this.petSystem.stage === 2 ? "stage2" : "idle",
+      frameIndex,
+      x: px,
+      y: py,
+      scale,
+      flipX: this.petSystem.facingFlipX,
+      fallbackOverride: {
+        shape: shapeByAbility,
+        fillColor: elemPal.outline,
+        outlineColor: this.petSystem.stage >= 3 ? "#F5D042" : elemPal.core,
+        widthPx: Math.round(12 * scale),
+        heightPx: Math.round(12 * scale),
+      },
+    });
+
+    // Stage rank pips (1 = 幼灵, 2 = 灵兽, 3 = 圣兽)
+    const pipCount = this.petSystem.stage;
+    const pipStartX = px - ((pipCount - 1) * 4) / 2;
+    const pipY = py - Math.round(9 * scale) - 3;
+    for (let i = 0; i < pipCount; i++) {
+      renderer.drawRect({
+        x: pipStartX + i * 4 - 1,
+        y: pipY,
+        width: 2.5,
+        height: 2.5,
+        fillColor: pipCount >= 3 ? "#F5D042" : elemPal.core,
+        strokeColor: "#0F172A",
+        lineWidth: 0.5,
+      });
+    }
+  }
+
   private renderHubBackdrop(renderer: IRenderer): void {
     const { width, height } = renderer.getViewportSize();
     renderer.beginFrame("#0F1219", { x: 0, y: 0, shakeX: 0, shakeY: 0, zoom: 1 });
@@ -6828,6 +7205,217 @@ export class FloorRunSimulation {
     this.spawnPickup(room, pickedId, dropX, dropY, 1);
     this.gameFeel.spawnShockwave(dropX, dropY, 32, WUXING_PALETTE.fire.outline, 200);
     return true;
+  }
+
+  public updatePetMimicScan(): boolean {
+    const pet = this.petSystem?.activePet;
+    const stageCfg = this.petSystem?.currentStageConfig;
+    if (!pet || !stageCfg || pet.abilityType !== "homing_ember_scout") {
+      return false;
+    }
+    const syn = this.petSystem.getSynergyMultipliers();
+    const detectRadius = (stageCfg.detectMimicRadiusPx ?? 240) * syn.effectMultiplier;
+    let warned = false;
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (!enemy.alive || !enemy.isMimicDisguised) continue;
+      const dist = Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y);
+      if (dist <= detectRadius && !enemy.warnedByFamiliar) {
+        enemy.warnedByFamiliar = true;
+        warned = true;
+      }
+    }
+    if (warned) {
+      this.setBanner(`灵宠「${pet.name}」示警：前方宝箱暗藏妖气！`, 2400);
+    }
+    return warned;
+  }
+
+  private stepActivePet(dtSec: number, dtMs: number): void {
+    if (!this.petSystem?.activePet) {
+      return;
+    }
+    this.syncPetSynergy();
+
+    const room = this.currentRoom;
+    const inCombat =
+      this.runMode !== "training" && !room.cleared && this.enemySystem.aliveCount > 0;
+    const activeEnemyProjectiles = this.projectilePool
+      .getActiveList()
+      .filter((p) => p.faction === "enemy");
+
+    const events = this.petSystem.step({
+      dtSec,
+      dtMs,
+      playerX: this.player.x,
+      playerY: this.player.y,
+      inCombat,
+      hasFireCrowFamiliar: Boolean(this.fireCrow),
+      enemies: this.enemySystem.allEnemies,
+      enemyProjectiles: activeEnemyProjectiles,
+      pickups: room.pickups,
+      roomWidthPx: room.world.widthPx,
+      roomHeightPx: room.world.heightPx,
+    });
+
+    // Compose pet vine/frost slow debuffs with any active Xumi slow fields
+    for (const enemy of this.enemySystem.allEnemies) {
+      if (!enemy.alive) continue;
+      const petSlow = this.petSystem.getEnemySlowMultiplier(enemy.id);
+      if (petSlow < 1) {
+        enemy.externalSlowMultiplier = Math.min(enemy.externalSlowMultiplier, petSlow);
+      }
+    }
+
+    // 1. Mimic alerts from 离火灵鸦 (coexisting cleanly with Fire Talisman's built-in fireCrow)
+    for (const mimic of events.detectedMimics) {
+      if (!mimic.warnedByFamiliar) {
+        mimic.warnedByFamiliar = true;
+        this.setBanner(`灵宠「${this.petSystem.activePet.name}」示警：前方宝箱暗藏妖气！`, 2400);
+      }
+    }
+
+    // 2. Enemy projectile blocks from 玄水灵龟
+    for (const blocked of events.blockedProjectiles) {
+      const bx = blocked.x;
+      const by = blocked.y;
+      if (this.projectilePool.release(blocked)) {
+        this.gameFeel.spawnShockwave(bx, by, 26, "#38BDF8", 180);
+        this.gameFeel.spawnFloatingText({
+          x: bx,
+          y: by - 8,
+          text: "格挡!",
+          kind: "armor_heal",
+          color: "#38BDF8",
+          rng: () => this.rng.next(),
+        });
+      }
+    }
+
+    // 3. Companion pet fired projectiles (庚金剑灵 sword qi / 离火灵鸦 homing embers)
+    for (const req of events.projectileRequests) {
+      const cfg = req.isCrit
+        ? { ...req.config, damage: Math.max(1, Math.floor(req.damage * 0.8)) }
+        : req.config;
+      for (const angleRad of req.anglesRad) {
+        this.projectilePool.acquire({
+          config: cfg,
+          ownerId: "pet",
+          x: req.x,
+          y: req.y,
+          angleRad,
+          damageOverride: req.damage,
+          forgeShieldBreakBonus: req.shieldBreakBonus,
+        });
+      }
+    }
+
+    // 4. Companion pet area effects (青木藤精 vine snare / 玄水灵龟 frost pulse / 厚土石傀 earth quake)
+    const effectiveElementBonuses = this.getEffectiveElementalBonuses();
+    for (const hit of events.areaHits) {
+      const enemy = hit.enemy;
+      if (!enemy.alive) continue;
+      if (hit.damage > 0 || (hit.knockbackVx ?? 0) !== 0 || (hit.knockbackVy ?? 0) !== 0) {
+        const killed = enemy.takeDamage(
+          hit.damage,
+          hit.knockbackVx ?? 0,
+          hit.knockbackVy ?? 0,
+        );
+        if (hit.damage > 0) {
+          this.activeItemSystem.addDamageCharge(hit.damage);
+          this.recordTrainingDamage(enemy, hit.damage);
+          this.gameFeel.spawnDamageNumber({
+            x: enemy.x,
+            y: enemy.y - enemy.halfH - 4,
+            damage: hit.damage,
+            isCrit: false,
+            isCounter: false,
+            attackElement: hit.element,
+            rng: () => this.rng.next(),
+          });
+        }
+        if (enemy.alive) {
+          const markRes = this.elementEngine.processElementStatus({
+            targetState: enemy.elementState,
+            incoming: { element: hit.element, durationMs: 3600, stacks: 1 },
+            triggerDamage: Math.max(1, hit.damage),
+            attackerBonuses: effectiveElementBonuses,
+            reactionModifiers: this.reactionModifiers,
+          });
+          if (markRes.action === "reacted" && markRes.reaction) {
+            const rk = this.executeReactionEffect(enemy, markRes.reaction);
+            if (rk) {
+              this.onEnemyDefeated(enemy);
+              continue;
+            }
+          }
+        }
+        if (killed) {
+          this.onEnemyDefeated(enemy);
+        }
+      }
+    }
+
+    if (events.pulseColor && events.pulseRadiusPx > 0) {
+      this.gameFeel.spawnShockwave(
+        events.pulseOriginX,
+        events.pulseOriginY,
+        events.pulseRadiusPx,
+        events.pulseColor,
+        240,
+      );
+    }
+  }
+
+  private tryPetRoomClearReward(room: RoomRuntimeState): string | null {
+    if (!this.petSystem?.activePet) {
+      return null;
+    }
+    const ev = this.petSystem.onRoomCleared(() => this.rng.next());
+    if (!ev) {
+      return null;
+    }
+    const dropX = Math.max(36, Math.min(room.world.widthPx - 36, ev.x));
+    const dropY = Math.max(36, Math.min(room.world.heightPx - 36, ev.y + 8));
+
+    if (ev.kind === "wood_heal_or_herb") {
+      if (!this.characterConfig.stats.armorOnly && this.player.halfHearts < this.player.maxHalfHearts) {
+        this.player.halfHearts = Math.min(this.player.maxHalfHearts, this.player.halfHearts + 1);
+        this.gameFeel.spawnHealNumber(
+          this.player.x,
+          this.player.y - 14,
+          1,
+          false,
+          () => this.rng.next(),
+        );
+        this.gameFeel.spawnShockwave(this.player.x, this.player.y, 38, "#34D399", 240);
+        return `灵宠「${ev.petName}」回春疗伤 +0.5 心！`;
+      }
+      const herbId = this.characterConfig.stats.armorOnly
+        ? "item_qi_armor"
+        : "item_spirit_heart_half";
+      this.spawnPickup(room, herbId, dropX, dropY, 1);
+      this.gameFeel.spawnShockwave(dropX, dropY, 34, "#34D399", 220);
+      return `灵宠「${ev.petName}」寻得灵药补给！`;
+    }
+
+    // fire_supply_dig (离火灵鸦)
+    if (this.rng.next() < 0.5) {
+      const stones = this.rng.int(5, 9);
+      this.spawnPickup(room, "item_spirit_stone", dropX, dropY, stones);
+      this.gameFeel.spawnShockwave(dropX, dropY, 34, WUXING_PALETTE.fire.outline, 220);
+      return `灵宠「${ev.petName}」掘出灵石 ×${stones}！`;
+    }
+    const supplyPool = [
+      "item_spirit_heart_half",
+      "item_qi_armor",
+      "item_jade_key",
+      "item_blank_talisman",
+      "item_ammo_pouch",
+    ] as const;
+    const pickedId = supplyPool[this.rng.int(0, supplyPool.length - 1)]!;
+    this.spawnPickup(room, pickedId, dropX, dropY, 1);
+    this.gameFeel.spawnShockwave(dropX, dropY, 34, WUXING_PALETTE.fire.outline, 220);
+    return `灵宠「${ev.petName}」寻得秘境灵宝！`;
   }
 
   private recalculateSynergies(showBanner: boolean): void {

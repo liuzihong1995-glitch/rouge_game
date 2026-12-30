@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.5.0",
+  "id": "weapon-fusions",
+  "recipes": [
+    {
+      "id": "bad_fusion_id",
+      "resultWeaponId": "not_a_weapon",
+      "ingredientWeaponIds": ["wpn_qingfeng_sword", "wpn_qingfeng_sword"],
+      "primaryElement": "none",
+      "secondaryElement": "metal",
+      "costCoins": -5,
+      "description": "",
+      "preserveAffixes": "yes"
+    }
+  ]
+}

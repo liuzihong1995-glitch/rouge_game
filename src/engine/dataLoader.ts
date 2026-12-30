@@ -9,12 +9,14 @@ import type {
   ForgeAffixRootConfig,
   ItemConfig,
   MetaUnlockConfig,
+  PetConfig,
   ProjectileConfig,
   RoomTemplateConfig,
   SpriteManifestConfig,
   SynergyConfig,
   TowerAnomalyConfig,
   WeaponConfig,
+  WeaponFusionConfig,
 } from "./types/schemas.js";
 import {
   P3_FALLBACK_CHARACTERS,
@@ -40,6 +42,12 @@ import {
   V12_FALLBACK_ENCOUNTERS,
 } from "./v12FallbackData.js";
 import {
+  V13_FALLBACK_GOD_PROJECTILES,
+  V13_FALLBACK_GOD_WEAPONS,
+  V13_FALLBACK_PETS,
+  V13_FALLBACK_WEAPON_FUSIONS,
+} from "./v13FallbackData.js";
+import {
   SANDBOX_CHARACTER,
   SANDBOX_ELEMENT_REACTIONS,
   SANDBOX_ENEMIES,
@@ -59,6 +67,8 @@ export type DataCategory =
   | "tower-anomaly"
   | "encounter-event"
   | "achievement"
+  | "pet"
+  | "weapon-fusion"
   | "character"
   | "weapon"
   | "projectile"
@@ -78,6 +88,8 @@ export interface GameDataBundle {
   readonly towerAnomalies: TowerAnomalyConfig;
   readonly encounters: EncounterEventConfig;
   readonly achievements: AchievementConfig;
+  readonly pets: PetConfig;
+  readonly weaponFusions: WeaponFusionConfig;
   readonly characters: ReadonlyMap<string, CharacterConfig>;
   readonly weapons: ReadonlyMap<string, WeaponConfig>;
   readonly projectiles: ReadonlyMap<string, ProjectileConfig>;
@@ -213,6 +225,12 @@ export function resolveDataCategory(relPath: string): DataCategory | null {
   }
   if (normalized === "achievements.json") {
     return "achievement";
+  }
+  if (normalized === "pets.json") {
+    return "pet";
+  }
+  if (normalized === "weapon-fusions.json") {
+    return "weapon-fusion";
   }
   const topDir = normalized.split("/")[0];
   switch (topDir) {
@@ -509,6 +527,87 @@ export function validateRuntimeEntity(category: DataCategory, raw: unknown): str
         typeof ach.hidden !== "boolean"
       ) {
         return `achievements[${i}] missing required id/name/description/category/rewardDaoEssence/metricKey/targetValue/spriteId/hidden`;
+      }
+    }
+    return null;
+  }
+  if (category === "pet") {
+    if (raw.schemaVersion !== "1.6.0") {
+      return `pet schemaVersion must be "1.6.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (
+      !Array.isArray(raw.stageExpThresholds) ||
+      raw.stageExpThresholds.length !== 2 ||
+      typeof raw.stageExpThresholds[0] !== "number" ||
+      typeof raw.stageExpThresholds[1] !== "number" ||
+      raw.stageExpThresholds[0] < 1 ||
+      raw.stageExpThresholds[1] <= raw.stageExpThresholds[0]
+    ) {
+      return "pet requires strictly increasing 2-element stageExpThresholds";
+    }
+    if (!Array.isArray(raw.pets) || raw.pets.length === 0) {
+      return "pet requires non-empty pets array";
+    }
+    for (let i = 0; i < raw.pets.length; i++) {
+      const pet = raw.pets[i];
+      if (
+        !isRecord(pet) ||
+        typeof pet.id !== "string" ||
+        typeof pet.name !== "string" ||
+        typeof pet.element !== "string" ||
+        typeof pet.defaultUnlocked !== "boolean" ||
+        typeof pet.costDaoEssence !== "number" ||
+        typeof pet.spriteId !== "string" ||
+        typeof pet.abilityType !== "string" ||
+        typeof pet.abilitySummary !== "string" ||
+        !Array.isArray(pet.stages) ||
+        pet.stages.length !== 3
+      ) {
+        return `pets[${i}] missing required id/name/element/defaultUnlocked/costDaoEssence/spriteId/abilityType/abilitySummary/stages(3)`;
+      }
+      for (let si = 0; si < 3; si++) {
+        const st = pet.stages[si];
+        if (
+          !isRecord(st) ||
+          st.stage !== si + 1 ||
+          typeof st.name !== "string" ||
+          typeof st.cooldownMs !== "number" ||
+          typeof st.damageMultiplier !== "number" ||
+          typeof st.effectMultiplier !== "number" ||
+          typeof st.auraRadiusPx !== "number"
+        ) {
+          return `pets[${i}].stages[${si}] invalid stage config`;
+        }
+      }
+    }
+    return null;
+  }
+  if (category === "weapon-fusion") {
+    if (raw.schemaVersion !== "1.6.0") {
+      return `weapon-fusion schemaVersion must be "1.6.0", got ${String(raw.schemaVersion)}`;
+    }
+    if (!Array.isArray(raw.recipes) || raw.recipes.length === 0) {
+      return "weapon-fusion requires non-empty recipes array";
+    }
+    for (let i = 0; i < raw.recipes.length; i++) {
+      const r = raw.recipes[i];
+      if (
+        !isRecord(r) ||
+        typeof r.id !== "string" ||
+        typeof r.resultWeaponId !== "string" ||
+        !Array.isArray(r.ingredientWeaponIds) ||
+        r.ingredientWeaponIds.length !== 2 ||
+        typeof r.ingredientWeaponIds[0] !== "string" ||
+        typeof r.ingredientWeaponIds[1] !== "string" ||
+        r.ingredientWeaponIds[0] === r.ingredientWeaponIds[1] ||
+        typeof r.primaryElement !== "string" ||
+        typeof r.secondaryElement !== "string" ||
+        r.primaryElement === r.secondaryElement ||
+        typeof r.costCoins !== "number" ||
+        typeof r.description !== "string" ||
+        typeof r.preserveAffixes !== "boolean"
+      ) {
+        return `recipes[${i}] missing or invalid required weapon fusion fields`;
       }
     }
     return null;
@@ -1137,7 +1236,13 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
   for (const wpn of P3_FALLBACK_WEAPONS) {
     if (!weapons.has(wpn.id)) weapons.set(wpn.id, wpn);
   }
+  for (const wpn of V13_FALLBACK_GOD_WEAPONS) {
+    if (!weapons.has(wpn.id)) weapons.set(wpn.id, wpn);
+  }
   for (const proj of P3_FALLBACK_PROJECTILES) {
+    if (!projectiles.has(proj.id)) projectiles.set(proj.id, proj);
+  }
+  for (const proj of V13_FALLBACK_GOD_PROJECTILES) {
     if (!projectiles.has(proj.id)) projectiles.set(proj.id, proj);
   }
   for (const enemy of P3_FALLBACK_ENEMIES) {
@@ -1168,6 +1273,8 @@ export function createFallbackGameDataBundle(warnings: readonly string[] = []): 
     towerAnomalies: V11_S2_FALLBACK_TOWER_ANOMALIES,
     encounters: V12_FALLBACK_ENCOUNTERS,
     achievements: V12_FALLBACK_ACHIEVEMENTS,
+    pets: V13_FALLBACK_PETS,
+    weaponFusions: V13_FALLBACK_WEAPON_FUSIONS,
     characters,
     weapons,
     projectiles,
@@ -1196,6 +1303,8 @@ export function assembleGameDataBundle(
   let towerAnomalies: TowerAnomalyConfig | null = null;
   let encounters: EncounterEventConfig | null = null;
   let achievements: AchievementConfig | null = null;
+  let pets: PetConfig | null = null;
+  let weaponFusions: WeaponFusionConfig | null = null;
   const characters = new Map<string, CharacterConfig>();
   const weapons = new Map<string, WeaponConfig>();
   const projectiles = new Map<string, ProjectileConfig>();
@@ -1245,6 +1354,12 @@ export function assembleGameDataBundle(
         break;
       case "achievement":
         achievements = entry.data as AchievementConfig;
+        break;
+      case "pet":
+        pets = entry.data as PetConfig;
+        break;
+      case "weapon-fusion":
+        weaponFusions = entry.data as WeaponFusionConfig;
         break;
       case "character": {
         const cfg = entry.data as CharacterConfig;
@@ -1349,6 +1464,12 @@ export function assembleGameDataBundle(
   if (!achievements) {
     achievements = V12_FALLBACK_ACHIEVEMENTS;
   }
+  if (!pets) {
+    pets = V13_FALLBACK_PETS;
+  }
+  if (!weaponFusions) {
+    weaponFusions = V13_FALLBACK_WEAPON_FUSIONS;
+  }
 
   return {
     source,
@@ -1361,6 +1482,8 @@ export function assembleGameDataBundle(
     towerAnomalies,
     encounters,
     achievements,
+    pets,
+    weaponFusions,
     characters,
     weapons,
     projectiles,

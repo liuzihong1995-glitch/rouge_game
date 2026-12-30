@@ -119,13 +119,23 @@ async function bootstrap(): Promise<void> {
 
   const urlOpts = parseUrlParams();
   const startingWeaponIds = urlOpts.allWeapons
-    ? ["wpn_qingfeng_sword", "wpn_lihuo_fan", "wpn_guishui_staff"]
+    ? [
+        "wpn_qingfeng_sword",
+        "wpn_guishui_staff",
+        "wpn_lihuo_fan",
+        "wpn_qingmu_vine_staff",
+        "wpn_houtu_bell",
+        "wpn_yanlong_spear",
+        "wpn_cuishui_needle",
+        "wpn_taiji_disc",
+      ]
     : undefined;
 
   const metaManager = new MetaProgressionManager({
     config: bundle.metaUnlocks,
     encountersConfig: bundle.encounters,
     achievementsConfig: bundle.achievements,
+    petsConfig: bundle.pets,
   });
 
   const simulation = new FloorRunSimulation(bundle, {
@@ -134,6 +144,8 @@ async function bootstrap(): Promise<void> {
     runMode: urlOpts.runMode,
     debugForgeInStartRoom: urlOpts.debugForge,
     debugEncounterInStartRoom: urlOpts.debugEncounter,
+    petId: urlOpts.petId,
+    startPetExp: urlOpts.startPetExp,
     viewportWidthPx: LOGICAL_WIDTH,
     viewportHeightPx: LOGICAL_HEIGHT,
     startingWeaponIds,
@@ -148,8 +160,8 @@ async function bootstrap(): Promise<void> {
   if (urlOpts.skipHub && urlOpts.startExp > 0) {
     simulation.grantCultivationExp(urlOpts.startExp);
   }
-  if (urlOpts.debugForge && simulation.coins < 150) {
-    simulation.coins = 150;
+  if (urlOpts.debugForge && simulation.coins < 300) {
+    simulation.coins = 300;
   }
 
   const renderer = new Canvas2DRenderer(canvas, {
@@ -411,6 +423,35 @@ async function bootstrap(): Promise<void> {
         for (const ev of simulation.drainAudioEvents()) {
           audio.handleSimulationEvent(ev);
         }
+      }
+      pushSnapshot();
+    },
+    onSelectPet: (petId: string | null) => {
+      audio.unlock();
+      if (simulation.selectHubPet(petId)) {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onUnlockPet: (petId: string) => {
+      audio.unlock();
+      if (simulation.unlockHubPet(petId)) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      } else {
+        audio.playSfx("sfx_ui_click");
+      }
+      pushSnapshot();
+    },
+    onForgeFuseWeapon: (recipeId: string) => {
+      audio.unlock();
+      if (simulation.fuseWeaponAtForge(recipeId)) {
+        for (const ev of simulation.drainAudioEvents()) {
+          audio.handleSimulationEvent(ev);
+        }
+      } else {
+        audio.playSfx("sfx_ui_click");
       }
       pushSnapshot();
     },
