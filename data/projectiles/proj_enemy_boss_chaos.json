@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_enemy_boss_chaos",
+  "faction": "enemy",
+  "element": "none",
+  "applyElementStatus": null,
+  "spriteId": "spr_proj_enemy_boss_chaos",
+  "speedPxPerSec": 205,
+  "radiusPx": 5.5,
+  "damage": 1,
+  "lifetimeMs": 4400,
+  "pierceCount": 0,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 0,
+  "knockbackPxPerSec": 85,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": false,
+  "coreColor": "#FAF5FF",
+  "outlineColor": "#FF2D20"
+}

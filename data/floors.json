@@ -114,6 +114,46 @@
       "bossDropEssence": 80,
       "minBlanksPerFloor": 2,
       "roomTemplateTags": ["floor3"]
+    },
+    {
+      "floorIndex": 4,
+      "id": "floor_4_taichu_chaos",
+      "isSecretFloor": true,
+      "unlockHint": "击杀太虚五行道尊时，持有任一无伤道果、激活至少1组羁绊或携带宗门NPC赐福，即可开启太初混沌裂隙",
+      "name": "太初混沌渊",
+      "subtitle": "隐藏第四重秘境 · 虚空太初",
+      "themeElements": ["metal", "wood", "water", "fire", "earth"],
+      "bossEnemyId": "boss_taichu_chaos_sovereign",
+      "flawlessRewardItemId": "item_dao_fruit_floor4",
+      "tilePalette": {
+        "floor": "#120E1D",
+        "floorAlt": "#0C0915",
+        "wall": "#281E3B",
+        "wallTop": "#3C2D59",
+        "wallBorder": "#090610",
+        "pit": "#05030A",
+        "accent": "#C084FC"
+      },
+      "tileSpriteIds": {
+        "floor": "spr_tile_taichu_floor",
+        "wall": "spr_tile_taichu_wall",
+        "hazards": "spr_tile_hazards"
+      },
+      "enemyPool": [
+        { "enemyId": "enemy_earth_sniper_golem", "weight": 2.6, "maxPerRoom": 2 },
+        { "enemyId": "enemy_formation_controller", "weight": 2.6, "maxPerRoom": 2 },
+        { "enemyId": "enemy_charger_bomber", "weight": 2.4, "maxPerRoom": 3 },
+        { "enemyId": "enemy_flame_cultivator", "weight": 2.4, "maxPerRoom": 3 },
+        { "enemyId": "enemy_spirit_summoner", "weight": 2.2, "maxPerRoom": 2 },
+        { "enemyId": "enemy_wood_puppet", "weight": 1.0 }
+      ],
+      "combatRoomCount": 4,
+      "enemyHpMultiplier": 2.15,
+      "enemyDamageMultiplier": 1.55,
+      "shopHighRarityBonus": 0.65,
+      "bossDropEssence": 150,
+      "minBlanksPerFloor": 2,
+      "roomTemplateTags": ["floor4"]
     }
   ]
 }

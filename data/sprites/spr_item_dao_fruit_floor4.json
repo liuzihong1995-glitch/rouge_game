@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_item_dao_fruit_floor4",
+  "imagePath": "sprites/items/item_dao_fruit_floor4.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "none",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#C084FC",
+    "outlineColor": "#F5D042",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true }
+  }
+}

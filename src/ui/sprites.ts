@@ -85,9 +85,23 @@ export const UI_SPRITE_SHEETS = {
     frameWidthPx: 24,
     frameHeightPx: 24,
   },
+  chaosRiftProp: {
+    relativePath: "assets/sprites/props/prop_chaos_rift.png",
+    cols: 4,
+    rows: 1,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
+  daoFruitFloor4: {
+    relativePath: "assets/sprites/items/item_dao_fruit_floor4.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
   npcsAndAchievements: {
     relativePath: "assets/sprites/ui/ui_npcs_and_achievements.png",
-    cols: 26,
+    cols: 28,
     rows: 1,
     frameWidthPx: 16,
     frameHeightPx: 16,
@@ -121,6 +135,8 @@ export const NPC_ENCOUNTER_ACHIEVEMENT_COL_BY_ID: Readonly<Record<string, number
   ach_codex_bestiary: 23,
   ach_codex_grandmaster: 24,
   ach_training_dps_peak: 25,
+  ach_true_ending_clear: 26,
+  ach_chaos_boss_flawless: 27,
 };
 
 export const FORGE_AND_ANOMALY_ICON_COL_BY_ID: Readonly<Record<string, number>> = {
@@ -309,6 +325,13 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 16,
     frameHeightPx: 16,
   },
+  spr_item_dao_fruit_floor4: {
+    relativePath: "assets/sprites/items/item_dao_fruit_floor4.png",
+    cols: 2,
+    rows: 1,
+    frameWidthPx: 16,
+    frameHeightPx: 16,
+  },
   spr_item_metal_sword_heart: {
     relativePath: "assets/sprites/items/item_metal_sword_heart.png",
     cols: 2,
@@ -470,9 +493,16 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
     frameWidthPx: 24,
     frameHeightPx: 24,
   },
+  spr_prop_chaos_rift: {
+    relativePath: "assets/sprites/props/prop_chaos_rift.png",
+    cols: 4,
+    rows: 1,
+    frameWidthPx: 24,
+    frameHeightPx: 24,
+  },
   spr_ui_npcs_and_achievements: {
     relativePath: "assets/sprites/ui/ui_npcs_and_achievements.png",
-    cols: 26,
+    cols: 28,
     rows: 1,
     frameWidthPx: 16,
     frameHeightPx: 16,
@@ -543,6 +573,13 @@ const KNOWN_SPRITE_MANIFESTS: Readonly<Record<string, SpriteSheetDescriptor>> = 
   },
   spr_boss_taixu_wuxing_lord: {
     relativePath: "assets/sprites/enemies/boss_taixu_wuxing_lord.png",
+    cols: 4,
+    rows: 4,
+    frameWidthPx: 48,
+    frameHeightPx: 48,
+  },
+  spr_boss_taichu_chaos_sovereign: {
+    relativePath: "assets/sprites/enemies/boss_taichu_chaos_sovereign.png",
     cols: 4,
     rows: 4,
     frameWidthPx: 48,
@@ -779,7 +816,7 @@ export function resolveAchievementIcon(
     if (directCol !== undefined) {
       return { sheet, col: directCol, row: 0 };
     }
-    const offset = hashArtIdToCol(achievementId, 18);
+    const offset = hashArtIdToCol(achievementId, 20);
     return { sheet, col: 8 + offset, row: 0 };
   }
 
@@ -790,7 +827,7 @@ export function resolveAchievementIcon(
   if (directCol !== undefined) {
     return { sheet, col: directCol, row: 0 };
   }
-  return { sheet, col: 8 + hashArtIdToCol(achievementId, 18), row: 0 };
+  return { sheet, col: 8 + hashArtIdToCol(achievementId, 20), row: 0 };
 }
 
 /**

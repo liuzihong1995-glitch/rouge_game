@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "room_combat_taichu_chaos_01",
+  "name": "太初裂渊高危试炼殿",
+  "roomType": "combat",
+  "tileSizePx": 24,
+  "widthTiles": 19,
+  "heightTiles": 13,
+  "doors": [
+    { "direction": "north", "tileX": 8, "tileY": 0, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "south", "tileX": 8, "tileY": 12, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "east", "tileX": 18, "tileY": 5, "widthTiles": 2, "canBeSecret": false },
+    { "direction": "west", "tileX": 0, "tileY": 5, "widthTiles": 2, "canBeSecret": false }
+  ],
+  "grid": [
+    "########..#########",
+    "#.................#",
+    "#..PP.........PP..#",
+    "#..PP...^^^...PP..#",
+    "#.................#",
+    "....^.........^....",
+    "....^.........^....",
+    "#.................#",
+    "#..PP...^^^...PP..#",
+    "#..PP.........PP..#",
+    "#.................#",
+    "#.................#",
+    "########..#########"
+  ],
+  "props": [
+    { "propType": "pillar", "tileX": 6, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 12, "tileY": 4, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 6, "tileY": 8, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "pillar", "tileX": 12, "tileY": 8, "widthTiles": 1, "heightTiles": 1 },
+    { "propType": "talisman_screen", "tileX": 9, "tileY": 2, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "talisman_screen", "tileX": 9, "tileY": 10, "widthTiles": 1, "heightTiles": 1, "orientation": "horizontal", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 5, "tileY": 6, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "stone_table", "tileX": 13, "tileY": 6, "widthTiles": 1, "heightTiles": 1, "orientation": "vertical", "durability": 10, "flipClearRadiusPx": 48 },
+    { "propType": "alchemy_furnace", "tileX": 9, "tileY": 6, "widthTiles": 1, "heightTiles": 1, "durability": 5 }
+  ],
+  "waves": [
+    {
+      "waveIndex": 0,
+      "trigger": "on_enter",
+      "spawns": [
+        { "enemyId": "enemy_formation_controller", "tileX": 7, "tileY": 5, "delayMs": 0 },
+        { "enemyId": "enemy_earth_sniper_golem", "tileX": 15, "tileY": 6, "delayMs": 150 },
+        { "enemyId": "enemy_charger_bomber", "tileX": 11, "tileY": 7, "delayMs": 250 }
+      ]
+    },
+    {
+      "waveIndex": 1,
+      "trigger": "on_previous_clear",
+      "spawns": [
+        { "enemyId": "enemy_flame_cultivator", "tileX": 3, "tileY": 6, "delayMs": 0 },
+        { "enemyId": "enemy_spirit_summoner", "tileX": 15, "tileY": 4, "delayMs": 180 },
+        { "enemyId": "enemy_charger_bomber", "tileX": 9, "tileY": 9, "delayMs": 300 }
+      ]
+    },
+    {
+      "waveIndex": 2,
+      "trigger": "on_previous_clear",
+      "spawns": [
+        { "enemyId": "enemy_earth_sniper_golem", "tileX": 3, "tileY": 10, "delayMs": 0 },
+        { "enemyId": "enemy_formation_controller", "tileX": 15, "tileY": 10, "delayMs": 150 },
+        { "enemyId": "enemy_flame_cultivator", "tileX": 9, "tileY": 4, "delayMs": 250 },
+        { "enemyId": "enemy_spirit_summoner", "tileX": 11, "tileY": 6, "delayMs": 350 }
+      ]
+    }
+  ],
+  "difficultyTier": 5,
+  "tags": ["floor4", "taichu_chaos", "abyss", "three_waves"]
+}

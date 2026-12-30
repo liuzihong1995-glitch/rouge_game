@@ -169,6 +169,7 @@ interface CodexCardNode {
   category: CodexCategory | null;
   element: WuXingElement | null;
   discovered: boolean | null;
+  secretBoss: boolean | null;
   nameText: string;
   summaryText: string;
   countText: string;
@@ -197,8 +198,22 @@ interface AchievementCardNode {
   progressKey: string;
   barPct: number;
   state: "locked" | "claimable" | "claimed" | null;
+  hiddenLocked: boolean | null;
+  ultimate: boolean | null;
   spriteKey: string;
 }
+
+const ULTIMATE_HIDDEN_ACHIEVEMENT_IDS: ReadonlySet<string> = new Set([
+  "ach_true_ending_clear",
+  "ach_chaos_boss_flawless",
+]);
+
+const KNOWN_HIDDEN_ACHIEVEMENT_IDS: ReadonlySet<string> = new Set([
+  "ach_deity_transformation",
+  "ach_codex_grandmaster",
+  "ach_true_ending_clear",
+  "ach_chaos_boss_flawless",
+]);
 
 const RUN_MODES_ORDER: readonly RunMode[] = ["standard", "endless", "daily"];
 
@@ -233,6 +248,9 @@ export class HubOverlayController {
   private readonly callbacks: UiCallbacks;
   private readonly preloader: HudSpritePreloader;
 
+  private readonly trueEndingSealEl: HTMLDivElement;
+  private readonly trueEndingSealIconEl: HTMLSpanElement;
+  private readonly trueEndingSealTextEl: HTMLSpanElement;
   private readonly daoEssenceValEl: HTMLSpanElement;
   private readonly totalRunsValEl: HTMLSpanElement;
   private readonly bestFloorValEl: HTMLSpanElement;
@@ -305,10 +323,12 @@ export class HubOverlayController {
   private readonly unwatchOrnaments: () => void;
   private readonly unwatchWuXing: () => void;
   private readonly unwatchDummyProp: () => void;
+  private readonly unwatchDaoFruitFloor4: () => void;
 
   private ornamentsLoaded = false;
   private wuxingLoaded = false;
   private lastVisible: boolean | null = null;
+  private lastTrueEndingClearedCount = -1;
   private lastDaoEssence = -1;
   private lastTotalRuns = -1;
   private lastBestFloor = -1;
@@ -360,11 +380,35 @@ export class HubOverlayController {
     subtitleEl.className = "rg-hub-subtitle";
     subtitleEl.textContent = "WUXING SECT SANCTUM · 宗门洞府";
 
+    const titleRowEl = doc.createElement("div");
+    titleRowEl.className = "rg-hub-brand-row";
+
     const titleEl = doc.createElement("h1");
     titleEl.className = "rg-hub-title";
     titleEl.textContent = "五行秘境 · 宗门大厅";
 
-    brandEl.append(subtitleEl, titleEl);
+    this.trueEndingSealEl = doc.createElement("div");
+    this.trueEndingSealEl.className = "rg-hub-sovereign-seal";
+    this.trueEndingSealEl.dataset.visible = "false";
+    this.trueEndingSealEl.setAttribute("role", "status");
+    this.trueEndingSealEl.title = "已贯通隐藏第 4 层「太初混沌渊」并达成真结局飞升";
+
+    this.trueEndingSealIconEl = doc.createElement("span");
+    this.trueEndingSealIconEl.className = "rg-spr rg-hub-sovereign-icon";
+    applySpriteSlice(this.trueEndingSealIconEl, UI_SPRITE_SHEETS.daoFruitFloor4, 0, 0);
+    const sealFb = doc.createElement("span");
+    sealFb.className = "rg-spr-fallback";
+    sealFb.textContent = "圣";
+    this.trueEndingSealIconEl.appendChild(sealFb);
+
+    this.trueEndingSealTextEl = doc.createElement("span");
+    this.trueEndingSealTextEl.className = "rg-hub-sovereign-text";
+    this.trueEndingSealTextEl.textContent = "破界圣尊 ×0";
+
+    this.trueEndingSealEl.append(this.trueEndingSealIconEl, this.trueEndingSealTextEl);
+    titleRowEl.append(titleEl, this.trueEndingSealEl);
+
+    brandEl.append(subtitleEl, titleRowEl);
 
     const headerRightEl = doc.createElement("div");
     headerRightEl.className = "rg-hub-header-stats";
@@ -978,6 +1022,15 @@ export class HubOverlayController {
         }
       },
     );
+
+    this.unwatchDaoFruitFloor4 = preloader.watch(
+      UI_SPRITE_SHEETS.daoFruitFloor4.relativePath,
+      (ok) => {
+        if (ok) {
+          this.trueEndingSealIconEl.classList.add("rg-spr-loaded");
+        }
+      },
+    );
   }
 
   public update(
@@ -1018,6 +1071,7 @@ export class HubOverlayController {
     }
 
     if (!hub) {
+      this.updateTrueEndingSeal(0);
       this.updateRunModeSection(null, []);
       this.updateHubNpcs([]);
       this.updateCharacters([], "", "standard", null);
@@ -1026,6 +1080,13 @@ export class HubOverlayController {
       this.updateAchievements([], 0);
       return;
     }
+
+    const safeTrueEndings =
+      typeof hub.trueEndingClearedCount === "number" &&
+      Number.isFinite(hub.trueEndingClearedCount)
+        ? Math.max(0, Math.floor(hub.trueEndingClearedCount))
+        : 0;
+    this.updateTrueEndingSeal(safeTrueEndings);
 
     const safeDao = Math.max(0, Math.floor(hub.daoEssence));
     if (safeDao !== this.lastDaoEssence) {
@@ -1077,6 +1138,7 @@ export class HubOverlayController {
     this.unwatchOrnaments();
     this.unwatchWuXing();
     this.unwatchDummyProp();
+    this.unwatchDaoFruitFloor4();
 
     for (const tab of this.hubTabs) {
       tab.buttonEl.removeEventListener("click", tab.onClick);
@@ -1146,6 +1208,23 @@ export class HubOverlayController {
     this.dailyAnomalyPool.length = 0;
 
     this.wuxingIconEls.clear();
+  }
+
+  private updateTrueEndingSeal(clearedCount: number): void {
+    if (clearedCount === this.lastTrueEndingClearedCount) {
+      return;
+    }
+    this.lastTrueEndingClearedCount = clearedCount;
+    const visible = clearedCount > 0;
+    this.trueEndingSealEl.dataset.visible = visible ? "true" : "false";
+    if (visible) {
+      const label = `破界圣尊 ×${clearedCount}`;
+      this.trueEndingSealTextEl.textContent = label;
+      this.trueEndingSealEl.setAttribute(
+        "aria-label",
+        `${label}：已达成太初混沌渊真结局 ${clearedCount} 次`,
+      );
+    }
   }
 
   private switchHubTab(nextTab: HubTabId): void {
@@ -2176,6 +2255,12 @@ export class HubOverlayController {
         node.elTagEl.style.setProperty("--rg-el-dark", theme.darkColor);
       }
 
+      const isSecretBoss = entry.id === "boss_taichu_chaos_sovereign";
+      if (isSecretBoss !== node.secretBoss) {
+        node.secretBoss = isSecretBoss;
+        node.cardEl.dataset.secretBoss = isSecretBoss ? "true" : "false";
+      }
+
       if (entry.discovered !== node.discovered) {
         node.discovered = entry.discovered;
         node.cardEl.dataset.discovered = entry.discovered ? "true" : "false";
@@ -2194,7 +2279,9 @@ export class HubOverlayController {
 
       const summaryText = entry.discovered
         ? entry.summary
-        : "尚未遭遇，待入秘境探寻收录。";
+        : isSecretBoss
+          ? "隐藏终极妖尊 · 尚未遭遇，待入太初混沌渊探寻收录。"
+          : "尚未遭遇，待入秘境探寻收录。";
       if (summaryText !== node.summaryText) {
         node.summaryText = summaryText;
         node.summaryEl.textContent = summaryText;
@@ -2294,6 +2381,7 @@ export class HubOverlayController {
       category: null,
       element: null,
       discovered: null,
+      secretBoss: null,
       nameText: "",
       summaryText: "",
       countText: "",
@@ -2359,15 +2447,41 @@ export class HubOverlayController {
         node.cardEl.dataset.achievementId = ach.id;
       }
 
-      if (ach.name !== node.name) {
-        node.name = ach.name;
-        node.nameEl.textContent = ach.name;
-        node.iconFallbackEl.textContent = ach.name.length > 0 ? ach.name.slice(0, 1) : "勋";
+      const isUltimate = ULTIMATE_HIDDEN_ACHIEVEMENT_IDS.has(ach.id);
+      const isHiddenLocked =
+        !ach.unlocked &&
+        (ach.name === "???" || KNOWN_HIDDEN_ACHIEVEMENT_IDS.has(ach.id));
+
+      if (isUltimate !== node.ultimate) {
+        node.ultimate = isUltimate;
+        node.cardEl.dataset.ultimate = isUltimate ? "true" : "false";
+      }
+      if (isHiddenLocked !== node.hiddenLocked) {
+        node.hiddenLocked = isHiddenLocked;
+        node.cardEl.dataset.hidden = isHiddenLocked ? "true" : "false";
       }
 
-      if (ach.description !== node.description) {
-        node.description = ach.description;
-        node.descEl.textContent = ach.description;
+      const displayName = isHiddenLocked ? "???" : ach.name;
+      if (displayName !== node.name) {
+        node.name = displayName;
+        node.nameEl.textContent = displayName;
+        node.iconFallbackEl.textContent = isHiddenLocked
+          ? "?"
+          : ach.name.length > 0
+            ? ach.name.slice(0, 1)
+            : "勋";
+      }
+
+      const displayDesc = isHiddenLocked
+        ? ach.name === "???" && ach.description.length > 0
+          ? ach.description
+          : isUltimate
+            ? "隐藏太初终极成就 · 达成后揭晓"
+            : "隐藏修仙成就 · 达成后揭晓"
+        : ach.description;
+      if (displayDesc !== node.description) {
+        node.description = displayDesc;
+        node.descEl.textContent = displayDesc;
       }
 
       if (ach.category !== node.category) {
@@ -2532,6 +2646,8 @@ export class HubOverlayController {
       progressKey: "",
       barPct: -1,
       state: null,
+      hiddenLocked: null,
+      ultimate: null,
       spriteKey: "",
     };
 

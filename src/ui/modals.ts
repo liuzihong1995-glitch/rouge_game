@@ -61,6 +61,10 @@ export class ModalController {
   private readonly subtitleEl: HTMLDivElement;
   private readonly titleEl: HTMLHeadingElement;
   private readonly ascensionBannerEl: HTMLDivElement;
+  private readonly ascensionCrestEl: HTMLSpanElement;
+  private readonly ascensionSealIconEl: HTMLSpanElement;
+  private readonly ascensionTitleEl: HTMLDivElement;
+  private readonly ascensionDescEl: HTMLDivElement;
   private readonly controlsSectionEl: HTMLDivElement;
   private readonly gamepadControlsBoxEl: HTMLDivElement;
   private readonly statsSectionEl: HTMLDivElement;
@@ -72,6 +76,7 @@ export class ModalController {
   private readonly cultRealmSummaryEl: HTMLDivElement;
   private readonly cultArtsSummaryEl: HTMLDivElement;
   private readonly flawlessBadgeEl: HTMLDivElement;
+  private readonly flawlessIconEl: HTMLSpanElement;
   private readonly flawlessTitleEl: HTMLDivElement;
   private readonly flawlessDescEl: HTMLDivElement;
   private readonly resumeBtnEl: HTMLButtonElement;
@@ -83,17 +88,23 @@ export class ModalController {
   private readonly onRestartClick: () => void;
   private readonly onReturnHubClick: () => void;
   private readonly unwatchOrnaments: () => void;
+  private readonly unwatchDaoFruitFloor4: () => void;
 
+  private ornamentsLoaded = false;
+  private daoFruit4Loaded = false;
   private lastPhase: GamePhase | null = null;
   private lastTouchMode: boolean | null = null;
   private lastGamepadConnected: boolean | null = null;
   private lastAscension: boolean | null = null;
+  private lastTrueEnding: boolean | null = null;
+  private lastSecretFloorEntered: boolean | null = null;
   private lastFloorText = "";
   private lastRoomsCleared = -1;
   private lastTotalRooms = -1;
   private lastEnemiesDefeated = -1;
   private lastElapsedFormatted = "";
   private lastFlawless: boolean | null = null;
+  private lastFlawlessTrueEnding: boolean | null = null;
   private lastCultSummaryKey = "";
 
   public constructor(
@@ -123,28 +134,41 @@ export class ModalController {
 
     headerEl.append(this.subtitleEl, this.titleEl);
 
-    // 3-Floor Full Ascension Highlight Banner (visible when victory & floor >= totalFloors >= 3)
+    // 3-Floor Full Ascension / Floor 4 True Ending Sovereign Highlight Banner
     this.ascensionBannerEl = doc.createElement("div");
     this.ascensionBannerEl.className = "rg-ascension-banner";
     this.ascensionBannerEl.dataset.visible = "false";
+    this.ascensionBannerEl.dataset.trueEnding = "false";
 
-    const ascensionCrest = doc.createElement("span");
-    ascensionCrest.className = "rg-ascension-crest";
-    ascensionCrest.textContent = "✦";
+    this.ascensionCrestEl = doc.createElement("span");
+    this.ascensionCrestEl.className = "rg-ascension-crest";
+    this.ascensionCrestEl.textContent = "✦";
+
+    this.ascensionSealIconEl = doc.createElement("span");
+    this.ascensionSealIconEl.className = "rg-spr rg-ascension-seal-icon";
+    applySpriteSlice(this.ascensionSealIconEl, UI_SPRITE_SHEETS.daoFruitFloor4, 0, 0);
+    const sealFruitFallback = doc.createElement("span");
+    sealFruitFallback.className = "rg-spr-fallback";
+    sealFruitFallback.textContent = "圣";
+    this.ascensionSealIconEl.appendChild(sealFruitFallback);
 
     const ascensionCopy = doc.createElement("div");
     ascensionCopy.className = "rg-ascension-copy";
 
-    const ascensionTitle = doc.createElement("div");
-    ascensionTitle.className = "rg-ascension-title";
-    ascensionTitle.textContent = "飞升圆满 · 贯通三界秘境";
+    this.ascensionTitleEl = doc.createElement("div");
+    this.ascensionTitleEl.className = "rg-ascension-title";
+    this.ascensionTitleEl.textContent = "飞升圆满 · 贯通三界秘境";
 
-    const ascensionDesc = doc.createElement("div");
-    ascensionDesc.className = "rg-ascension-desc";
-    ascensionDesc.textContent = "踏破赤煞古殿、玄渊青林、太虚天劫殿三重大劫，功行圆满证道飞升！";
+    this.ascensionDescEl = doc.createElement("div");
+    this.ascensionDescEl.className = "rg-ascension-desc";
+    this.ascensionDescEl.textContent = "踏破赤煞古殿、玄渊青林、太虚天劫殿三重大劫，功行圆满证道飞升！";
 
-    ascensionCopy.append(ascensionTitle, ascensionDesc);
-    this.ascensionBannerEl.append(ascensionCrest, ascensionCopy);
+    ascensionCopy.append(this.ascensionTitleEl, this.ascensionDescEl);
+    this.ascensionBannerEl.append(
+      this.ascensionCrestEl,
+      this.ascensionSealIconEl,
+      ascensionCopy,
+    );
 
     // Controls reference (visible on paused; switches cleanly between PC & Touch guides)
     this.controlsSectionEl = doc.createElement("div");
@@ -215,13 +239,13 @@ export class ModalController {
     this.flawlessBadgeEl.dataset.visible = "false";
     this.flawlessBadgeEl.dataset.achieved = "false";
 
-    const sealIcon = doc.createElement("span");
-    sealIcon.className = "rg-spr rg-flawless-icon";
-    applySpriteSlice(sealIcon, UI_SPRITE_SHEETS.ornaments, 4, 0);
+    this.flawlessIconEl = doc.createElement("span");
+    this.flawlessIconEl.className = "rg-spr rg-flawless-icon";
+    applySpriteSlice(this.flawlessIconEl, UI_SPRITE_SHEETS.ornaments, 4, 0);
     const sealFallback = doc.createElement("span");
     sealFallback.className = "rg-spr-fallback";
     sealFallback.textContent = "道";
-    sealIcon.appendChild(sealFallback);
+    this.flawlessIconEl.appendChild(sealFallback);
 
     const flawlessCopy = doc.createElement("div");
     flawlessCopy.className = "rg-flawless-copy";
@@ -233,7 +257,7 @@ export class ModalController {
     this.flawlessDescEl.className = "rg-flawless-desc";
 
     flawlessCopy.append(this.flawlessTitleEl, this.flawlessDescEl);
-    this.flawlessBadgeEl.append(sealIcon, flawlessCopy);
+    this.flawlessBadgeEl.append(this.flawlessIconEl, flawlessCopy);
 
     // Action buttons
     const actionsEl = doc.createElement("div");
@@ -277,10 +301,24 @@ export class ModalController {
     this.backdropEl.appendChild(this.cardEl);
 
     this.unwatchOrnaments = preloader.watch(UI_SPRITE_SHEETS.ornaments.relativePath, (ok) => {
-      if (ok) {
-        sealIcon.classList.add("rg-spr-loaded");
+      this.ornamentsLoaded = ok;
+      if (ok && this.lastFlawlessTrueEnding !== true) {
+        this.flawlessIconEl.classList.add("rg-spr-loaded");
       }
     });
+
+    this.unwatchDaoFruitFloor4 = preloader.watch(
+      UI_SPRITE_SHEETS.daoFruitFloor4.relativePath,
+      (ok) => {
+        this.daoFruit4Loaded = ok;
+        if (ok) {
+          this.ascensionSealIconEl.classList.add("rg-spr-loaded");
+          if (this.lastFlawlessTrueEnding === true) {
+            this.flawlessIconEl.classList.add("rg-spr-loaded");
+          }
+        }
+      },
+    );
   }
 
   public update(
@@ -302,22 +340,31 @@ export class ModalController {
       this.gamepadControlsBoxEl.dataset.visible = gamepadConnected ? "true" : "false";
     }
 
+    const isTrueEnding = phase === "victory" && stats.trueEnding === true;
+    const isSecretFloorEntered = Boolean(stats.secretFloorEntered || stats.trueEnding || stats.floor >= 4);
     const isAscensionVictory =
-      phase === "victory" &&
-      typeof totalFloors === "number" &&
-      Number.isFinite(totalFloors) &&
-      totalFloors >= 3 &&
-      stats.floor >= totalFloors;
+      isTrueEnding ||
+      (phase === "victory" &&
+        typeof totalFloors === "number" &&
+        Number.isFinite(totalFloors) &&
+        totalFloors >= 3 &&
+        stats.floor >= totalFloors);
 
     const phaseChanged = phase !== this.lastPhase;
     const ascensionChanged = isAscensionVictory !== this.lastAscension;
+    const trueEndingChanged = isTrueEnding !== this.lastTrueEnding;
+    const secretFloorChanged = isSecretFloorEntered !== this.lastSecretFloorEntered;
 
-    if (phaseChanged || ascensionChanged) {
+    if (phaseChanged || ascensionChanged || trueEndingChanged || secretFloorChanged) {
       this.lastPhase = phase;
       this.lastAscension = isAscensionVictory;
+      this.lastTrueEnding = isTrueEnding;
+      this.lastSecretFloorEntered = isSecretFloorEntered;
       this.cardEl.dataset.phase = phase;
       this.cardEl.dataset.ascension = isAscensionVictory ? "true" : "false";
+      this.cardEl.dataset.trueEnding = isTrueEnding ? "true" : "false";
       this.ascensionBannerEl.dataset.visible = isAscensionVictory ? "true" : "false";
+      this.ascensionBannerEl.dataset.trueEnding = isTrueEnding ? "true" : "false";
 
       const isModalOpen =
         phase === "paused" || phase === "victory" || phase === "gameover";
@@ -335,9 +382,18 @@ export class ModalController {
         this.restartBtnEl.className = "rg-btn";
         this.restartBtnEl.textContent = "重开本局";
       } else if (phase === "victory") {
-        if (isAscensionVictory) {
+        if (isTrueEnding) {
+          this.subtitleEl.textContent = "TRUE ASCENSION · 太初混沌道果圣尊";
+          this.titleEl.textContent = "破界成圣 · 太初真结局";
+          this.ascensionTitleEl.textContent = "太初圣尊印记 · 贯通隐藏第 4 层「太初混沌渊」";
+          this.ascensionDescEl.textContent =
+            "踏破太初混沌裂隙，伏诛三境终极古尊「太初混沌古尊」，超脱三界证得无上太初真结局！";
+        } else if (isAscensionVictory) {
           this.subtitleEl.textContent = "ASCENSION COMPLETE · 贯通三界秘境";
           this.titleEl.textContent = "飞升圆满";
+          this.ascensionTitleEl.textContent = "飞升圆满 · 贯通三界秘境";
+          this.ascensionDescEl.textContent =
+            "踏破赤煞古殿、玄渊青林、太虚天劫殿三重大劫，功行圆满证道飞升！";
         } else {
           this.subtitleEl.textContent = "REALM CLEARED · 渡劫破境";
           this.titleEl.textContent = "秘境通关";
@@ -347,9 +403,11 @@ export class ModalController {
         this.flawlessBadgeEl.dataset.visible = "true";
         this.resumeBtnEl.dataset.visible = "false";
         this.restartBtnEl.className = "rg-btn rg-btn-primary";
-        this.restartBtnEl.textContent = "再探秘境";
+        this.restartBtnEl.textContent = isTrueEnding ? "再证太初" : "再探秘境";
       } else if (phase === "gameover") {
-        this.subtitleEl.textContent = "CULTIVATION FALLEN · 灵元溃散";
+        this.subtitleEl.textContent = isSecretFloorEntered
+          ? "CHAOS ABYSS FALLEN · 折戟太初混沌渊"
+          : "CULTIVATION FALLEN · 灵元溃散";
         this.titleEl.textContent = "道消身陨";
         this.controlsSectionEl.dataset.visible = "false";
         this.statsSectionEl.dataset.visible = "true";
@@ -370,7 +428,9 @@ export class ModalController {
       return;
     }
 
-    const nextFloorText = formatFloorHeaderLabel(stats.floor, totalFloors, floorName);
+    const nextFloorText = isSecretFloorEntered
+      ? "隐藏第 4 层 · 太初混沌渊"
+      : formatFloorHeaderLabel(stats.floor, totalFloors, floorName);
     if (nextFloorText !== this.lastFloorText) {
       this.lastFloorText = nextFloorText;
       this.floorValEl.textContent = nextFloorText;
@@ -396,12 +456,32 @@ export class ModalController {
       this.timeValEl.textContent = formattedTime;
     }
 
-    if (stats.flawlessBoss !== this.lastFlawless) {
+    if (
+      stats.flawlessBoss !== this.lastFlawless ||
+      isTrueEnding !== this.lastFlawlessTrueEnding
+    ) {
       this.lastFlawless = stats.flawlessBoss;
+      this.lastFlawlessTrueEnding = isTrueEnding;
       this.flawlessBadgeEl.dataset.achieved = stats.flawlessBoss ? "true" : "false";
-      if (stats.flawlessBoss) {
+      this.flawlessBadgeEl.dataset.trueEnding = isTrueEnding ? "true" : "false";
+      if (isTrueEnding) {
+        applySpriteSlice(this.flawlessIconEl, UI_SPRITE_SHEETS.daoFruitFloor4, 0, 0);
+        this.flawlessIconEl.classList.toggle("rg-spr-loaded", this.daoFruit4Loaded);
+      } else {
+        applySpriteSlice(this.flawlessIconEl, UI_SPRITE_SHEETS.ornaments, 4, 0);
+        this.flawlessIconEl.classList.toggle("rg-spr-loaded", this.ornamentsLoaded);
+      }
+      if (stats.flawlessBoss && isTrueEnding) {
+        this.flawlessTitleEl.textContent = "混沌无伤 · 获「太初混沌道果」";
+        this.flawlessDescEl.textContent =
+          "全程零伤斩灭太初混沌古尊，凝结无上太初混沌道果，威震宗门圣籍！";
+      } else if (stats.flawlessBoss) {
         this.flawlessTitleEl.textContent = "无伤渡劫 · 获「本命道果」";
         this.flawlessDescEl.textContent = "零伤斩灭镇殿妖尊，道心无瑕，永增最大气血上限。";
+      } else if (isTrueEnding) {
+        this.flawlessTitleEl.textContent = "太初混沌道果待摘";
+        this.flawlessDescEl.textContent =
+          "终极古尊战全程零受伤可必得「太初混沌道果」并解锁隐藏成就「混沌无伤」。";
       } else {
         this.flawlessTitleEl.textContent = "本命道果未得";
         this.flawlessDescEl.textContent = "镇殿 Boss 战全程不受气血与罡气伤害可获本命道果。";
@@ -443,6 +523,7 @@ export class ModalController {
     this.restartBtnEl.removeEventListener("click", this.onRestartClick);
     this.returnHubBtnEl.removeEventListener("click", this.onReturnHubClick);
     this.unwatchOrnaments();
+    this.unwatchDaoFruitFloor4();
   }
 }
 

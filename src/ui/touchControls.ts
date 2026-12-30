@@ -108,6 +108,8 @@ export class TouchControlsController {
   private readonly reloadRingEl: HTMLSpanElement;
   private readonly cycleBtnEl: HTMLButtonElement;
   private readonly interactBtnEl: HTMLButtonElement;
+  private readonly interactIconEl: HTMLSpanElement;
+  private readonly interactFallbackEl: HTMLSpanElement;
   private readonly interactLabelEl: HTMLSpanElement;
 
   private readonly mobileIconEls: HTMLElement[] = [];
@@ -115,7 +117,10 @@ export class TouchControlsController {
   private readonly skillButtons: SkillButtonRecord[] = [];
   private readonly unwatchMobileSheet: () => void;
   private readonly unwatchResourceSheet: () => void;
+  private readonly unwatchChaosRiftSheet: () => void;
   private unwatchActiveItemSprite: (() => void) | null = null;
+  private ornamentsLoaded = false;
+  private chaosRiftLoaded = false;
 
   // Multi-touch isolated pointer state
   private leftPointerId: number | null = null;
@@ -311,11 +316,13 @@ export class TouchControlsController {
     );
     this.interactBtnEl.dataset.available = "false";
     this.interactBtnEl.dataset.kind = "";
-    const interactIcon = this.createOrnamentIcon(12, "印");
+    this.interactBtnEl.dataset.chaosRift = "false";
+    this.interactIconEl = this.createOrnamentIcon(12, "印");
+    this.interactFallbackEl = this.interactIconEl.firstElementChild as HTMLSpanElement;
     this.interactLabelEl = doc.createElement("span");
     this.interactLabelEl.className = "rg-interact-label";
     this.interactLabelEl.textContent = "互动";
-    this.interactBtnEl.append(interactIcon, this.interactLabelEl);
+    this.interactBtnEl.append(this.interactIconEl, this.interactLabelEl);
 
     rightCluster.append(
       this.rightZoneEl,
@@ -395,9 +402,12 @@ export class TouchControlsController {
     this.unwatchMobileSheet = preloader.watch(
       UI_SPRITE_SHEETS.ornaments.relativePath,
       (ok) => {
+        this.ornamentsLoaded = ok;
         if (ok) {
           for (const el of this.mobileIconEls) {
-            el.classList.add("rg-spr-loaded");
+            if (el !== this.interactIconEl || this.interactBtnEl.dataset.chaosRift !== "true") {
+              el.classList.add("rg-spr-loaded");
+            }
           }
         }
       },
@@ -410,6 +420,16 @@ export class TouchControlsController {
           for (const el of this.resourceIconEls) {
             el.classList.add("rg-spr-loaded");
           }
+        }
+      },
+    );
+
+    this.unwatchChaosRiftSheet = preloader.watch(
+      UI_SPRITE_SHEETS.chaosRiftProp.relativePath,
+      (ok) => {
+        this.chaosRiftLoaded = ok;
+        if (ok && this.interactBtnEl.dataset.chaosRift === "true") {
+          this.interactIconEl.classList.add("rg-spr-loaded");
         }
       },
     );
@@ -506,6 +526,7 @@ export class TouchControlsController {
 
     this.unwatchMobileSheet();
     this.unwatchResourceSheet();
+    this.unwatchChaosRiftSheet();
     if (this.unwatchActiveItemSprite) {
       this.unwatchActiveItemSprite();
       this.unwatchActiveItemSprite = null;
@@ -921,17 +942,29 @@ export class TouchControlsController {
     if (!hint) {
       this.interactBtnEl.dataset.available = "false";
       this.interactBtnEl.dataset.kind = "";
+      this.interactBtnEl.dataset.chaosRift = "false";
       this.interactBtnEl.setAttribute("aria-hidden", "true");
       this.interactBtnEl.setAttribute("aria-disabled", "true");
       return;
     }
 
+    const isChaosRift = hint.kind === "chaos_rift";
     const label = formatInteractLabel(hint);
     this.interactBtnEl.dataset.available = "true";
     this.interactBtnEl.dataset.kind = hint.kind;
+    this.interactBtnEl.dataset.chaosRift = isChaosRift ? "true" : "false";
     this.interactBtnEl.setAttribute("aria-hidden", "false");
     this.interactBtnEl.setAttribute("aria-disabled", "false");
     this.interactBtnEl.setAttribute("aria-label", label);
     this.interactLabelEl.textContent = label;
+    if (isChaosRift) {
+      applySpriteSlice(this.interactIconEl, UI_SPRITE_SHEETS.chaosRiftProp, 0, 0);
+      this.interactFallbackEl.textContent = "裂";
+      this.interactIconEl.classList.toggle("rg-spr-loaded", this.chaosRiftLoaded);
+    } else {
+      applySpriteSlice(this.interactIconEl, UI_SPRITE_SHEETS.ornaments, 12, 0);
+      this.interactFallbackEl.textContent = "印";
+      this.interactIconEl.classList.toggle("rg-spr-loaded", this.ornamentsLoaded);
+    }
   }
 }

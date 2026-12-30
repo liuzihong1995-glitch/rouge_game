@@ -41,6 +41,8 @@
     "ach_codex_weapons": { "row": 0, "startCol": 22, "frameCount": 1, "fps": 1, "loop": false },
     "ach_codex_bestiary": { "row": 0, "startCol": 23, "frameCount": 1, "fps": 1, "loop": false },
     "ach_codex_grandmaster": { "row": 0, "startCol": 24, "frameCount": 1, "fps": 1, "loop": false },
-    "ach_training_dps_peak": { "row": 0, "startCol": 25, "frameCount": 1, "fps": 1, "loop": false }
+    "ach_training_dps_peak": { "row": 0, "startCol": 25, "frameCount": 1, "fps": 1, "loop": false },
+    "ach_true_ending_clear": { "row": 0, "startCol": 26, "frameCount": 1, "fps": 1, "loop": false },
+    "ach_chaos_boss_flawless": { "row": 0, "startCol": 27, "frameCount": 1, "fps": 1, "loop": false }
   }
 }
