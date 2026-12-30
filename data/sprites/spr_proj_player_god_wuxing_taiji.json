@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_god_wuxing_taiji",
+  "imagePath": "sprites/projectiles/proj_player_god_wuxing_taiji.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 16,
+  "frameHeightPx": 16,
+  "anchor": { "x": 8, "y": 8 },
+  "element": "metal",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#FFFDF0",
+    "outlineColor": "#F5D042",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

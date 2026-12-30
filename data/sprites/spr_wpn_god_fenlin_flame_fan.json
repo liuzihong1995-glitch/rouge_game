@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_god_fenlin_flame_fan",
+  "imagePath": "sprites/weapons/wpn_god_fenlin_flame_fan.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 26,
+  "frameHeightPx": 18,
+  "anchor": { "x": 5, "y": 9 },
+  "element": "fire",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#FB7128",
+    "outlineColor": "#F5D042",
+    "widthPx": 20,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 16, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

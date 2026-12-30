@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_god_molten_dragon",
+  "imagePath": "sprites/projectiles/proj_player_god_molten_dragon.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 14,
+  "anchor": { "x": 12, "y": 7 },
+  "element": "earth",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "capsule",
+    "fillColor": "#FFF4DE",
+    "outlineColor": "#EA580C",
+    "widthPx": 20,
+    "heightPx": 12
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

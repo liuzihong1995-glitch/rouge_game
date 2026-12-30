@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_god_taiyi_frost",
+  "imagePath": "sprites/projectiles/proj_player_god_taiyi_frost.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 22,
+  "frameHeightPx": 10,
+  "anchor": { "x": 11, "y": 5 },
+  "element": "metal",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#E8F8FF",
+    "outlineColor": "#F5D042",
+    "widthPx": 18,
+    "heightPx": 8
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.6.0",
+  "id": "weapon-fusions",
+  "recipes": [
+    {
+      "id": "fusion_taiyi_frost_sword",
+      "name": "太乙冰魄融合",
+      "resultWeaponId": "wpn_god_taiyi_frost_sword",
+      "ingredientWeaponIds": [
+        "wpn_qingfeng_sword",
+        "wpn_guishui_staff"
+      ],
+      "primaryElement": "metal",
+      "secondaryElement": "water",
+      "costCoins": 80,
+      "description": "以青锋灵剑合癸水玄霜杖，铸就金水双绝「太乙冰魄神剑」：双道穿透玄霜金芒自带水副元素，单兵高频自触发「寒锋」减速破甲爆发，继承最高词条且灵力无限。",
+      "preserveAffixes": true,
+      "spriteId": "spr_wpn_god_taiyi_frost_sword",
+      "reactionId": "react_hanfeng"
+    },
+    {
+      "id": "fusion_fenlin_flame_fan",
+      "name": "焚天青莲融合",
+      "resultWeaponId": "wpn_god_fenlin_flame_fan",
+      "ingredientWeaponIds": [
+        "wpn_lihuo_fan",
+        "wpn_qingmu_vine_staff"
+      ],
+      "primaryElement": "fire",
+      "secondaryElement": "wood",
+      "costCoins": 85,
+      "description": "以离火扇合青木缠藤杖，铸就火木双绝「焚天青莲宝扇」：挥扇齐吐七道青莲赤炎弹，先天自带木副元素，瞬间引爆满屏「焚林」连锁烈焰，继承原材料最高淬炼词条。",
+      "preserveAffixes": true,
+      "spriteId": "spr_wpn_god_fenlin_flame_fan",
+      "reactionId": "react_fenlin"
+    },
+    {
+      "id": "fusion_molten_dragon_cannon",
+      "name": "熔岩镇岳融合",
+      "resultWeaponId": "wpn_god_molten_dragon_cannon",
+      "ingredientWeaponIds": [
+        "wpn_houtu_bell",
+        "wpn_yanlong_spear"
+      ],
+      "primaryElement": "earth",
+      "secondaryElement": "fire",
+      "costCoins": 95,
+      "description": "以厚土玄灵钟合炎龙穿透枪，铸就土火双绝「熔岩镇岳龙炮」：重型穿透炎岩龙弹自带火副元素，命中即自触发「熔岩」焦土池，调息换弹震散贴身妖弹且灵力无限。",
+      "preserveAffixes": true,
+      "spriteId": "spr_wpn_god_molten_dragon_cannon",
+      "reactionId": "react_rongyan"
+    },
+    {
+      "id": "fusion_lingze_jade_needle",
+      "name": "灵泽生生融合",
+      "resultWeaponId": "wpn_god_lingze_jade_needle",
+      "ingredientWeaponIds": [
+        "wpn_cuishui_needle",
+        "wpn_qingmu_vine_staff"
+      ],
+      "primaryElement": "water",
+      "secondaryElement": "wood",
+      "costCoins": 80,
+      "description": "以翠水连珠针合青木缠藤杖，铸就水木双绝「灵泽生生天针」：极速双连青水追踪天针自带木副元素，高频自触发「灵泽」定身回春，继承词条且灵力无限续航。",
+      "preserveAffixes": true,
+      "spriteId": "spr_wpn_god_lingze_jade_needle",
+      "reactionId": "react_lingze"
+    },
+    {
+      "id": "fusion_wuxing_taiji_blade",
+      "name": "太极镇岳融合",
+      "resultWeaponId": "wpn_god_wuxing_taiji_blade",
+      "ingredientWeaponIds": [
+        "wpn_taiji_disc",
+        "wpn_houtu_bell"
+      ],
+      "primaryElement": "metal",
+      "secondaryElement": "earth",
+      "costCoins": 90,
+      "description": "以太极反剑阵盘合厚土玄灵钟，铸就金土双绝「太极镇岳浑天盘」：齐射三道折返追踪金土剑轮自带土副元素，高频自触发「镇岳」重岳击退凝罡，调息清弹且灵力无限。",
+      "preserveAffixes": true,
+      "spriteId": "spr_wpn_god_wuxing_taiji_blade",
+      "reactionId": "react_zhenyue"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import type {
   AcquiredCultivationArtSnapshot,
   ActiveItemSnapshot,
+  ActivePetHudSnapshot,
   BossHudSnapshot,
   CultivationProgressSnapshot,
   CultivationRealmId,
@@ -8,6 +9,7 @@ import type {
   GameUiHandle,
   GenerationLinkSnapshot,
   HudStateSnapshot,
+  PetStage,
   ReactionBadgeSnapshot,
   RunMode,
   SynergyBadgeSnapshot,
@@ -26,6 +28,7 @@ import {
   CULTIVATION_REALM_META,
   formatBossPhaseLabel,
   formatFloorHeaderLabel,
+  PET_STAGE_META,
   resolveReactionVisual,
   WUXING_THEMES,
 } from "./constants.js";
@@ -41,6 +44,7 @@ import {
   HudSpritePreloader,
   resolveAnomalyIcon,
   resolveCultivationArtIcon,
+  resolvePetSprite,
   resolveSpriteDescriptor,
   UI_SPRITE_SHEETS,
 } from "./sprites.js";
@@ -249,6 +253,32 @@ export class GameHudController implements GameUiHandle {
   private lastActiveSpriteId = "";
   private lastActiveReady: boolean | null = null;
   private lastActiveCdPct = -1;
+
+  // 2b. Bottom-Left Active Companion Pet Micro-Card (V13-UI-01)
+  private readonly petPanelEl: HTMLElement;
+  private readonly petAvatarEl: HTMLSpanElement;
+  private readonly petAvatarFallbackEl: HTMLSpanElement;
+  private readonly petNameEl: HTMLSpanElement;
+  private readonly petStageBadgeEl: HTMLSpanElement;
+  private readonly petSynergyBadgeEl: HTMLSpanElement;
+  private readonly petExpFillEl: HTMLDivElement;
+  private readonly petExpTextEl: HTMLSpanElement;
+  private readonly petCdFillEl: HTMLDivElement;
+  private readonly petCdTextEl: HTMLSpanElement;
+  private unwatchPetSprite: (() => void) | null = null;
+
+  private lastPetVisible: boolean | null = null;
+  private lastPetId = "";
+  private lastPetName = "";
+  private lastPetElement: WuXingElement | null = null;
+  private lastPetStage: PetStage | null = null;
+  private lastPetStageName = "";
+  private lastPetSpriteKey = "";
+  private lastPetExp = -1;
+  private lastPetNextExp = -1;
+  private lastPetIsMax: boolean | null = null;
+  private lastPetCdPct = -1;
+  private lastPetSynergy: boolean | null = null;
 
   // 3. Bottom-Right Weapon Bar
   private readonly weaponsBarEl: HTMLDivElement;
@@ -602,7 +632,86 @@ export class GameHudController implements GameUiHandle {
     activeInfo.append(activeTitleRow, activeCdTrack);
     this.activePanelEl.append(activeIconBox, activeInfo);
 
-    bottomLeft.append(this.reactionsListEl, this.activePanelEl);
+    // V13-UI-01: Active Companion Pet Micro-Card (compact, pointer-events: none, touch-safe)
+    this.petPanelEl = this.doc.createElement("section");
+    this.petPanelEl.className = "rg-panel rg-pet-hud-card";
+    this.petPanelEl.dataset.visible = "false";
+    this.petPanelEl.dataset.stage = "1";
+    this.petPanelEl.dataset.synergy = "false";
+    this.petPanelEl.dataset.ready = "false";
+    this.petPanelEl.setAttribute("aria-label", "随行五行灵宠状态");
+    attachCorners(this.petPanelEl);
+
+    const petAvatarBox = this.doc.createElement("div");
+    petAvatarBox.className = "rg-pet-hud-avatar-box";
+
+    this.petAvatarEl = this.doc.createElement("span");
+    this.petAvatarEl.className = "rg-spr rg-pet-hud-avatar";
+    this.petAvatarFallbackEl = this.doc.createElement("span");
+    this.petAvatarFallbackEl.className = "rg-spr-fallback";
+    this.petAvatarFallbackEl.textContent = "宠";
+    this.petAvatarEl.appendChild(this.petAvatarFallbackEl);
+    petAvatarBox.appendChild(this.petAvatarEl);
+
+    const petInfo = this.doc.createElement("div");
+    petInfo.className = "rg-pet-hud-info";
+
+    const petTitleRow = this.doc.createElement("div");
+    petTitleRow.className = "rg-pet-hud-title-row";
+
+    this.petNameEl = this.doc.createElement("span");
+    this.petNameEl.className = "rg-pet-hud-name";
+    this.petNameEl.textContent = "灵宠";
+
+    this.petStageBadgeEl = this.doc.createElement("span");
+    this.petStageBadgeEl.className = "rg-pet-hud-stage";
+    this.petStageBadgeEl.textContent = "幼灵";
+
+    this.petSynergyBadgeEl = this.doc.createElement("span");
+    this.petSynergyBadgeEl.className = "rg-pet-hud-synergy";
+    this.petSynergyBadgeEl.dataset.active = "false";
+    this.petSynergyBadgeEl.textContent = "羁绊";
+
+    petTitleRow.append(this.petNameEl, this.petStageBadgeEl, this.petSynergyBadgeEl);
+
+    const petBarsCol = this.doc.createElement("div");
+    petBarsCol.className = "rg-pet-hud-bars";
+
+    const petExpRow = this.doc.createElement("div");
+    petExpRow.className = "rg-pet-hud-meter-row";
+
+    const petExpTrack = this.doc.createElement("div");
+    petExpTrack.className = "rg-pet-hud-exp-track";
+    this.petExpFillEl = this.doc.createElement("div");
+    this.petExpFillEl.className = "rg-pet-hud-exp-fill";
+    petExpTrack.appendChild(this.petExpFillEl);
+
+    this.petExpTextEl = this.doc.createElement("span");
+    this.petExpTextEl.className = "rg-pet-hud-meter-text rg-pet-hud-exp-text";
+    this.petExpTextEl.textContent = "0/120";
+
+    petExpRow.append(petExpTrack, this.petExpTextEl);
+
+    const petCdRow = this.doc.createElement("div");
+    petCdRow.className = "rg-pet-hud-meter-row";
+
+    const petCdTrack = this.doc.createElement("div");
+    petCdTrack.className = "rg-pet-hud-cd-track";
+    this.petCdFillEl = this.doc.createElement("div");
+    this.petCdFillEl.className = "rg-pet-hud-cd-fill";
+    petCdTrack.appendChild(this.petCdFillEl);
+
+    this.petCdTextEl = this.doc.createElement("span");
+    this.petCdTextEl.className = "rg-pet-hud-meter-text rg-pet-hud-cd-text";
+    this.petCdTextEl.textContent = "0%";
+
+    petCdRow.append(petCdTrack, this.petCdTextEl);
+
+    petBarsCol.append(petExpRow, petCdRow);
+    petInfo.append(petTitleRow, petBarsCol);
+    this.petPanelEl.append(petAvatarBox, petInfo);
+
+    bottomLeft.append(this.reactionsListEl, this.petPanelEl, this.activePanelEl);
 
     // ==================== 3. Bottom-Right Weapon Bar ====================
     const bottomRight = this.doc.createElement("div");
@@ -1141,6 +1250,7 @@ export class GameHudController implements GameUiHandle {
     this.updateCultivatorStatus(snapshot);
     this.updateCultivation(snapshot.cultivation ?? null);
     this.updateSynergies(snapshot.activeSynergies ?? []);
+    this.updateActivePet(snapshot.activePet ?? null);
     this.updateActiveItem(snapshot.activeItem);
     this.updateReactions(snapshot.activeReactions);
     this.updateWeapons(snapshot.weapons);
@@ -1198,6 +1308,11 @@ export class GameHudController implements GameUiHandle {
     if (this.unwatchActiveSprite) {
       this.unwatchActiveSprite();
       this.unwatchActiveSprite = null;
+    }
+
+    if (this.unwatchPetSprite) {
+      this.unwatchPetSprite();
+      this.unwatchPetSprite = null;
     }
 
     for (const slot of this.weaponPool) {
@@ -1918,6 +2033,115 @@ export class GameHudController implements GameUiHandle {
       this.activePanelEl.dataset.ready = activeItem.ready ? "true" : "false";
       this.activeCdFillEl.style.width = `${activeItem.ready ? 100 : cdPct}%`;
       this.activeStatusEl.textContent = activeItem.ready ? "已就绪" : `${cdPct}%`;
+    }
+  }
+
+  private updateActivePet(pet: ActivePetHudSnapshot | null): void {
+    const visible = pet !== null;
+    if (visible !== this.lastPetVisible) {
+      this.lastPetVisible = visible;
+      this.petPanelEl.dataset.visible = visible ? "true" : "false";
+    }
+    if (!pet) {
+      return;
+    }
+
+    if (pet.id !== this.lastPetId) {
+      this.lastPetId = pet.id;
+      this.petPanelEl.dataset.petId = pet.id;
+    }
+
+    if (pet.name !== this.lastPetName) {
+      this.lastPetName = pet.name;
+      this.petNameEl.textContent = pet.name;
+      this.petAvatarFallbackEl.textContent =
+        pet.name.length > 0 ? pet.name.slice(0, 1) : "宠";
+    }
+
+    if (pet.element !== this.lastPetElement) {
+      this.lastPetElement = pet.element;
+      const theme = WUXING_THEMES[pet.element];
+      this.petPanelEl.dataset.element = pet.element;
+      this.petPanelEl.style.setProperty("--rg-el-outline", theme.outlineColor);
+      this.petPanelEl.style.setProperty("--rg-el-dark", theme.darkColor);
+    }
+
+    if (pet.stage !== this.lastPetStage || pet.stageName !== this.lastPetStageName) {
+      this.lastPetStage = pet.stage;
+      this.lastPetStageName = pet.stageName;
+      const stageMeta = PET_STAGE_META[pet.stage];
+      this.petPanelEl.dataset.stage = String(pet.stage);
+      this.petStageBadgeEl.style.setProperty("--rg-pet-stage-border", stageMeta.borderColor);
+      this.petStageBadgeEl.style.setProperty("--rg-pet-stage-bg", stageMeta.badgeBg);
+      this.petStageBadgeEl.style.setProperty("--rg-pet-stage-text", stageMeta.textColor);
+      const cleanStageName = pet.stageName.trim();
+      this.petStageBadgeEl.textContent =
+        cleanStageName.length > 0 && cleanStageName !== stageMeta.tierLabel
+          ? `${stageMeta.tierLabel} · ${cleanStageName}`
+          : stageMeta.tierLabel;
+    }
+
+    // Switch pet avatar sprite row dynamically with evolution stage (1 -> row 0, 2 -> row 1, 3 -> row 2)
+    const spriteKey = `${pet.spriteId}|${pet.stage}`;
+    if (spriteKey !== this.lastPetSpriteKey) {
+      this.lastPetSpriteKey = spriteKey;
+      if (this.unwatchPetSprite) {
+        this.unwatchPetSprite();
+        this.unwatchPetSprite = null;
+      }
+      this.petAvatarEl.classList.remove("rg-spr-loaded");
+      const slice = resolvePetSprite(pet.spriteId || `spr_${pet.id}`, pet.stage);
+      if (slice) {
+        applySpriteSlice(this.petAvatarEl, slice.sheet, slice.col, slice.row);
+        this.unwatchPetSprite = this.preloader.watch(slice.sheet.relativePath, (ok) => {
+          if (ok && this.lastPetSpriteKey === spriteKey && !this.unmounted) {
+            this.petAvatarEl.classList.add("rg-spr-loaded");
+          }
+        });
+      } else {
+        this.petAvatarEl.style.backgroundImage = "";
+      }
+    }
+
+    const safeExp = Math.max(0, Math.floor(Number.isFinite(pet.exp) ? pet.exp : 0));
+    const safeNext = Math.max(
+      0,
+      Math.floor(Number.isFinite(pet.nextStageExp) ? pet.nextStageExp : 0),
+    );
+    const isMax = Boolean(pet.isMaxStage);
+    if (
+      safeExp !== this.lastPetExp ||
+      safeNext !== this.lastPetNextExp ||
+      isMax !== this.lastPetIsMax
+    ) {
+      this.lastPetExp = safeExp;
+      this.lastPetNextExp = safeNext;
+      this.lastPetIsMax = isMax;
+      this.petPanelEl.dataset.maxStage = isMax ? "true" : "false";
+      const expPct = isMax
+        ? 100
+        : safeNext > 0
+          ? Math.round(clamp01(safeExp / safeNext) * 100)
+          : 0;
+      this.petExpFillEl.style.width = `${expPct}%`;
+      this.petExpTextEl.textContent = isMax ? "圣兽圆满" : `${safeExp}/${safeNext}`;
+    }
+
+    const cdPct = Math.round(clamp01(pet.abilityCooldown01) * 100);
+    if (cdPct !== this.lastPetCdPct) {
+      this.lastPetCdPct = cdPct;
+      const ready = cdPct >= 100;
+      this.petPanelEl.dataset.ready = ready ? "true" : "false";
+      this.petCdFillEl.style.width = `${cdPct}%`;
+      this.petCdTextEl.textContent = ready ? "特技就绪" : `${cdPct}%`;
+    }
+
+    const synergy = Boolean(pet.synergyActive);
+    if (synergy !== this.lastPetSynergy) {
+      this.lastPetSynergy = synergy;
+      this.petPanelEl.dataset.synergy = synergy ? "true" : "false";
+      this.petSynergyBadgeEl.dataset.active = synergy ? "true" : "false";
+      this.petSynergyBadgeEl.textContent = synergy ? "羁绊共鸣" : "";
     }
   }
 

@@ -1,6 +1,6 @@
-# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.5.1 1.2.0 Sprint 2 扩充版）
+# 五行修仙像素美术与弹幕可读性规范（`docs/art-spec.md` · v1.6.0 1.3.0 五行灵宠与金品神兵扩充版）
 
-> 本文档为 `rouge_game` 1.2.0 Sprint 2（**v1.5.1 隐藏第 4 层「太初混沌渊」虚空紫金瓦片、太初混沌裂隙、终极隐藏 Boss「太初混沌古尊」、混沌敌弹、太初混沌道果与真结局成就紫金勋章像素资产基线**，向上兼容 v1.5 Sprint 1、v1.4 Sprint 2、v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.2-roadmap.md`、`docs/v1.2-s1-contract.md`、`docs/v1.2-s2-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
+> 本文档为 `rouge_game` 1.3.0（**v1.6.0 五行灵宠三阶进化图集、5 件金品绝世双元素神兵、5 种高对比双元素我方神兵弹幕与 2 枚 1.3.0 成就灿金勋章扩展基线**，向上兼容 v1.5.1 隐藏第 4 层、v1.5 Sprint 1、v1.4 Sprint 2、v1.3 Sprint 1、v1.2 P3-B 与 v1.1 MVP）像素美术、视觉可读性、分离式古风法器锚点坐标系与 PNG 资产导出的统一规范，严格对齐 `README.md`、`docs/architecture.md`、`docs/v1.3-contract.md` 与 `docs/schemas/sprite-manifest.schema.json`（`schemaVersion: "1.1.0"`）。
 
 ---
 
@@ -94,7 +94,7 @@
   $$P_{\text{muzzle}} = P_{\text{mount}} + R(\theta)\cdot\begin{pmatrix} m_x \\ s \cdot m_y \end{pmatrix},\quad s = \begin{cases} 1 & \cos\theta \ge 0 \\ -1 & \cos\theta < 0 \end{cases}$$
 - **后坐力回缩（`recoil.kickPx`）**：施放瞬间法器沿 $-\vec{d}(\theta)$ 方向短暂回缩 `kickPx` 像素并在 60~100ms 内线性回弹。
 
-### 3.3 纯古风法器锚点清单（MVP 3 件 + P3-B 新增 6 件，共 9 件）
+### 3.3 纯古风法器锚点清单（MVP 3 件 + P3-B 新增 6 件 + 1.3.0 金品绝世神兵 5 件，共 14 件）
 
 | 法器 ID | 法器名称（五行 · 形态 · 机制） | 帧尺寸 (`W×H`) | `gripAnchor` / `anchor` | `muzzleOffset` | 朝向说明 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -107,6 +107,11 @@
 | `wpn_yanlong_spear` | 炎龙穿透枪（火 · `flying_sword` · `precision`） | `32×12` | `(7, 6)` | `(+23, 0)` | 绛铁长枪杆在左、炎龙枪锋朝右贯刺 |
 | `wpn_qingmu_vine_staff` | 青木缠藤杖（木 · `staff` · `beam`） | `30×12` | `(6, 6)` | `(+22, 0)` | 古木藤柄在左、翡翠灵核杖首朝右引束 |
 | `wpn_taiji_disc` | 太极反剑阵盘（金 · `formation_disc` · `gimmick`） | `22×22` | `(6, 11)` | `(+14, 0)` | 八卦握环偏左、旋转太极剑芒朝右吐剑 |
+| `wpn_god_taiyi_frost_sword` | 太乙冰魄神剑（金+水 · 金品 `flying_sword` · `rapid`） | `32×14` | `(6, 7)` | `(+23, 0)` | 鎏金羽翼剑格在左、灿金玄霜神锋向右伸展 |
+| `wpn_god_fenlin_flame_fan` | 焚天青莲宝扇（火+木 · 金品 `fan` · `spread`） | `26×18` | `(5, 9)` | `(+18, 0)` | 鎏金扇轴在左、赤炎青莲扇面朝右盛放 |
+| `wpn_god_molten_dragon_cannon` | 熔岩镇岳龙炮（土+火 · 金品 `bell` · `precision`） | `32×16` | `(7, 8)` | `(+22, 0)` | 玄岩炮尾在左、鎏金龙头炮口朝右怒张 |
+| `wpn_god_lingze_jade_needle` | 灵泽生生天针（水+木 · 金品 `spirit_bow` · `rapid`） | `28×18` | `(6, 9)` | `(+19, 0)` | 碧玉鎏金弓臂在左、寒霜青玉天针向右搭弦 |
+| `wpn_god_wuxing_taiji_blade` | 太极镇岳浑天盘（金+土 · 金品 `formation_disc` · `gimmick`） | `24×24` | `(7, 12)` | `(+15, 0)` | 八卦握环在左、灿金玄土太极剑盘朝右吐芒 |
 
 ---
 
@@ -151,7 +156,8 @@
 assets/
 └── sprites/
     ├── characters/     # 修士角色精灵表（如 char_metal_sword.png）
-    ├── weapons/        # 分离式古风法器精灵表（如 wpn_qingfeng_sword.png）
+    ├── pets/           # 1.3.0 五行灵宠三阶进化精灵表（pet_metal_sword_spirit.png 等，96×72 = 4×3 幼灵/灵兽/圣兽）
+    ├── weapons/        # 分离式古风法器与金品神兵精灵表（如 wpn_qingfeng_sword.png、wpn_god_taiyi_frost_sword.png）
     ├── projectiles/    # 我方五行灵弹与敌方暖框妖弹（如 proj_player_metal.png、proj_enemy_wood.png）
     ├── enemies/        # 常规妖傀与镇殿 Boss 精灵表（如 enemy_wood_puppet.png、boss_chisha_demon.png）
     ├── vfx/            # 施法灵芒与五大双元素反应特效（如 vfx_muzzle_metal.png、vfx_react_fenlin.png）
@@ -319,7 +325,47 @@ assets/
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `spr_ui_npcs_and_achievements` | `sprites/ui/ui_npcs_and_achievements.png` | `448×16` | `16×16` | `ui` | **原 0~25 列逐像素保留不变**<br>**2 项终极隐藏成就紫金勋章（26~27）**：`26: ach_true_ending_clear`（破界成圣 — 紫金天冠破界圣印）、`27: ach_chaos_boss_flawless`（混沌无伤 — 紫金无瑕道果盾徽） |
 
-### 5.9 与 `data/sprites/spr_<name>.json` 的强一致校验约定
+### 5.9 1.3.0 五行灵宠与金品神兵新增像素资产总表（V13-ART-01 · 新增 15 张 + 向后兼容扩展 1 张，全库共 120 张）
+
+> 全部新增与扩展图集均为 **32-bit RGBA PNG（Color Type 6）**，透明背景、硬边像素无抗锯齿、1px 深墨 `#0F121A` 外描边；5 只五行灵宠独立图集位于 `assets/sprites/pets/`（不破坏旧法宝 `item_fire_crow_seal` 引用的 `spr_pet_fire_crow`），每张严格采用 `4×3`（`96×72`）三行进化排布（Row 0 幼灵 / Row 1 灵兽 / Row 2 圣兽）；5 件金品绝世神兵采用仙品灿金流光（`#F5D042`/`#FEF08A`/`#FFFDF0`）与双元素配色，其 `anchor` 与 `data/weapons/wpn_god_*.json` 的 `gripAnchor` 100% 数值一致；5 种双元素神兵我方弹幕严格遵循 `player_projectile` 规范（绝不使用敌弹危险红框 `#FF3B30`/`#FF2D20`）；`ui_npcs_and_achievements.png` 前 28 列（`448×16`）保持逐像素零改动，末尾增量追加第 28~29 列（共 30 列 = `480×16`）。
+
+#### 1. 5 只全角色通用五行灵宠三阶进化图集（`assets/sprites/pets/` · 5 张，均为 `96×72` / `24×24` `4×3`）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 三行外观进化排布（`row 0` 幼灵 / `row 1` 灵兽 / `row 2` 圣兽，每行 4 帧） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_pet_metal_sword_spirit` | `sprites/pets/pet_metal_sword_spirit.png` | `96×72` | `24×24` | `actor` | Row 0 **庚金幼灵**（悬空迷你金芒飞剑 + 剑穗）；Row 1 **庚金剑兽**（双副剑伴飞翼化剑灵）；Row 2 **庚金剑圣**（四剑灿金光轮护体 + 仙冠圣剑） |
+| `spr_pet_wood_vine_sprite` | `sprites/pets/pet_wood_vine_sprite.png` | `96×72` | `24×24` | `actor` | Row 0 **青木芽灵**（萌态双叶翡翠芽灵）；Row 1 **翠藤灵兽**（盘绕灵藤与金花角冠）；Row 2 **青莲圣灵**（鎏金青莲宝座 + 碧玉光环圣灵） |
+| `spr_pet_water_frost_turtle` | `sprites/pets/pet_water_frost_turtle.png` | `96×72` | `24×24` | `actor` | Row 0 **玄水幼龟**（冰蓝圆甲幼龟）；Row 1 **寒渊灵龟**（冰棱背棘 + 符文玄甲）；Row 2 **玄冥圣龟**（鎏金八卦寒甲 + 冰晶光轮圣龟） |
+| `spr_pet_fire_spirit_crow` | `sprites/pets/pet_fire_spirit_crow.png` | `96×72` | `24×24` | `actor` | Row 0 **离火雏鸦**（赤焰绒球火鸦雏鸟）；Row 1 **赤焰灵鸦**（展翼流焰赤鸦 + 额间火冠）；Row 2 **金乌圣鸦**（烈日金轮护体三足金乌） |
+| `spr_pet_earth_stone_golem` | `sprites/pets/pet_earth_stone_golem.png` | `96×72` | `24×24` | `actor` | Row 0 **厚土幼傀**（浮空岩块萌态石傀）；Row 1 **玄岩灵傀**（琥珀灵核 + 重型浮空岩拳）；Row 2 **镇岳圣傀**（鎏金岳冠 + 环绕符石巨拳圣傀） |
+
+#### 2. 5 件金品双元素绝世神兵图集（`assets/sprites/weapons/` · 5 张，均为 `4×2`：`idle`(2)+`cast`(2) / `reload`(4)）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `anchor` (= `gripAnchor`) | 双元素灿金色板要点 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_wpn_god_taiyi_frost_sword` | `sprites/weapons/wpn_god_taiyi_frost_sword.png` | `128×28` | `32×14` | `(6, 7)` | 金 `#F5D042`/`#FFFDF0` + 水 `#38BDF8`/`#E8F8FF` 冰魄剑脊与鎏金羽翼护手 |
+| `spr_wpn_god_fenlin_flame_fan` | `sprites/weapons/wpn_god_fenlin_flame_fan.png` | `104×36` | `26×18` | `(5, 9)` | 火 `#FB7128`/`#FFF0E5` + 木 `#34D399` 青莲芯 + 鎏金扇骨 `#F5D042` |
+| `spr_wpn_god_molten_dragon_cannon` | `sprites/weapons/wpn_god_molten_dragon_cannon.png` | `128×32` | `32×16` | `(7, 8)` | 土 `#D99B38`/`#A16207` + 火 `#FB7128`/`#FFF0E5` 熔岩炮膛 + 鎏金龙首 `#F5D042` |
+| `spr_wpn_god_lingze_jade_needle` | `sprites/weapons/wpn_god_lingze_jade_needle.png` | `112×36` | `28×18` | `(6, 9)` | 水 `#38BDF8`/`#E8F8FF` + 木 `#34D399` 碧玉弓臂 + 鎏金弓梢 `#F5D042` |
+| `spr_wpn_god_wuxing_taiji_blade` | `sprites/weapons/wpn_god_wuxing_taiji_blade.png` | `96×48` | `24×24` | `(7, 12)` | 金 `#F5D042`/`#FFFDF0` + 土 `#D99B38`/`#854D0E` 旋转阴阳浑天剑盘 |
+
+#### 3. 5 种双元素绝世神兵我方弹幕图集（`assets/sprites/projectiles/` · 5 张，均为 `2×1` `fly` 脉动动画）
+
+| 清单 ID | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 高对比双元素编码说明（严禁敌弹红框） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_proj_player_god_taiyi_frost` | `sprites/projectiles/proj_player_god_taiyi_frost.png` | `44×10` | `22×10` | `player_projectile` | 金水寒锋神剑芒：`#F5D042` 灿金弧刃 + `#38BDF8` 冰蓝内晕 + `#E8F8FF`/`#FFFFFF` 锋核 |
+| `spr_proj_player_god_fenlin_flame` | `sprites/projectiles/proj_player_god_fenlin_flame.png` | `36×12` | `18×12` | `player_projectile` | 火木青莲炎瓣：`#FB7128` 烈焰外缘 + `#F5D042` 金边 + `#34D399` 青莲芯 + `#FFF0E5` 核 |
+| `spr_proj_player_god_molten_dragon` | `sprites/projectiles/proj_player_god_molten_dragon.png` | `48×14` | `24×14` | `player_projectile` | 土火熔岩龙弹：`#EA580C` 熔岩尾焰 + `#D99B38` 重岩壳 + `#F5D042` 金纹 + `#FFF4DE` 核 |
+| `spr_proj_player_god_lingze_needle` | `sprites/projectiles/proj_player_god_lingze_needle.png` | `36×10` | `18×10` | `player_projectile` | 水木灵泽天针：`#38BDF8` 霜蓝尾流 + `#34D399` 碧玉针身 + `#E8FFF1`/`#FFFDF0` 锐尖 |
+| `spr_proj_player_god_wuxing_taiji` | `sprites/projectiles/proj_player_god_wuxing_taiji.png` | `32×16` | `16×16` | `player_projectile` | 金土浑天剑轮：`#F5D042` 灿金锯轮 + `#D99B38`/`#854D0E` 旋转阴阳鱼 + `#FFFDF0` 亮核 |
+
+#### 4. 向后兼容扩展成就勋章图集（`assets/sprites/ui/` · 扩展 1 张至 `480×16`）
+
+| 清单 ID (`data/sprites/`) | PNG 路径 (`assets/`) | 图集尺寸 (`W×H`) | 单帧尺寸 | `paletteLayer` | 增量扩展帧序列映射（保留原 `0..27` 列逐像素不变，追加 `28..29` 列，共 30 帧） |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `spr_ui_npcs_and_achievements` | `sprites/ui/ui_npcs_and_achievements.png` | `480×16` | `16×16` | `ui` | **原 0~27 列逐像素保留不变**<br>**2 项 1.3.0 灿金勋章（28~29）**：`28: ach_pet_saint_stage`（灵宠登圣 — 灿金灵兽光轮圣冠徽章）、`29: ach_god_weapon_fused`（绝世神兵出世 — 灿金双刃交叉双元素宝珠勋章） |
+
+### 5.10 与 `data/sprites/spr_<name>.json` 的强一致校验约定
 1. 文件名（不含 `.json`）必须与内部 `id` 完全一致（例如 `data/sprites/spr_char_metal_sword.json` 内部 `"id": "spr_char_metal_sword"`）。
 2. `schemaVersion` 必须固定为 `"1.1.0"`，`gridSizePx` 必须固定为 `24`。
 3. `imagePath` 拼接 `assets/` 后必须在仓库中真实存在且为 RGBA PNG，且实际像素尺寸 `width >= (startCol + frameCount) * frameWidthPx`、`height >= (row + 1) * frameHeightPx`（精确等于网格行列总宽高）。

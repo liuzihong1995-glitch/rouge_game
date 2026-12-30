@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_god_lingze_needle",
+  "faction": "player",
+  "element": "water",
+  "applyElementStatus": {
+    "element": "water",
+    "durationMs": 4500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_god_lingze_needle",
+  "speedPxPerSec": 500,
+  "radiusPx": 4.5,
+  "damage": 13,
+  "lifetimeMs": 1400,
+  "pierceCount": 1,
+  "bounceCount": 0,
+  "homingStrengthDegPerSec": 110,
+  "knockbackPxPerSec": 45,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 1,
+  "canDetectSecretWall": true,
+  "coreColor": "#E8FFF1",
+  "outlineColor": "#38BDF8",
+  "statusEffect": {
+    "type": "poison",
+    "durationMs": 1800,
+    "dps": 6,
+    "slowMultiplier": 0.85
+  }
+}

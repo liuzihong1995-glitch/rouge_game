@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_wpn_god_wuxing_taiji_blade",
+  "imagePath": "sprites/weapons/wpn_god_wuxing_taiji_blade.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 24,
+  "anchor": { "x": 7, "y": 12 },
+  "element": "metal",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#F5D042",
+    "outlineColor": "#FFFDF0",
+    "widthPx": 20,
+    "heightPx": 20
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 6, "loop": true },
+    "cast": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 16, "loop": false },
+    "reload": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true }
+  }
+}

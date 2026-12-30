@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_proj_player_god_fenlin_flame",
+  "imagePath": "sprites/projectiles/proj_player_god_fenlin_flame.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 18,
+  "frameHeightPx": 12,
+  "anchor": { "x": 9, "y": 6 },
+  "element": "fire",
+  "paletteLayer": "player_projectile",
+  "fallback": {
+    "shape": "diamond",
+    "fillColor": "#FFF0E5",
+    "outlineColor": "#FB7128",
+    "widthPx": 14,
+    "heightPx": 10
+  },
+  "animations": {
+    "fly": { "row": 0, "startCol": 0, "frameCount": 2, "fps": 12, "loop": true }
+  }
+}

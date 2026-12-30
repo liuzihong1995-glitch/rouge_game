@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_god_molten_dragon_cannon",
+  "name": "熔岩镇岳龙炮",
+  "description": "仙品土火融合绝世龙炮，由厚土玄灵钟与炎龙穿透枪熔炼飞升而成。鎏金玄岩炮口吐出重型穿透熔岩龙弹，高频自触发「熔岩」焦土池，调息换弹可震散贴身妖弹且灵力无限。",
+  "element": "earth",
+  "secondaryElement": "fire",
+  "artifactForm": "bell",
+  "spriteId": "spr_wpn_god_molten_dragon_cannon",
+  "rarity": "gold",
+  "archetype": "precision",
+  "fireMode": "semi",
+  "gripAnchor": {
+    "x": 7,
+    "y": 8
+  },
+  "muzzleOffset": {
+    "x": 22,
+    "y": 0
+  },
+  "projectileId": "proj_player_god_molten_dragon",
+  "infiniteAmmo": true,
+  "magazineSize": 6,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 1050,
+  "fireIntervalMs": 440,
+  "projectilesPerShot": 1,
+  "spreadDeg": 1.5,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 5.4,
+    "knockbackPxPerSec": 75,
+    "spreadIncreaseDeg": 0.4
+  },
+  "screenShake": {
+    "intensityPx": 3.8,
+    "durationMs": 110
+  },
+  "hitstopMs": 32,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#EA580C"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_earth",
+    "durationMs": 54,
+    "color": "#FFF4DE"
+  },
+  "reloadEffect": "clear_bullets",
+  "synergyTags": [
+    "god_weapon",
+    "earth_arts",
+    "fire_arts",
+    "pierce_lance",
+    "armor_guard"
+  ]
+}

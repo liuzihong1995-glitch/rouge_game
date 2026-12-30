@@ -5,6 +5,7 @@ import type {
   CultivationRealmId,
   ForgeOptionKind,
   MetaUnlockCategory,
+  PetStage,
   RoomType,
   RunMode,
   TowerAnomalySeverity,
@@ -719,3 +720,39 @@ export function resolveAchievementCategoryMeta(category: string): AchievementCat
     accentColor: "#F5D042",
   };
 }
+
+export interface PetStageMeta {
+  readonly stage: PetStage;
+  readonly tierLabel: string;
+  readonly shortTier: string;
+  readonly borderColor: string;
+  readonly badgeBg: string;
+  readonly textColor: string;
+}
+
+export const PET_STAGE_META: Readonly<Record<PetStage, PetStageMeta>> = {
+  1: {
+    stage: 1,
+    tierLabel: "幼灵",
+    shortTier: "一阶",
+    borderColor: "#94A3B8",
+    badgeBg: "rgba(30, 41, 59, 0.92)",
+    textColor: "#E2E8F0",
+  },
+  2: {
+    stage: 2,
+    tierLabel: "灵兽",
+    shortTier: "二阶",
+    borderColor: "#38BDF8",
+    badgeBg: "rgba(12, 74, 110, 0.92)",
+    textColor: "#BAE6FD",
+  },
+  3: {
+    stage: 3,
+    tierLabel: "圣兽",
+    shortTier: "三阶",
+    borderColor: "#F5D042",
+    badgeBg: "rgba(113, 63, 18, 0.96)",
+    textColor: "#FEF08A",
+  },
+};

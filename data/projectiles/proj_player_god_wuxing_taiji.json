@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "proj_player_god_wuxing_taiji",
+  "faction": "player",
+  "element": "metal",
+  "applyElementStatus": {
+    "element": "metal",
+    "durationMs": 4500,
+    "stacks": 1
+  },
+  "spriteId": "spr_proj_player_god_wuxing_taiji",
+  "speedPxPerSec": 390,
+  "radiusPx": 6.5,
+  "damage": 20,
+  "lifetimeMs": 1850,
+  "pierceCount": 1,
+  "bounceCount": 3,
+  "homingStrengthDegPerSec": 95,
+  "knockbackPxPerSec": 125,
+  "ignoresCover": false,
+  "tableDurabilityDamage": 2,
+  "canDetectSecretWall": true,
+  "coreColor": "#FFFDF0",
+  "outlineColor": "#F5D042"
+}

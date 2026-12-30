@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "spr_pet_wood_vine_sprite",
+  "imagePath": "sprites/pets/pet_wood_vine_sprite.png",
+  "gridSizePx": 24,
+  "frameWidthPx": 24,
+  "frameHeightPx": 24,
+  "anchor": { "x": 12, "y": 12 },
+  "element": "wood",
+  "paletteLayer": "actor",
+  "fallback": {
+    "shape": "circle",
+    "fillColor": "#34D399",
+    "outlineColor": "#E8FFF1",
+    "widthPx": 14,
+    "heightPx": 14
+  },
+  "animations": {
+    "idle": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true },
+    "fly": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 10, "loop": true },
+    "attack": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 14, "loop": false },
+    "stage1_idle": { "row": 0, "startCol": 0, "frameCount": 4, "fps": 8, "loop": true },
+    "stage1_attack": { "row": 0, "startCol": 2, "frameCount": 2, "fps": 14, "loop": false },
+    "stage2_idle": { "row": 1, "startCol": 0, "frameCount": 4, "fps": 9, "loop": true },
+    "stage2_attack": { "row": 1, "startCol": 2, "frameCount": 2, "fps": 14, "loop": false },
+    "stage3_idle": { "row": 2, "startCol": 0, "frameCount": 4, "fps": 10, "loop": true },
+    "stage3_attack": { "row": 2, "startCol": 2, "frameCount": 2, "fps": 14, "loop": false }
+  }
+}

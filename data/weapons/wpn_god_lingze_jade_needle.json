@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "wpn_god_lingze_jade_needle",
+  "name": "灵泽生生天针",
+  "description": "仙品水木融合绝世灵弓，由翠水连珠针与青木缠藤杖熔炼飞升而成。碧玉灿金弓臂极速双连青水追踪天针，单兵高频自触发「灵泽」定身回春，灵力无限倾泻如雨。",
+  "element": "water",
+  "secondaryElement": "wood",
+  "artifactForm": "spirit_bow",
+  "spriteId": "spr_wpn_god_lingze_jade_needle",
+  "rarity": "gold",
+  "archetype": "rapid",
+  "fireMode": "auto",
+  "gripAnchor": {
+    "x": 6,
+    "y": 9
+  },
+  "muzzleOffset": {
+    "x": 19,
+    "y": 0
+  },
+  "projectileId": "proj_player_god_lingze_needle",
+  "infiniteAmmo": true,
+  "magazineSize": 18,
+  "maxReserveAmmo": 0,
+  "ammoPerShot": 1,
+  "reloadMs": 800,
+  "fireIntervalMs": 115,
+  "projectilesPerShot": 2,
+  "spreadDeg": 7,
+  "chargeMs": 0,
+  "recoil": {
+    "kickPx": 1.6,
+    "knockbackPxPerSec": 10,
+    "spreadIncreaseDeg": 0.3
+  },
+  "screenShake": {
+    "intensityPx": 0.9,
+    "durationMs": 36
+  },
+  "hitstopMs": 8,
+  "shellCasing": {
+    "enabled": true,
+    "color": "#34D399"
+  },
+  "muzzleFlash": {
+    "spriteId": "spr_vfx_muzzle_water",
+    "durationMs": 36,
+    "color": "#E8FFF1"
+  },
+  "reloadEffect": "none",
+  "synergyTags": [
+    "god_weapon",
+    "water_arts",
+    "wood_arts",
+    "rapid_needle",
+    "frost_resonance"
+  ]
+}
